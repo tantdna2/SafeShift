@@ -17,23 +17,37 @@ PATHS = ("safeshift", "scripts/verify_ct1_direct_cpu.py", "scripts/run_ct1_direc
          "configs/fulltrain/qwen3.json", "configs/pilot/pip_bootstrap.json")
 
 BOOTSTRAP = r"""import base64
+from contextlib import contextmanager
 import hashlib
 from io import BytesIO
 import json
-import os
 from pathlib import Path, PurePosixPath
+import signal
 import stat
-import subprocess
 import sys
 import tempfile
-import time
+from types import SimpleNamespace
 from zipfile import ZipFile
 
-started = time.monotonic()
 base = Path("/kaggle/working")
-assert sys.platform == "linux" and base.resolve() == base and base.is_dir(), "KAGGLE_LINUX_REQUIRED"
 out = base / ("ct1-direct-cpu-" + CAPSULE_SHA[:12])
-out.mkdir(exist_ok=False)
+created = False
+
+@contextmanager
+def cell_deadline(absolute, phase):
+    remaining = absolute - time.monotonic()
+    assert remaining > 0 and signal.getitimer(signal.ITIMER_REAL) == (0, 0), "CT1_CPU_CELL_CLOCK"
+    def expired(*_):
+        raise TimeoutError("CT1_CPU_CELL_" + phase)
+    prior = signal.signal(signal.SIGALRM, expired)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, remaining)
+        yield
+        if time.monotonic() >= absolute:
+            expired()
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, prior)
 
 def unpack(encoded, expected, limit):
     data = base64.b64decode("".join(encoded.split()), validate=True)
@@ -41,44 +55,50 @@ def unpack(encoded, expected, limit):
     return data
 
 try:
-    work = Path(tempfile.mkdtemp(prefix="ct1-direct-cpu-", dir="/tmp"))
-    repo, runtime = work / "repo", work / "runtime"
-    repo.mkdir()
-    runtime.mkdir()
-    with ZipFile(BytesIO(unpack(CAPSULE, CAPSULE_SHA, 8 * 2**20))) as source:
-        members = [item for item in source.infolist() if not item.is_dir()]
-        names = {item.filename for item in members}
-        assert len(names) == len(members) <= 512
-        assert sum(item.file_size for item in members) <= 16 * 2**20
-        for item in members:
-            name = item.filename
-            path = PurePosixPath(name)
-            assert not path.is_absolute() and path.as_posix() == name and ".." not in path.parts
-            assert ":" not in name and chr(92) not in name and not stat.S_ISLNK(item.external_attr >> 16)
-            assert (name.startswith("safeshift/") and name.endswith(".py")) or name in EXACT_FILES
-            target = repo.joinpath(*path.parts)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with target.open("xb") as stream:
-                stream.write(source.read(item))
-    assert set(EXACT_FILES) <= names, "DIAGNOSTIC_SOURCE_INCOMPLETE"
-    sealed_oracle = repo / "oracle.json"
-    with sealed_oracle.open("xb") as stream:
-        stream.write(unpack(ORACLE, ORACLE_SHA, 2**20))
-    env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL") if key in os.environ}
-    env.update(CUDA_VISIBLE_DEVICES="", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
-               PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1",
-               TMPDIR=str(runtime), TMP=str(runtime), TEMP=str(runtime), HOME=str(runtime))
-    command = [sys.executable, "-B", "-m", "scripts.run_ct1_direct_kaggle_cpu", "supervise",
-               "--out", str(out), "--scratch", str(runtime), "--start", str(started),
-               "--inputs", "/kaggle/input", "--oracle", str(sealed_oracle),
-               "--commit", SOURCE_COMMIT, "--capsule", CAPSULE_SHA]
-    subprocess.run(command, cwd=repo, env=env, check=True,
-                   timeout=max(0.001, started + 1190 - time.monotonic()))
+    with cell_deadline(started + 40, "BOOTSTRAP"):
+        assert sys.platform == "linux" and base.resolve() == base and base.is_dir(), "KAGGLE_LINUX_REQUIRED"
+        out.mkdir(exist_ok=False)
+        created = True
+        work = Path(tempfile.mkdtemp(prefix="ct1-direct-cpu-", dir="/tmp"))
+        repo, runtime = work / "repo", work / "runtime"
+        repo.mkdir()
+        runtime.mkdir()
+        with ZipFile(BytesIO(unpack(CAPSULE, CAPSULE_SHA, 8 * 2**20))) as source:
+            members = [item for item in source.infolist() if not item.is_dir()]
+            names = {item.filename for item in members}
+            assert len(names) == len(members) <= 512
+            assert sum(item.file_size for item in members) <= 16 * 2**20
+            for item in members:
+                name = item.filename
+                path = PurePosixPath(name)
+                assert not path.is_absolute() and path.as_posix() == name and ".." not in path.parts
+                assert ":" not in name and chr(92) not in name and not stat.S_ISLNK(item.external_attr >> 16)
+                assert (name.startswith("safeshift/") and name.endswith(".py")) or name in EXACT_FILES
+                target = repo.joinpath(*path.parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as stream:
+                    stream.write(source.read(item))
+        assert set(EXACT_FILES) <= names, "DIAGNOSTIC_SOURCE_INCOMPLETE"
+        sealed_oracle = repo / "oracle.json"
+        with sealed_oracle.open("xb") as stream:
+            stream.write(unpack(ORACLE, ORACLE_SHA, 2**20))
+        assert not any(name.partition(".")[0] in ("safeshift", "scripts") for name in sys.modules), "CT1_CPU_STALE_KERNEL"
+        (repo / "scripts/__init__.py").touch(exist_ok=False)
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(repo))
+        from scripts import run_ct1_direct_kaggle_cpu as controller
+        assert Path(controller.__file__) == repo / "scripts/run_ct1_direct_kaggle_cpu.py", "CT1_CPU_WRONG_CONTROLLER"
+    # The notebook process is the supervisor. No outer kill can bypass its
+    # process-group check for the setup and candidate children.
+    controller.supervise(SimpleNamespace(out=out, scratch=runtime, start=started, inputs=Path("/kaggle/input"),
+                                         oracle=sealed_oracle, commit=SOURCE_COMMIT, capsule=CAPSULE_SHA))
 except Exception as error:
-    with (out / "bootstrap-failure.json").open("x", encoding="utf-8") as stream:
-        json.dump({"status": "BLOCKED", "error_type": type(error).__name__,
-                   "elapsed_seconds": time.monotonic() - started, "automatic_retry": False,
-                   "scope": "CHECKPOINT_ONLY", "model_calls": 0}, stream)
+    if created:
+        with cell_deadline(min(started + 1190, time.monotonic() + 5), "FAILURE_RECEIPT"):
+            with (out / "bootstrap-failure.json").open("x", encoding="utf-8") as stream:
+                json.dump({"status": "BLOCKED", "error_type": type(error).__name__,
+                           "elapsed_seconds": time.monotonic() - started, "automatic_retry": False,
+                           "scope": "CHECKPOINT_ONLY", "model_calls": 0}, stream)
     print("BLOCKED — thu evidence đã lưu, không chạy lại.")
     raise
 """
@@ -103,8 +123,9 @@ def render(commit, oracle):
                        and item.filename not in PATHS[1:] for item in files)):
             raise ValueError("CT1_CPU_CAPSULE_INVENTORY")
     sha = hashlib.sha256(capsule).hexdigest()
-    settings = (f"SOURCE_COMMIT = {commit!r}\nCAPSULE_SHA = {sha!r}\nORACLE_SHA = {ORACLE_SHA!r}\n"
-                f"EXACT_FILES = {PATHS[1:]!r}\nCAPSULE = " + literal(capsule) + "ORACLE = " + literal(oracle))
+    settings = ("import time\nstarted = time.monotonic()\n"
+                f"SOURCE_COMMIT = {commit!r}\nCAPSULE_SHA = {sha!r}\nORACLE_SHA = {ORACLE_SHA!r}\n"
+                f"EXACT_FILES = {PATHS[1:]!r}\nCAPSULE = " + literal(capsule))
     result = notebook([
         ("intro", "markdown", "# SafeShift CT1 — Diagnostic checkpoint trên CPU\n\n"
          "Chạy một lần sau khi Owner duyệt. Private, Accelerator None, Internet Off. "
@@ -112,6 +133,7 @@ def render(commit, oracle):
          "Không gắn source Dataset, ảnh, GT hoặc TEST. Source và oracle đã được niêm phong trong notebook. "
          "Thời lượng tối đa 20 phút. Mở Output để lấy ZIP, checksum và trạng thái.\n"),
         ("sealed", "code", settings),
+        ("sealed-oracle", "code", "ORACLE = " + literal(oracle)),
         ("checkpoint-cpu", "code", BOOTSTRAP),
     ])
     return result, sha

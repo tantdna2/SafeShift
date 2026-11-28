@@ -451,9 +451,10 @@ chạy một lần với Accelerator None, Internet Off. Không có ảnh, GT, T
 GPU, hay inference. Scratch phục vụ build phần mềm offline, checkpoint
 được đọc tại Input.
 
-Từ lúc bắt đầu cell chạy, mốc chặn setup 405 giây, chặn candidate 1.100
-giây, chặn export 1.170 giây và timeout controller 1.190 giây. Budget
-20 phút gồm ít nhất 70 giây dành cho đóng worker và export. Hai mốc 360
+Từ cell đầu tiên, timer bootstrap là 40 giây và preflight kết thúc trước
+65 giây. Mốc dừng setup là 405 giây, dừng candidate 1.100 giây và dừng
+export 1.170 giây. Dùng một controller trong kernel notebook để theo dõi
+trực tiếp hai nhóm tiến trình và chặn tiến trình còn sống. Hai mốc 360
 giây theo pha nằm trong cùng cutoff toàn lượt. So 750 tensor với oracle
 đã lưu, không thực thi lượt oracle mới. Trace ghi yêu cầu mở và descriptor
 đọc thành công, offset, alignment, độ dài, byte trả về theo từng syscall.
@@ -463,7 +464,8 @@ Ghi mẫu định kỳ trong lượt đọc và tại điểm overlap embedding/
 Đọc `status.json` trong ZIP đã kiểm checksum và sidecar. Status Kaggle
 hoàn tất chỉ xác nhận trạng thái job. Nếu RAM, disk, mount, O_DIRECT,
 checksum, thời gian hoặc process closure không đủ, giữ evidence, dừng
-và không retry. Nếu ZIP thiếu, giữ các receipt rời; VM bị kill có thể chặn
-việc ghi thêm. PASS của diagnostic áp dụng cho checkpoint-only CPU.
+và không retry. Nếu nhóm chưa xác minh thoát, chỉ lưu evidence rời để
+tránh niêm phong file đang thay đổi. Kernel hoặc provider không đáp ứng
+có thể chặn timer hoặc lần ghi cuối. PASS áp dụng cho checkpoint-only CPU.
 H2D, offload hai T4 và model-ready cần kiểm chứng native riêng. Giữ các
 layout scratch đã bác bỏ ngoài phương án này.

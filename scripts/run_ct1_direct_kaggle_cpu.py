@@ -212,73 +212,105 @@ def candidate(out, snapshot, oracle_path, software, deadline):
     require(result["status"] == "PASS", "CT1_CPU_PARITY_OR_BUDGET")
 
 
+def preflight(args):
+    out, scratch = args.out, args.scratch
+    cpu_vm()
+    snapshot, software = attach(args.inputs)
+    platform = {"source_commit": args.commit, "source_capsule_sha256": args.capsule,
+                "oracle_sha256": ORACLE_SHA, "software_sha256": SOFTWARE_SHA,
+                "expected_input_refs": ["nguynanhtn/" + name + "/1" for name in SLUGS],
+                "page_bytes": mmap.PAGESIZE, "cpu_count": len(os.sched_getaffinity(0)),
+                "scratch_free": shutil.disk_usage(scratch).free, "output_free": shutil.disk_usage(out).free}
+    platform["mounts"] = mounts((snapshot, software, out, scratch))
+    parity.write_exclusive(out / "platform.json", platform)
+    memory.ct1_ram_gate(out, "before-setup", FLOOR)
+    require(all(shutil.which(command) for command in ("cc", "make")), "CT1_CPU_BUILD_TOOLS")
+    same = out.stat().st_dev == scratch.stat().st_dev
+    reserve = 32 * 2**20
+    require(platform["scratch_free"] >= 14 * 2**30 + (reserve if same else 0)
+            and platform["output_free"] >= reserve, "CT1_CPU_SOFTWARE_DISK")
+    require(args.oracle == REPO / "oracle.json", "CT1_CPU_ORACLE_LOCATION")
+    ct1_run.read_sealed(args.oracle, ORACLE_SHA, 2**20)
+    return snapshot, software
+
+
+def all_groups_closed(receipts):
+    for path in receipts:
+        try:
+            if not supervision.process_group_closed(parity.read_json(path)):
+                return False
+        except (OSError, ValueError):
+            return False
+    return True
+
+
 def supervise(args):
     out, scratch, start = args.out, args.scratch, args.start
     stage = "platform"
     status = "BLOCKED"
     error_code = None
+    receipts = []
+
+    def run_phase(argv, cutoff, logs=None):
+        receipt = out / (stage + "-process.json")
+        receipts.append(receipt)
+        # The child loop stops at cutoff. A backstop also bounds notebook-side
+        # operations inside the supervisor and leaves time for its cleanup.
+        with supervision.parent_deadline(cutoff + 8, stage + "_controller"):
+            supervision.run(argv, cwd=REPO, env=env, deadline=cutoff, log=out / (stage + ".log"),
+                            receipt=receipt, max_log_bytes=MAX_LOG, watch_log_root=logs)
+        with supervision.parent_deadline(cutoff + 10, stage + "_receipt"):
+            require(all_groups_closed((receipt,)), "CT1_CPU_PROCESS_GROUP_UNVERIFIED")
+
     try:
-        cpu_vm()
-        snapshot, software = attach(args.inputs)
-        platform = {"source_commit": args.commit, "source_capsule_sha256": args.capsule,
-                    "oracle_sha256": ORACLE_SHA, "software_sha256": SOFTWARE_SHA,
-                    "expected_input_refs": ["nguynanhtn/" + name + "/1" for name in SLUGS],
-                    "page_bytes": mmap.PAGESIZE, "cpu_count": len(os.sched_getaffinity(0)),
-                    "scratch_free": shutil.disk_usage(scratch).free, "output_free": shutil.disk_usage(out).free}
-        platform["mounts"] = mounts((snapshot, software, out, scratch))
-        parity.write_exclusive(out / "platform.json", platform)
-        memory.ct1_ram_gate(out, "before-setup", FLOOR)
-        same = out.stat().st_dev == scratch.stat().st_dev
-        reserve = 32 * 2**20
-        require(platform["scratch_free"] >= 14 * 2**30 + (reserve if same else 0)
-                and platform["output_free"] >= reserve, "CT1_CPU_SOFTWARE_DISK")
-        require(args.oracle == REPO / "oracle.json", "CT1_CPU_ORACLE_LOCATION")
-        ct1_run.read_sealed(args.oracle, ORACLE_SHA, 2**20)
+        with supervision.parent_deadline(start + 65, "preflight"):
+            snapshot, software = preflight(args)
+            own = scratch.stat()
+            logs = out / "setup"
+            logs.mkdir()
         stage = "setup"
         env = provision.clean_env(REPO, scratch)
         common = ["-B", "-m", "scripts.run_ct1_direct_kaggle_cpu"]
-        own = scratch.stat()
-        closed = out / "setup-process.json"
-        logs = out / "setup"
-        logs.mkdir()
-        supervision.run([sys.executable, *common, "setup", "--out", str(logs), "--scratch", str(scratch),
-                         "--software", str(software), "--deadline", str(start + SETUP_CUTOFF)],
-                        cwd=REPO, env=env, deadline=start + SETUP_CUTOFF, log=out / "setup.log",
-                        receipt=closed, max_log_bytes=MAX_LOG, watch_log_root=logs)
-        require(supervision.process_group_closed(parity.read_json(closed)), "CT1_CPU_SETUP_GROUP_UNVERIFIED")
+        run_phase([sys.executable, *common, "setup", "--out", str(logs), "--scratch", str(scratch),
+                   "--software", str(software), "--deadline", str(start + SETUP_CUTOFF)],
+                  start + SETUP_CUTOFF, logs)
         stage = "reclaim"
-        parity.write_exclusive(out / "software-cache-advice.json", memory.advise_ct1_setup(
-            scratch, {"device": own.st_dev, "inode": own.st_ino}, deadline=min(start + WORK_CUTOFF, time.monotonic() + 25)))
-        from safeshift.fulltrain.ct1_native import advise_locked_files
+        with supervision.parent_deadline(start + SETUP_CUTOFF + 60, "reclaim"):
+            parity.write_exclusive(out / "software-cache-advice.json", memory.advise_ct1_setup(
+                scratch, {"device": own.st_dev, "inode": own.st_ino}, deadline=time.monotonic() + 25))
+            from safeshift.fulltrain.ct1_native import advise_locked_files
 
-        lock = software_lock(software)
-        advise_locked_files(software / "wheels", {r["file"]: r["size"] for r in lock["wheels"]},
-                            out / "wheel-cache-advice.json", min(start + WORK_CUTOFF, time.monotonic() + 25))
-        memory.ct1_ram_gate(out, "after-setup", FLOOR)
+            lock = software_lock(software)
+            advise_locked_files(software / "wheels", {r["file"]: r["size"] for r in lock["wheels"]},
+                                out / "wheel-cache-advice.json", time.monotonic() + 25)
+            memory.ct1_ram_gate(out, "after-setup", FLOOR)
         stage = "candidate"
         python = scratch / "qwen-software/venv/bin/python"
         env.update(SAFESHIFT_WORKER_PYTHON=str(python), SAFESHIFT_RUNTIME_ROOT=str(python.parent.parent),
                    PYTORCH_ALLOC_CONF="expandable_segments:True")
         cutoff = start + WORK_CUTOFF
-        marker = out / "candidate-process.json"
-        supervision.run([str(python), *common, "candidate", "--out", str(out), "--software", str(software),
-                         "--snapshot", str(snapshot), "--oracle", str(args.oracle), "--deadline", str(cutoff)],
-                        cwd=REPO, env=env, deadline=cutoff, log=out / "candidate.log", receipt=marker,
-                        max_log_bytes=MAX_LOG)
-        require(supervision.process_group_closed(parity.read_json(marker)), "CT1_CPU_CANDIDATE_GROUP_UNVERIFIED")
-        require(parity.read_json(out / "parity.json")["status"] == "PASS", "CT1_CPU_MISSING_PASS")
-        memory.ct1_ram_gate(out, "after-candidate", FLOOR)
+        run_phase([str(python), *common, "candidate", "--out", str(out), "--software", str(software),
+                   "--snapshot", str(snapshot), "--oracle", str(args.oracle), "--deadline", str(cutoff)], cutoff)
+        with supervision.parent_deadline(start + 1115, "compare_receipt"):
+            require(parity.read_json(out / "parity.json")["status"] == "PASS", "CT1_CPU_MISSING_PASS")
+            memory.ct1_ram_gate(out, "after-candidate", FLOOR)
         status = "CPU_CHECKPOINT_PARITY_PASS"
     except (OSError, ValueError, KeyError, RuntimeError, TimeoutError) as failure:
         error_code = (str(failure) if isinstance(failure, (ValueError, RuntimeError, TimeoutError))
                       else type(failure).__name__)[:240]
     finally:
-        parity.write_exclusive(out / "status.json", {"status": status, "phase": stage, "error": error_code,
-            "elapsed_before_export_seconds": time.monotonic() - start, "automatic_retry": False,
-            "scope": "CHECKPOINT_ONLY", "model_calls": 0, "gpu_operations": False, "native_release": False})
-        # Only technical evidence lives here. Runtime and source are siblings elsewhere.
-        supervision.seal_supervisor(out, start + EXPORT_CUTOFF)
-        print(f"{status} — {out.with_suffix('.zip').name}", flush=True)
+        with supervision.parent_deadline(start + 1120, "status"):
+            closed = all_groups_closed(receipts)
+            if not closed:
+                status = "BLOCKED"
+            parity.write_exclusive(out / "status.json", {"status": status, "phase": stage, "error": error_code,
+                "elapsed_before_export_seconds": time.monotonic() - start, "automatic_retry": False,
+                "scope": "CHECKPOINT_ONLY", "model_calls": 0, "gpu_operations": False, "native_release": False,
+                "process_groups_closed": closed, "export_policy": "ZIP" if closed else "LOOSE_UNVERIFIED_GROUP"})
+        if closed:
+            # Only technical evidence lives here. Runtime and source are elsewhere.
+            supervision.seal_supervisor(out, start + EXPORT_CUTOFF)
+        print(f"{status} — {'ZIP and checksum' if closed else 'loose evidence only'}", flush=True)
 
 
 def main():

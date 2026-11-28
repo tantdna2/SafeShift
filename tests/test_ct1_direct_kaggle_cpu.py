@@ -1,11 +1,13 @@
 """No Kaggle submission or real checkpoint reads in these regressions."""
 
+from contextlib import nullcontext
 from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 import mmap
 import os
 from pathlib import Path
+import signal
 import sys
 from tempfile import TemporaryDirectory
 import time
@@ -46,6 +48,7 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
                   patch.object(diagnostic, "mounts", return_value={}),
                   patch.object(os, "sched_getaffinity", return_value={0}, create=True),
                   patch.object(diagnostic.memory, "ct1_ram_gate", side_effect=ValueError("HOST_OR_CGROUP_RAM")),
+                  patch.object(diagnostic.supervision, "parent_deadline", side_effect=lambda *_: nullcontext()),
                   patch.object(diagnostic.supervision, "run") as launched,
                   patch.object(diagnostic.supervision, "seal_supervisor") as export):
                 diagnostic.supervise(args)
@@ -56,6 +59,59 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             self.assertFalse(outcome["automatic_retry"])
             self.assertFalse(outcome["native_release"])
             self.assertEqual(outcome["model_calls"], 0)
+
+    def test_unverified_group_keeps_loose_evidence_and_stops(self):
+        with TemporaryDirectory() as temp:
+            out = Path(temp).resolve()
+            args = SimpleNamespace(out=out, scratch=out, start=time.monotonic())
+            with (patch.object(diagnostic, "preflight", return_value=(out, out)),
+                  patch.object(diagnostic.supervision, "parent_deadline", side_effect=lambda *_: nullcontext()),
+                  patch.object(diagnostic.supervision, "run",
+                               side_effect=RuntimeError("SUPERVISED_PROCESS_GROUP_CLEANUP_UNVERIFIED")) as launch,
+                  patch.object(diagnostic.supervision, "seal_supervisor") as export):
+                diagnostic.supervise(args)
+            outcome = parity.read_json(out / "status.json")
+            self.assertEqual(outcome["status"], "BLOCKED")
+            self.assertEqual(outcome["export_policy"], "LOOSE_UNVERIFIED_GROUP")
+            self.assertFalse(outcome["process_groups_closed"])
+            self.assertEqual(launch.call_count, 1)
+            self.assertFalse(export.called)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux deadline and process groups")
+    def test_bootstrap_timer_covers_first_mkdir(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            code = compile(builder.BOOTSTRAP.replace('"/kaggle/working"', repr(str(root))), "bootstrap", "exec")
+            context = {"CAPSULE_SHA": "a" * 64, "time": time, "started": time.monotonic() - 39.7}
+            prior = signal.getsignal(signal.SIGALRM)
+            with (patch.object(Path, "mkdir", side_effect=lambda **_: time.sleep(2)),
+                  self.assertRaisesRegex(TimeoutError, "CT1_CPU_CELL_BOOTSTRAP")):
+                exec(code, context)
+            self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0, 0))
+            self.assertEqual(signal.getsignal(signal.SIGALRM), prior)
+            self.assertEqual(list(root.iterdir()), [])
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux deadline and process groups")
+    def test_verified_setup_timeout_seals_blocked_zip(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            out = root / "evidence"
+            out.mkdir()
+            args = SimpleNamespace(out=out, scratch=root, start=time.monotonic())
+            supervisor = diagnostic.supervision.run
+
+            def stalled(_, **kwargs):
+                return supervisor([sys.executable, "-c", "import time; time.sleep(20)"], **kwargs)
+
+            with (patch.object(diagnostic, "preflight", return_value=(out, out)),
+                  patch.object(diagnostic, "SETUP_CUTOFF", 1),
+                  patch.object(diagnostic.supervision, "run", side_effect=stalled)):
+                diagnostic.supervise(args)
+            status = parity.read_json(out / "status.json")
+            self.assertEqual(status["error"], "SUPERVISED_HARD_DEADLINE")
+            self.assertTrue(status["process_groups_closed"])
+            self.assertTrue(out.with_suffix(".zip").is_file())
+            self.assertTrue(Path(str(out.with_suffix(".zip")) + ".sha256.json").is_file())
 
     def test_notebook_reproducible_and_rejects_wrong_oracle(self):
         oracle = b'{"tensors": {}}'
@@ -72,9 +128,12 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
         document = json.loads(first)
         sealed = "".join(document["cells"][1]["source"])
         self.assertIn(capsule_sha, sealed)
-        commands = "".join(document["cells"][2]["source"])
+        self.assertIn("started = time.monotonic()", sealed)
+        commands = "".join(document["cells"][-1]["source"])
         self.assertIn("started + 1190", commands)
-        self.assertIn("CUDA_VISIBLE_DEVICES", commands)
+        self.assertIn('with cell_deadline(started + 40, "BOOTSTRAP")', commands)
+        self.assertIn("controller.supervise", commands)
+        self.assertNotIn("subprocess.run", commands)
         self.assertNotIn("submit", commands)
 
     def test_comparison_rejects_a_difference_in_cast_bits(self):
