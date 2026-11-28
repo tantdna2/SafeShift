@@ -1,0 +1,16 @@
+{
+  "archive_bytes": 9152654,
+  "archive_sha256": "737e7caeb0bda4b20b9bca95fa0cb23462c4ed493eae713915b8aa5faa92e681",
+  "base_image_sha256": "242cd8898b33ea806ef5f13b1076ed7c76f9f989d18384452f7166692438ff1a",
+  "glibc_min": [
+    2,
+    35
+  ],
+  "python": "3.12.13",
+  "python_source_sha256": "c08bc65a81971c1dd5783182826503369466c7e67374d1646519adf05207b684",
+  "schema": "ct1-cpu-prebuilt-runtime-v1",
+  "transport_bytes": 12203540,
+  "transport_sha256": "99f2cbfa2830c787dd86a26098a9e409cc7a6ba5f16de9b6dbb7d548b18a8da8",
+  "zlib": "1.2.11",
+  "zlib_source_sha256": "c3e5e9fdd5004dcb542feda5ee4f0ff0744628baf8ed2dd5d66f8ca1197cb1a1"
+}

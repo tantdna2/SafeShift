@@ -8,6 +8,7 @@ import mmap
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import time
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from unittest.mock import patch
 
 from safeshift.candidates.source import require, snapshot_stat
 from safeshift.data.saved_reports import strict_json
-from safeshift.fulltrain import ct1_run, environment, memory, provision, qwen, supervision
+from safeshift.fulltrain import ct1_prebuilt, ct1_run, environment, memory, provision, qwen, supervision
 from scripts import verify_ct1_direct_cpu as parity
 
 FLOOR = 16 * 2**30
@@ -26,20 +27,20 @@ READ_CUTOFF = 360
 MAX_LOG = 8 * 2**20
 ORACLE_SHA = "e7c9a49d0f7b135a149287ebc96f7fb239630e6d7e552f923342d1f8e785e360"
 SOFTWARE_SHA = "f5af28b0d7b77b30a88732d2416b9216435bd1328e7d1aa336b753d3817820cc"
-SLUGS = ("ct1-qwen-checkpoint", "ct1-qwen-software")
+SLUGS = ("ct1-qwen-checkpoint", "ct1-qwen-software", ct1_prebuilt.SLUG)
 REPO = Path(__file__).resolve().parents[1]
 
 
 def attach(root):
     # Kaggle exposes either the flat layout or the account-qualified Dataset tree.
     snapshot_stat(root, directory=True)
-    top = names(root, 2)
+    top = names(root, len(SLUGS))
     base = root
     if top == {"datasets"}:
         owner_root = root / "datasets"
         require(names(owner_root, 1) == {"nguynanhtn"}, "CT1_CPU_INPUT_OWNER")
         base = owner_root / "nguynanhtn"
-    require(names(base, 2) == set(SLUGS), "CT1_CPU_EXACT_TWO_INPUTS")
+    require(names(base, len(SLUGS)) == set(SLUGS), "CT1_CPU_EXACT_INPUTS")
     for slug in SLUGS:
         source = base / slug
         require(source.resolve(strict=True) == source
@@ -48,7 +49,7 @@ def attach(root):
     snapshot = base / SLUGS[0] / model["revision"]
     require(names(base / SLUGS[0], 1) == {snapshot.name}, "CT1_CPU_CHECKPOINT_MOUNT_LAYOUT")
     snapshot_stat(snapshot, directory=True)
-    return snapshot, base / SLUGS[1]
+    return snapshot, base / SLUGS[1], base / SLUGS[2]
 
 
 def names(root, bound):
@@ -79,13 +80,40 @@ def cpu_vm():
             and not any(devices.glob("accel[0-9]*")), "CT1_CPU_ACCELERATOR_PRESENT")
 
 
-def setup(out, scratch, software, deadline):
+def setup(out, scratch, software, runtime_input, deadline):
+    runtime = scratch / "qwen-software"
+    runtime.mkdir(exist_ok=False)
+    env = provision.clean_env(REPO, scratch)
+
+    def invoke(argv, name, cwd):
+        remaining = deadline - time.monotonic()
+        require(remaining > 0, "SETUP_DEADLINE")
+        try:
+            with (out / (name + ".log")).open("xb") as log:
+                subprocess.run(list(map(str, argv)), cwd=cwd, env=env, stdout=log,
+                               stderr=subprocess.STDOUT, check=True, timeout=remaining)
+        finally:
+            memory.observe(out, name + "-exit")
+
+    memory.observe(out, "prebuilt-start")
+    python, bundle = ct1_prebuilt.restore(runtime_input, REPO, runtime)
+    memory.observe(out, "prebuilt-restored")
+    probe = (
+        "import bz2,ctypes,hashlib,lzma,platform,sqlite3,ssl,sys,venv,zipfile,zlib; "
+        "from pathlib import Path; "
+        "assert platform.python_version() == sys.argv[1] and zlib.ZLIB_VERSION == "
+        "zlib.ZLIB_RUNTIME_VERSION == sys.argv[2]; "
+        "assert Path(sys.base_prefix).resolve() == Path(sys.argv[3]).resolve(); "
+        "print(platform.python_version(), zlib.ZLIB_RUNTIME_VERSION, ssl.OPENSSL_VERSION)"
+    )
+    invoke([python, "-I", "-B", "-c", probe, bundle["python"], bundle["zlib"], python.parent.parent],
+           "prebuilt-probe", REPO)
+    parity.write_exclusive(out / "prebuilt-runtime.json", bundle)
     lock = software_lock(software)
-    archive_dir = ct1_run.restore_software(software, SOFTWARE_SHA, lock, scratch, REPO)
-    provision.prepare({"model_key": "qwen3", "scratch": str(scratch), "software_input": str(software),
-                       "software_marker_sha256": SOFTWARE_SHA, "runtime_lock": lock},
-                      REPO, out, deadline, archive_dir=archive_dir,
-                      observe=lambda name: memory.observe(out, name))
+    provision.wheelhouse_input(software, SOFTWARE_SHA, lock, REPO)
+    memory.observe(out, "wheelhouse-verified")
+    provision.install_qwen_wheelhouse(software, lock, REPO, python, runtime / "venv", invoke,
+                                     pip_options=("--no-cache-dir", "--no-compile"))
 
 
 def software_lock(software):
@@ -215,23 +243,27 @@ def candidate(out, snapshot, oracle_path, software, deadline):
 def preflight(args):
     out, scratch = args.out, args.scratch
     cpu_vm()
-    snapshot, software = attach(args.inputs)
+    snapshot, software, runtime_input = attach(args.inputs)
     platform = {"source_commit": args.commit, "source_capsule_sha256": args.capsule,
                 "oracle_sha256": ORACLE_SHA, "software_sha256": SOFTWARE_SHA,
                 "expected_input_refs": ["nguynanhtn/" + name + "/1" for name in SLUGS],
                 "page_bytes": mmap.PAGESIZE, "cpu_count": len(os.sched_getaffinity(0)),
                 "scratch_free": shutil.disk_usage(scratch).free, "output_free": shutil.disk_usage(out).free}
-    platform["mounts"] = mounts((snapshot, software, out, scratch))
+    platform["mounts"] = mounts((snapshot, software, runtime_input, out, scratch))
     parity.write_exclusive(out / "platform.json", platform)
     memory.ct1_ram_gate(out, "before-setup", FLOOR)
-    require(all(shutil.which(command) for command in ("cc", "make")), "CT1_CPU_BUILD_TOOLS")
+    _, runtime_lock = ct1_prebuilt.read_input(runtime_input, REPO)
+    host_glibc = ct1_prebuilt.require_abi(runtime_lock)
+    parity.write_exclusive(out / "runtime-admission.json", {
+        "host_glibc": host_glibc, "archive_sha256": runtime_lock["archive_sha256"],
+        "transport_sha256": runtime_lock["transport_sha256"]})
     same = out.stat().st_dev == scratch.stat().st_dev
     reserve = 32 * 2**20
     require(platform["scratch_free"] >= 14 * 2**30 + (reserve if same else 0)
             and platform["output_free"] >= reserve, "CT1_CPU_SOFTWARE_DISK")
     require(args.oracle == REPO / "oracle.json", "CT1_CPU_ORACLE_LOCATION")
     ct1_run.read_sealed(args.oracle, ORACLE_SHA, 2**20)
-    return snapshot, software
+    return snapshot, software, runtime_input
 
 
 def all_groups_closed(receipts):
@@ -264,7 +296,7 @@ def supervise(args):
 
     try:
         with supervision.parent_deadline(start + 65, "preflight"):
-            snapshot, software = preflight(args)
+            snapshot, software, runtime_input = preflight(args)
             own = scratch.stat()
             logs = out / "setup"
             logs.mkdir()
@@ -272,7 +304,8 @@ def supervise(args):
         env = provision.clean_env(REPO, scratch)
         common = ["-B", "-m", "scripts.run_ct1_direct_kaggle_cpu"]
         run_phase([sys.executable, *common, "setup", "--out", str(logs), "--scratch", str(scratch),
-                   "--software", str(software), "--deadline", str(start + SETUP_CUTOFF)],
+                   "--software", str(software), "--runtime-input", str(runtime_input),
+                   "--deadline", str(start + SETUP_CUTOFF)],
                   start + SETUP_CUTOFF, logs)
         stage = "reclaim"
         with supervision.parent_deadline(start + SETUP_CUTOFF + 60, "reclaim"):
@@ -316,7 +349,7 @@ def supervise(args):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("supervise", "setup", "candidate"))
-    for arg in ("out", "scratch", "software", "snapshot", "oracle", "inputs"):
+    for arg in ("out", "scratch", "software", "runtime-input", "snapshot", "oracle", "inputs"):
         parser.add_argument("--" + arg, type=Path)
     for arg in ("start", "deadline"):
         parser.add_argument("--" + arg, type=float)
@@ -326,7 +359,7 @@ def main():
     if args.mode == "supervise":
         supervise(args)
     elif args.mode == "setup":
-        setup(args.out, args.scratch, args.software, args.deadline)
+        setup(args.out, args.scratch, args.software, args.runtime_input, args.deadline)
     else:
         candidate(args.out, args.snapshot, args.oracle, args.software, args.deadline)
 

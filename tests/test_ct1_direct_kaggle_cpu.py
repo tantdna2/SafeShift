@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import signal
 import sys
+import tarfile
 from tempfile import TemporaryDirectory
 import time
 from types import SimpleNamespace
@@ -23,10 +24,62 @@ from zipfile import ZipFile
 from scripts import build_ct1_direct_kaggle_cpu as builder
 from scripts import run_ct1_direct_kaggle_cpu as diagnostic
 from scripts import verify_ct1_direct_cpu as parity
+from safeshift.fulltrain import ct1_prebuilt
 
 
 class DirectCPUDiagnosticTests(unittest.TestCase):
-    def test_two_attachments_and_reject_any_extra(self):
+    def test_runtime_lock_and_transport_fail_closed(self):
+        archive = BytesIO()
+        with tarfile.open(fileobj=archive, mode="w:gz") as tar:
+            item = tarfile.TarInfo("bin/python3.12")
+            item.mode, item.size = 0o755, 4
+            tar.addfile(item, BytesIO(b"test"))
+        raw = archive.getvalue()
+        transport = base64.b64encode(raw)
+        pin = diagnostic.qwen.reference(diagnostic.REPO)
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            manifest = root / ct1_prebuilt.LOCK
+            manifest.parent.mkdir(parents=True)
+            lock = {
+                "schema": ct1_prebuilt.SCHEMA, "python": "3.12.13", "zlib": "1.2.11",
+                "python_source_sha256": pin["python_source"]["sha256"],
+                "zlib_source_sha256": pin["zlib_source"]["sha256"],
+                "base_image_sha256": "f" * 64, "glibc_min": [2, 35],
+                "archive_sha256": sha256(raw).hexdigest(), "archive_bytes": len(raw),
+                "transport_sha256": sha256(transport).hexdigest(), "transport_bytes": len(transport),
+            }
+            exact = json.dumps(lock).encode()
+            manifest.write_bytes(exact)
+            mount, runtime = root / "input", root / "runtime"
+            mount.mkdir()
+            runtime.mkdir()
+            marker, payload = mount / ct1_prebuilt.MARKER, mount / ct1_prebuilt.TRANSPORT
+            marker.write_bytes(exact)
+            payload.write_bytes(transport)
+            with (patch.object(diagnostic.qwen, "reference", return_value=pin),
+                  patch.object(ct1_prebuilt, "require_abi", return_value=(2, 35))):
+                marker.write_bytes(exact.replace(b"1.2.11", b"1.2.10"))
+                with self.assertRaisesRegex(ValueError, "RUNTIME_INPUT_LOCK"):
+                    ct1_prebuilt.restore(mount, root, runtime)
+                marker.write_bytes(exact)
+                payload.write_bytes(b"!" + transport[1:])
+                with self.assertRaisesRegex(ValueError, "RUNTIME_TRANSPORT_SHA"):
+                    ct1_prebuilt.restore(mount, root, runtime)
+                self.assertEqual(list(runtime.iterdir()), [])
+                payload.write_bytes(transport)
+                restored, receipt = ct1_prebuilt.restore(mount, root, runtime)
+                self.assertEqual(restored.read_bytes(), b"test")
+                self.assertEqual(receipt["archive_sha256"], lock["archive_sha256"])
+
+    def test_runtime_rejects_older_glibc(self):
+        with (patch.object(ct1_prebuilt.platform, "system", return_value="Linux"),
+              patch.object(ct1_prebuilt.platform, "machine", return_value="x86_64"),
+              patch.object(os, "confstr", return_value="glibc 2.34", create=True)):
+            with self.assertRaisesRegex(ValueError, "RUNTIME_HOST_ABI"):
+                ct1_prebuilt.require_abi({"glibc_min": [2, 35]})
+
+    def test_three_attachments_and_reject_any_extra(self):
         with TemporaryDirectory() as temp:
             root = Path(temp).resolve()
             declaration = diagnostic.qwen.reference(diagnostic.REPO)["model"]
@@ -35,9 +88,11 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             snapshot.mkdir(parents=True)
             software = ancestor / diagnostic.SLUGS[1]
             software.mkdir()
+            runtime = ancestor / diagnostic.SLUGS[2]
+            runtime.mkdir()
             with (patch.object(os, "ST_RDONLY", 1, create=True),
                   patch.object(os, "statvfs", return_value=SimpleNamespace(f_flag=1), create=True)):
-                self.assertEqual(diagnostic.attach(root), (snapshot, software))
+                self.assertEqual(diagnostic.attach(root), (snapshot, software, runtime))
                 (ancestor / "ct1-train48").mkdir()
                 with self.assertRaisesRegex(ValueError, "INPUT_LAYOUT"):
                     diagnostic.attach(root)
@@ -48,7 +103,7 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             args = SimpleNamespace(out=out, scratch=out, start=time.monotonic(), inputs=out,
                                    commit="a" * 40, capsule="b" * 64)
             with (patch.object(diagnostic, "cpu_vm"),
-                  patch.object(diagnostic, "attach", return_value=(out, out)),
+                  patch.object(diagnostic, "attach", return_value=(out, out, out)),
                   patch.object(diagnostic, "mounts", return_value={}),
                   patch.object(os, "sched_getaffinity", return_value={0}, create=True),
                   patch.object(diagnostic.memory, "ct1_ram_gate", side_effect=ValueError("HOST_OR_CGROUP_RAM")),
@@ -68,7 +123,7 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
         with TemporaryDirectory() as temp:
             out = Path(temp).resolve()
             args = SimpleNamespace(out=out, scratch=out, start=time.monotonic())
-            with (patch.object(diagnostic, "preflight", return_value=(out, out)),
+            with (patch.object(diagnostic, "preflight", return_value=(out, out, out)),
                   patch.object(diagnostic.supervision, "parent_deadline", side_effect=lambda *_: nullcontext()),
                   patch.object(diagnostic.supervision, "run",
                                side_effect=RuntimeError("SUPERVISED_PROCESS_GROUP_CLEANUP_UNVERIFIED")) as launch,
@@ -124,7 +179,7 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             def stalled(_, **kwargs):
                 return supervisor([sys.executable, "-c", "import time; time.sleep(20)"], **kwargs)
 
-            with (patch.object(diagnostic, "preflight", return_value=(out, out)),
+            with (patch.object(diagnostic, "preflight", return_value=(out, out, out)),
                   patch.object(diagnostic, "SETUP_CUTOFF", 1),
                   patch.object(diagnostic.supervision, "run", side_effect=stalled)):
                 diagnostic.supervise(args)

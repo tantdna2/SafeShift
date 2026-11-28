@@ -11,11 +11,12 @@ import subprocess
 import textwrap
 from zipfile import ZipFile
 
+from safeshift.fulltrain.ct1_prebuilt import LOCK, SLUG
 from scripts.build_ct1_evidence_notebooks import notebook
 from scripts.run_ct1_direct_kaggle_cpu import ORACLE_SHA, REPO
 
 PATHS = ("safeshift", "scripts/verify_ct1_direct_cpu.py", "scripts/run_ct1_direct_kaggle_cpu.py",
-         "configs/fulltrain/qwen3.json", "configs/pilot/pip_bootstrap.json")
+         "configs/fulltrain/qwen3.json", "configs/pilot/pip_bootstrap.json", LOCK)
 NOTEBOOK_BYTE_LIMIT = 950_000  # Headroom for Kaggle's 1 MB kernel-source limit.
 
 BOOTSTRAP = r"""# _signal and time (from the first cell) are CPython built-ins.
@@ -149,7 +150,7 @@ def render(commit, oracle):
     result = notebook([
         ("intro", "markdown", "# SafeShift CT1 — Diagnostic checkpoint trên CPU\n\n"
          "Chạy một lần sau khi Owner duyệt. Private, Accelerator None, Internet Off. "
-         "Gắn hai Dataset v1 ct1-qwen-checkpoint và ct1-qwen-software. "
+         f"Gắn ba Dataset private v1 ct1-qwen-checkpoint, ct1-qwen-software và {SLUG}. "
          "Không gắn source Dataset, ảnh, GT hoặc TEST. Source và oracle đã được niêm phong trong notebook. "
          "Thời lượng tối đa 20 phút. Mở Output để lấy ZIP, checksum và trạng thái.\n"),
         ("sealed", "code", settings),

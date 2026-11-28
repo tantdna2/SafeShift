@@ -447,12 +447,33 @@ Builder đóng source và oracle vào notebook, kèm hash. Oracle được nén 
 và kiểm SHA-256 trên byte đã giải nén. Builder từ chối notebook lớn hơn
 950.000 byte để chừa khoảng trống dưới giới hạn source 1 MB của Kaggle.
 Gắn đúng private
-`nguynanhtn/ct1-qwen-checkpoint/1` và `nguynanhtn/ct1-qwen-software/1`.
+`nguynanhtn/ct1-qwen-checkpoint/1`, `nguynanhtn/ct1-qwen-software/1` và
+`nguynanhtn/ct1-qwen-cpu-runtime/1`.
 Antigravity kiểm ref và byte đã seal bên ngoài notebook. Runtime kiểm
 mount read-only, allowlist, software seal và SHA-256 checkpoint. Owner
 chạy một lần với Accelerator None, Internet Off. Không có ảnh, GT, TEST,
-GPU, hay inference. Scratch phục vụ build phần mềm offline, checkpoint
+GPU, hay inference. Scratch phục vụ cài phần mềm offline, checkpoint
 được đọc tại Input.
+
+Lượt diagnostic v1 dừng tại mốc setup 405 giây, trong khi pip còn cài wheel.
+Trước đó, verify wheel, chuẩn bị source và dựng Python/zlib đã mất hơn
+336 giây. Với source mới, notebook khôi phục CPython 3.12.13 đã build trên
+Ubuntu 22.04 x86-64 và liên kết tĩnh zlib 1.2.11. Lock runtime ghi hash nguồn,
+ABI tối thiểu, kích thước và hai SHA-256 của gói. Chỉ mở gói đã kiểm byte,
+tạo venv mới, cài đúng wheel offline với `--no-compile` và chạy `pip check`.
+Kiểm Python, zlib, prefix, thư viện hệ thống và ABI Torch CPU trước khi đọc
+checkpoint. Nếu một cổng thất bại, dừng và giữ bằng chứng. Route native cũ
+vẫn dùng setup theo hợp đồng sẵn có.
+
+Từ binary và báo cáo symbol GLIBC của bản build, tạo hai file Input:
+
+```text
+python -B -m scripts.prepare_ct1_cpu_runtime --archive <runtime.tar.gz> --elf-report <elf-versions.txt> --output <new-private-dataset-dir>
+```
+
+Manifest phải trùng byte `configs/fulltrain/ct1_cpu_runtime.json`. Owner
+chỉ upload `ct1_cpu_runtime.json` và `ct1-cpu-runtime-base64.bin` lên
+Dataset mới ở chế độ Private. Không upload lại wheel, checkpoint hay source.
 
 Từ cell đầu tiên, timer bootstrap là 40 giây và preflight kết thúc trước
 65 giây. Mốc dừng setup là 405 giây, dừng candidate 1.100 giây và dừng
