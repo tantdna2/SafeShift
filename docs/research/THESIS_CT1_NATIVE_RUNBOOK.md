@@ -443,7 +443,10 @@ dụng đúng oracle SHA-256
 python -B -m scripts.build_ct1_direct_kaggle_cpu --commit <reviewed-sha> --oracle <sealed-oracle.json> --output <new-notebook.ipynb>
 ```
 
-Builder đóng source và oracle vào notebook, kèm hash. Gắn đúng private
+Builder đóng source và oracle vào notebook, kèm hash. Oracle được nén gzip
+và kiểm SHA-256 trên byte đã giải nén. Builder từ chối notebook lớn hơn
+950.000 byte để chừa khoảng trống dưới giới hạn source 1 MB của Kaggle.
+Gắn đúng private
 `nguynanhtn/ct1-qwen-checkpoint/1` và `nguynanhtn/ct1-qwen-software/1`.
 Antigravity kiểm ref và byte đã seal bên ngoài notebook. Runtime kiểm
 mount read-only, allowlist, software seal và SHA-256 checkpoint. Owner

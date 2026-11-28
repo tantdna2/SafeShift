@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 import base64
+from gzip import GzipFile
 import hashlib
 from io import BytesIO
 from pathlib import Path
@@ -15,6 +16,7 @@ from scripts.run_ct1_direct_kaggle_cpu import ORACLE_SHA, REPO
 
 PATHS = ("safeshift", "scripts/verify_ct1_direct_cpu.py", "scripts/run_ct1_direct_kaggle_cpu.py",
          "configs/fulltrain/qwen3.json", "configs/pilot/pip_bootstrap.json")
+NOTEBOOK_BYTE_LIMIT = 950_000  # Headroom for Kaggle's 1 MB kernel-source limit.
 
 BOOTSTRAP = r"""# _signal and time (from the first cell) are CPython built-ins.
 import _signal as signal
@@ -38,8 +40,12 @@ def disarm(prior):
     signal.setitimer(signal.ITIMER_REAL, 0)
     signal.signal(signal.SIGALRM, prior)
 
-def unpack(encoded, expected, limit):
+def unpack(encoded, expected, limit, *, compressed=False):
     data = base64.b64decode("".join(encoded.split()), validate=True)
+    assert 0 < len(data) <= limit, "DIAGNOSTIC_TRANSPORT_SIZE"
+    if compressed:
+        with GzipFile(fileobj=BytesIO(data), mode="rb") as stream:
+            data = stream.read(limit + 1)
     assert 0 < len(data) <= limit and hashlib.sha256(data).hexdigest() == expected, "DIAGNOSTIC_SEAL"
     return data
 
@@ -47,6 +53,7 @@ try:
     prior = arm(started + 40, "BOOTSTRAP")
     try:
         import base64
+        from gzip import GzipFile
         import hashlib
         from io import BytesIO
         import json
@@ -84,7 +91,7 @@ try:
         assert set(EXACT_FILES) <= names, "DIAGNOSTIC_SOURCE_INCOMPLETE"
         sealed_oracle = repo / "oracle.json"
         with sealed_oracle.open("xb") as stream:
-            stream.write(unpack(ORACLE, ORACLE_SHA, 2**20))
+            stream.write(unpack(ORACLE_GZIP, ORACLE_SHA, 2**20, compressed=True))
         assert not any(name.partition(".")[0] in ("safeshift", "scripts") for name in sys.modules), "CT1_CPU_STALE_KERNEL"
         (repo / "scripts/__init__.py").touch(exist_ok=False)
         sys.dont_write_bytecode = True
@@ -136,6 +143,9 @@ def render(commit, oracle):
     settings = ("import time\nstarted = time.monotonic()\n"
                 f"SOURCE_COMMIT = {commit!r}\nCAPSULE_SHA = {sha!r}\nORACLE_SHA = {ORACLE_SHA!r}\n"
                 f"EXACT_FILES = {PATHS[1:]!r}\nCAPSULE = " + literal(capsule))
+    compressed_oracle = BytesIO()
+    with GzipFile(fileobj=compressed_oracle, mode="wb", mtime=0) as stream:
+        stream.write(oracle)
     result = notebook([
         ("intro", "markdown", "# SafeShift CT1 — Diagnostic checkpoint trên CPU\n\n"
          "Chạy một lần sau khi Owner duyệt. Private, Accelerator None, Internet Off. "
@@ -143,9 +153,11 @@ def render(commit, oracle):
          "Không gắn source Dataset, ảnh, GT hoặc TEST. Source và oracle đã được niêm phong trong notebook. "
          "Thời lượng tối đa 20 phút. Mở Output để lấy ZIP, checksum và trạng thái.\n"),
         ("sealed", "code", settings),
-        ("sealed-oracle", "code", "ORACLE = " + literal(oracle)),
+        ("sealed-oracle", "code", "ORACLE_GZIP = " + literal(compressed_oracle.getvalue())),
         ("checkpoint-cpu", "code", BOOTSTRAP),
     ])
+    if len(result) > NOTEBOOK_BYTE_LIMIT:
+        raise ValueError("CT1_CPU_KAGGLE_NOTEBOOK_SIZE")
     return result, sha
 
 
@@ -161,6 +173,7 @@ def main():
         stream.write(result)
     print(f"source capsule SHA-256 {source_sha}")
     print(f"notebook SHA-256 {hashlib.sha256(result).hexdigest()}")
+    print(f"notebook bytes {len(result)}")
 
 
 if __name__ == "__main__":

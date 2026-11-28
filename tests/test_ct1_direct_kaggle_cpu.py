@@ -1,7 +1,10 @@
 """No Kaggle submission or real checkpoint reads in these regressions."""
 
+import ast
+import base64
 import builtins
 from contextlib import nullcontext
+from gzip import GzipFile
 from hashlib import sha256
 from io import BytesIO, StringIO
 import json
@@ -143,11 +146,30 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             self.assertEqual(first, builder.render("1" * 40, oracle)[0])
             with self.assertRaisesRegex(ValueError, "ORACLE_SHA"):
                 builder.render("1" * 40, oracle + b" ")
+            with (patch.object(builder, "NOTEBOOK_BYTE_LIMIT", len(first) - 1),
+                  self.assertRaisesRegex(ValueError, "KAGGLE_NOTEBOOK_SIZE")):
+                builder.render("1" * 40, oracle)
         document = json.loads(first)
         sealed = "".join(document["cells"][1]["source"])
         self.assertIn(capsule_sha, sealed)
         self.assertIn("started = time.monotonic()", sealed)
         commands = "".join(document["cells"][-1]["source"])
+        assignment = ast.parse("".join(document["cells"][2]["source"])).body[0]
+        encoded = ast.literal_eval(assignment.value)
+        unpack = next(node for node in ast.parse(commands).body
+                      if isinstance(node, ast.FunctionDef) and node.name == "unpack")
+        namespace = {"base64": base64, "BytesIO": BytesIO, "GzipFile": GzipFile,
+                     "hashlib": SimpleNamespace(sha256=sha256)}
+        exec(compile(ast.Module(body=[unpack], type_ignores=[]), "unpack", "exec"), namespace)
+        decode = namespace["unpack"]
+        self.assertEqual(decode(encoded, sha256(oracle).hexdigest(), 1024, compressed=True), oracle)
+        with self.assertRaisesRegex(AssertionError, "DIAGNOSTIC_SEAL"):
+            decode(encoded, "0" * 64, 1024, compressed=True)
+        with self.assertRaisesRegex(AssertionError, "DIAGNOSTIC_SEAL"):
+            bomb = BytesIO()
+            with GzipFile(fileobj=bomb, mode="wb", mtime=0) as stream:
+                stream.write(b" " * 2048)
+            decode(base64.b64encode(bomb.getvalue()).decode(), "0" * 64, 1024, compressed=True)
         self.assertIn("started + 1190", commands)
         self.assertLess(commands.index('arm(started + 40, "BOOTSTRAP")'), commands.index("import base64"))
         self.assertIn("controller.supervise", commands)
