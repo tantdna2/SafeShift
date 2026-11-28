@@ -1026,13 +1026,14 @@ class NativeTest(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(os, "O_DIRECT"), "Linux direct I/O")
     def test_staging_direct_shard_roundtrips_full_block_and_unaligned_tail(self):
-        self.checkpoint_roundtrip("ext4", "DIRECT")
+        self.checkpoint_roundtrip("ext4", "ext4", "BUFFERED", "DIRECT", "DIRECT")
 
-    @unittest.skipUnless(hasattr(os, "O_DIRECT"), "Linux direct readback")
-    def test_staging_overlay_uses_synced_buffered_write_and_direct_readback(self):
-        self.checkpoint_roundtrip("overlay", "BUFFERED_SYNC_DONTNEED")
+    @unittest.skipUnless(hasattr(os, "O_DIRECT"), "Linux direct input")
+    def test_staging_gcsfuse_input_and_overlay_use_independent_io_policies(self):
+        self.checkpoint_roundtrip("fuse.gcsfuse", "overlay", "DIRECT",
+                                  "BUFFERED_SYNC_DONTNEED", "BUFFERED_DONTNEED")
 
-    def checkpoint_roundtrip(self, scratch_filesystem, expected_write):
+    def checkpoint_roundtrip(self, input_fs, scratch_fs, source_io, write_io, readback_io):
         source, scratch, evidence, lock = self.checkpoint_fixture()
         if ct1_checkpoint._scratch_io_mode(scratch, time.monotonic() + 30)["mode"] != "DIRECT":
             self.skipTest("test filesystem does not support aligned direct I/O")
@@ -1049,19 +1050,21 @@ class NativeTest(unittest.TestCase):
         with (patch.object(qwen, "reference", return_value=lock),
               patch.object(memory, "ct1_ram_gate") as ram,
               patch.object(ct1_checkpoint, "capacity",
-                           return_value={"mounts": {"scratch": {"filesystem": scratch_filesystem}}}),
+                           return_value={"mounts": {"input": {"filesystem": input_fs},
+                                                    "scratch": {"filesystem": scratch_fs}}}),
               patch.object(os, "read", side_effect=short_read)):
             ct1_checkpoint.stage(source, scratch, self.root, evidence, self.root,
                                  ct1_native.release_budgets(["580.178.04"]), time.monotonic() + 30)
             staged, _ = ct1_checkpoint.verified_stage(scratch, evidence, self.root)
         self.assertEqual((staged / shard.name).read_bytes(), payload)
         receipt = json.loads((evidence / ct1_checkpoint.STAGE_RECORD).read_bytes())
-        self.assertEqual(receipt["scratch_io"]["mode"], "DIRECT")
-        self.assertEqual(receipt["scratch_io"]["shard_write"], expected_write)
-        self.assertEqual(receipt["scratch_io"]["shard_readback"], "DIRECT")
+        self.assertEqual(receipt["scratch_io"]["shard_source"], source_io)
+        self.assertEqual(receipt["scratch_io"]["shard_write"], write_io)
+        self.assertEqual(receipt["scratch_io"]["shard_readback"], readback_io)
         copied = json.loads((evidence / "checkpoint-stage/00-copied.json").read_bytes())
-        self.assertEqual(copied["destination_io"], expected_write)
-        self.assertEqual(copied["readback_io"], "DIRECT")
+        self.assertEqual(copied["source_io"], source_io)
+        self.assertEqual(copied["destination_io"], write_io)
+        self.assertEqual(copied["readback_io"], readback_io)
         self.assertEqual(receipt["checkpoint"]["files"][shard.name], sha256(payload))
         self.assertEqual([args.args[1] for args in ram.call_args_list],
                          ["before-checkpoint-stage-ram-gate", "00-copy-ram",

@@ -283,10 +283,14 @@ Hai mẫu đo kẹp cả copy và đọc lại SHA, chưa tách được đóng 
   `DONTNEED` sau khi đóng file này không làm giảm bộ đếm. Ghi buffered với
   `fdatasync` và `DONTNEED` theo đoạn 64 MiB tăng +0,012 MiB. Đọc lại
   bản buffered này bằng direct I/O tăng +0,016 MiB và xác minh đủ SHA.
-- Stage dùng ghi buffered theo cách đã đo cho scratch overlay và giữ đọc lại
-  direct khi probe tương thích. Receipt ghi rõ hai lựa chọn. Giữ phép đọc
-  RAM 16 GiB sau từng shard và phép băm độc lập bản đích. Cả hai job chẩn
-  đoán chỉ dùng CPU. Chưa kiểm model-load hoặc inference.
+- Kiểm toàn bộ checkpoint tại `9bea578` trên Kaggle CPU qua cả bốn lượt copy,
+  nhưng RAM giảm thêm 4,09 GiB khi đọc lại shard đầu và gate dừng ở 13,25 GiB.
+  Kết quả tổng hợp không đại diện đủ cho đọc lại checkpoint nguyên bản.
+- Stage dùng direct read cho shard lớn trên Input `fuse.gcsfuse`. Trên
+  scratch overlay, ghi buffered đồng bộ và dùng `DONTNEED` theo đoạn.
+  Đọc lại overlay dùng buffered và `DONTNEED` trên phần đã đọc. Receipt
+  ghi rõ cả ba lựa chọn. Giữ sàn RAM 16 GiB và phép băm độc lập file đích.
+  Chẩn đoán chỉ dùng CPU, chưa kiểm model-load hoặc inference.
 
 - Cap controller tính từ cell đầu. Giới hạn chờ và lưu Output của provider
   áp dụng riêng.

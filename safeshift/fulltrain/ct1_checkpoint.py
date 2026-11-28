@@ -146,7 +146,7 @@ def _round_up(size, alignment):
     return (size + alignment - 1) // alignment * alignment
 
 
-def _direct_sha256(path, size, identity, alignment, deadline):
+def _direct_sha256(path, size, identity, alignment, deadline, *, copy_to=None):
     digest = hashlib.sha256()
     with (memory.readonly_fd(path, size, deadline, expected_identity=identity,
                              advise_whole_file=False, direct=True) as (fd, _, _),
@@ -162,6 +162,8 @@ def _direct_sha256(path, size, identity, alignment, deadline):
                         "CT1_CHECKPOINT_STAGE_DIRECT_SHORT_READ")
                 with span[:count] as consumed:
                     digest.update(consumed)
+                    if copy_to is not None:
+                        copy_to.write(consumed)
             offset += count
     return digest.hexdigest()
 
@@ -225,41 +227,52 @@ def stage(source, scratch, output, evidence, repo, budgets, deadline):
     progress.mkdir()
     hints, receipts = [], {}
     started = time.monotonic()
-    io_mode = _scratch_io_mode(staged, deadline)
+    mounts = storage.get("mounts", {})
+    filesystem = mounts.get("scratch", {}).get("filesystem")
+    input_filesystem = mounts.get("input", {}).get("filesystem")
+    # O_DIRECT did not prevent overlay cache growth during the full Kaggle
+    # checkpoint stage. Evict synced writes and consumed readback ranges.
+    io_mode = ({"mode": "BUFFERED", "reason": "OVERLAY_CACHE_POLICY"} if filesystem == "overlay"
+               else _scratch_io_mode(staged, deadline))
     alignment = io_mode.get("alignment")
-    filesystem = storage.get("mounts", {}).get("scratch", {}).get("filesystem")
-    # Kaggle's overlay accepted O_DIRECT writes but charged a page cache
-    # approximately the size of each shard. Synced buffered ranges can be
-    # released there with DONTNEED. Readback qualifies independently by mode.
-    direct_write = alignment is not None and filesystem != "overlay"
-    io_mode.update(scratch_filesystem=filesystem,
-                   shard_write="DIRECT" if direct_write else "BUFFERED_SYNC_DONTNEED",
-                   shard_readback="DIRECT" if alignment is not None else "BUFFERED")
+    direct_input = input_filesystem == "fuse.gcsfuse"
+    io_mode.update(scratch_filesystem=filesystem, input_filesystem=input_filesystem,
+                   shard_source="DIRECT" if direct_input else "BUFFERED",
+                   shard_write="DIRECT" if alignment is not None else "BUFFERED_SYNC_DONTNEED",
+                   shard_readback="DIRECT" if alignment is not None else "BUFFERED_DONTNEED")
     write(evidence / STAGE_IO_MODE, io_mode)
+    if direct_input:
+        require(hasattr(os, "O_DIRECT") and hasattr(os, "preadv")
+                and DIRECT_CHUNK % mmap.PAGESIZE == 0, "CT1_CHECKPOINT_DIRECT_INPUT_UNAVAILABLE")
 
     def copy(path, size):
         memory.check_deadline(deadline)
         dest = safe(staged, path.name)
         large = size >= DIRECT_CHUNK
-        use_direct_write = large and direct_write
-        use_direct_readback = large and alignment is not None
+        use_direct_scratch = large and alignment is not None
+        use_direct_source = large and direct_input
         row = {"file": path.name, "size_bytes": size, "copy_started": time.monotonic(),
-               "destination_io": "DIRECT" if use_direct_write else "BUFFERED_SYNC_DONTNEED",
-               "readback_io": "DIRECT" if use_direct_readback else "BUFFERED"}
+               "source_io": "DIRECT" if use_direct_source else "BUFFERED",
+               "destination_io": "DIRECT" if use_direct_scratch else "BUFFERED_SYNC_DONTNEED",
+               "readback_io": "DIRECT" if use_direct_scratch else "BUFFERED_DONTNEED"}
         number = len(receipts)
         write(progress / f"{number:02}-start.json", row)
         dest_hints = []
-        flags = _destination_flags() | (os.O_DIRECT if use_direct_write else 0)
+        flags = _destination_flags() | (os.O_DIRECT if use_direct_scratch else 0)
         fd = os.open(dest, flags, 0o600)
         try:
             def copy_to(stream):
-                digest = memory.stream_readonly_sha256(path, expected_size=size, deadline=deadline,
-                                                       copy_to=stream, advice_errors=hints,
-                                                       advise_whole_file=False)
+                if use_direct_source:
+                    identity = memory.identity(snapshot_stat(path))
+                    digest = _direct_sha256(path, size, identity, mmap.PAGESIZE, deadline, copy_to=stream)
+                else:
+                    digest = memory.stream_readonly_sha256(path, expected_size=size, deadline=deadline,
+                                                           copy_to=stream, advice_errors=hints,
+                                                           advise_whole_file=False)
                 stream.sync()
                 return digest
 
-            if use_direct_write:
+            if use_direct_scratch:
                 with mmap.mmap(-1, DIRECT_CHUNK) as buffer:
                     stream = _DirectDiskCopy(fd, buffer, alignment, deadline)
                     digest = copy_to(stream)
