@@ -189,6 +189,40 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             self.assertTrue(out.with_suffix(".zip").is_file())
             self.assertTrue(Path(str(out.with_suffix(".zip")) + ".sha256.json").is_file())
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux cache advice and process groups")
+    def test_prebuilt_reclaim_admits_candidate_without_source_archives(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            out, scratch = root / "evidence", root / "scratch"
+            out.mkdir()
+            scratch.mkdir()
+            args = SimpleNamespace(out=out, scratch=scratch, oracle=root / "oracle.json", start=time.monotonic())
+            phases = []
+
+            def launch(argv, *, receipt, **_):
+                phase = argv[4]
+                phases.append(phase)
+                if phase == "setup":
+                    runtime = scratch / "qwen-software"
+                    runtime.mkdir()
+                    (runtime / "software.bin").write_bytes(b"x" * 2**20)
+                else:
+                    self.assertTrue((out / "software-cache-advice.json").is_file())
+                    parity.write_exclusive(out / "parity.json", {"status": "PASS"})
+                parity.write_exclusive(receipt, {
+                    "schema": "fresh-process-supervision-v1", "status": "EXITED", "returncode": 0,
+                    "group_kill_sent": True, "group_exit": {"status": "NO_LIVE_MEMBERS", "members": []},
+                })
+
+            with (patch.object(diagnostic, "preflight", return_value=(root, root, root)),
+                  patch.object(diagnostic, "software_lock", return_value={"wheels": []}),
+                  patch.object(diagnostic.memory, "ct1_ram_gate"),
+                  patch.object(diagnostic.supervision, "run", side_effect=launch)):
+                diagnostic.supervise(args)
+            self.assertEqual(phases, ["setup", "candidate"])
+            self.assertFalse((scratch / "ct1-build-archives").exists())
+            self.assertEqual(parity.read_json(out / "status.json")["status"], "CPU_CHECKPOINT_PARITY_PASS")
+
     def test_notebook_reproducible_and_rejects_wrong_oracle(self):
         oracle = b'{"tensors": {}}'
         capsule = BytesIO()

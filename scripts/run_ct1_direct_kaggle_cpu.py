@@ -311,7 +311,8 @@ def supervise(args):
         stage = "reclaim"
         with supervision.parent_deadline(start + SETUP_CUTOFF + 60, "reclaim"):
             parity.write_exclusive(out / "software-cache-advice.json", memory.advise_ct1_setup(
-                scratch, {"device": own.st_dev, "inode": own.st_ino}, deadline=time.monotonic() + 25))
+                scratch, {"device": own.st_dev, "inode": own.st_ino}, deadline=time.monotonic() + 25,
+                source_archives=False))
             from safeshift.fulltrain.ct1_native import advise_locked_files
 
             lock = software_lock(software)

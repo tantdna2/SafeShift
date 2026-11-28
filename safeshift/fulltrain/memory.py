@@ -202,9 +202,11 @@ def advise_owned_runtime(request, owned, installed, *, deadline, max_entries=100
                                max_entries=max_entries, min_bytes=min_bytes, label=label)
 
 
-def advise_ct1_setup(scratch, owned, *, deadline):
+def advise_ct1_setup(scratch, owned, *, deadline, source_archives=True):
     """Advise only the job's copied install, build trees and restored archives."""
-    targets = (('qwen-software', False, True), ('ct1-build-archives', False, True))
+    targets = (('qwen-software', False, True),)
+    if source_archives:
+        targets += (('ct1-build-archives', False, True),)
     return _advise_owned_files(Path(scratch), owned, targets, deadline=deadline,
                                max_entries=100000, min_bytes=2**20, label='ct1-post-setup')
 
