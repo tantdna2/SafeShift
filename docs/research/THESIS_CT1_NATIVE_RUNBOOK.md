@@ -432,9 +432,38 @@ python -B -m unittest discover -s tests -p "test_ct1_direct.py" -v
 | Xử lý ảnh và A/E/S | Vượt token envelope, OOM, parser hoặc truncation | Kiểm ở smoke có quyền riêng. Giữ pre-call gates, schema, INVALID và raw-before-parse. |
 | Ledger, deadline, ZIP và thu kết quả | Child sống sót, torn write, partial bị đọc nhầm | Giữ xác minh process group và thời gian dự trữ xuất ZIP. Lưu forensic cùng checksum. Dừng resume hoặc cấp lượt mới khi chưa rõ custody. |
 
-Chỉ chuẩn bị một notebook diagnostic Kaggle CPU ≤20 phút sau khi local đạt
-điều kiện nghiệm thu. Diagnostic kiểm đủ bốn shard, không cần GPU, inference,
-ảnh TRAIN hoặc GT. H2D, offload hai T4 và model-ready cần kiểm chứng native riêng.
-Nếu sàn RAM hoặc I/O không đạt, ưu tiên đánh giá runner Linux có block storage
-và đủ headroom để dùng loader pinned. Việc khảo sát pin Safetensors khác cần
-Owner duyệt. Giữ các layout scratch đã bác bỏ ngoài phương án này.
+### Diagnostic riêng trên Kaggle CPU
+
+Owner chấp nhận parity local đủ 750 tensor tại `cf88ba5`. Sàn 16 GiB RAM
+khả dụng được đo trên Kaggle CPU vì tổng RAM máy local nhỏ hơn sàn. Tái sử
+dụng đúng oracle SHA-256
+`e7c9a49d0f7b135a149287ebc96f7fb239630e6d7e552f923342d1f8e785e360`.
+
+```text
+python -B -m scripts.build_ct1_direct_kaggle_cpu --commit <reviewed-sha> --oracle <sealed-oracle.json> --output <new-notebook.ipynb>
+```
+
+Builder đóng source và oracle vào notebook, kèm hash. Gắn đúng private
+`nguynanhtn/ct1-qwen-checkpoint/1` và `nguynanhtn/ct1-qwen-software/1`.
+Antigravity kiểm ref và byte đã seal bên ngoài notebook. Runtime kiểm
+mount read-only, allowlist, software seal và SHA-256 checkpoint. Owner
+chạy một lần với Accelerator None, Internet Off. Không có ảnh, GT, TEST,
+GPU, hay inference. Scratch phục vụ build phần mềm offline, checkpoint
+được đọc tại Input.
+
+Từ lúc bắt đầu cell chạy, mốc chặn setup 405 giây, chặn candidate 1.100
+giây, chặn export 1.170 giây và timeout controller 1.190 giây. Budget
+20 phút gồm ít nhất 70 giây dành cho đóng worker và export. Hai mốc 360
+giây theo pha nằm trong cùng cutoff toàn lượt. So 750 tensor với oracle
+đã lưu, không thực thi lượt oracle mới. Trace ghi yêu cầu mở và descriptor
+đọc thành công, offset, alignment, độ dài, byte trả về theo từng syscall.
+CPU gate dùng min RAM khả dụng host/cgroup tính các ancestor nhìn thấy.
+Ghi mẫu định kỳ trong lượt đọc và tại điểm overlap embedding/`lm_head`.
+
+Đọc `status.json` trong ZIP đã kiểm checksum và sidecar. Status Kaggle
+hoàn tất chỉ xác nhận trạng thái job. Nếu RAM, disk, mount, O_DIRECT,
+checksum, thời gian hoặc process closure không đủ, giữ evidence, dừng
+và không retry. Nếu ZIP thiếu, giữ các receipt rời; VM bị kill có thể chặn
+việc ghi thêm. PASS của diagnostic áp dụng cho checkpoint-only CPU.
+H2D, offload hai T4 và model-ready cần kiểm chứng native riêng. Giữ các
+layout scratch đã bác bỏ ngoài phương án này.

@@ -1,0 +1,303 @@
+"""Supervised checkpoint-only diagnostic. No model construction or inference."""
+
+from argparse import ArgumentParser
+import ctypes
+import hashlib
+import json
+import mmap
+import os
+from pathlib import Path
+import shutil
+import sys
+import time
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from safeshift.candidates.source import require, snapshot_stat
+from safeshift.data.saved_reports import strict_json
+from safeshift.fulltrain import ct1_run, environment, memory, provision, qwen, supervision
+from scripts import verify_ct1_direct_cpu as parity
+
+FLOOR = 16 * 2**30
+SETUP_CUTOFF = 405
+WORK_CUTOFF = 1100
+EXPORT_CUTOFF = 1170
+READ_CUTOFF = 360
+MAX_LOG = 8 * 2**20
+ORACLE_SHA = "e7c9a49d0f7b135a149287ebc96f7fb239630e6d7e552f923342d1f8e785e360"
+SOFTWARE_SHA = "f5af28b0d7b77b30a88732d2416b9216435bd1328e7d1aa336b753d3817820cc"
+SLUGS = ("ct1-qwen-checkpoint", "ct1-qwen-software")
+REPO = Path(__file__).resolve().parents[1]
+
+
+def attach(root):
+    # Kaggle exposes either the flat layout or the account-qualified Dataset tree.
+    snapshot_stat(root, directory=True)
+    top = names(root, 2)
+    base = root
+    if top == {"datasets"}:
+        owner_root = root / "datasets"
+        require(names(owner_root, 1) == {"nguynanhtn"}, "CT1_CPU_INPUT_OWNER")
+        base = owner_root / "nguynanhtn"
+    require(names(base, 2) == set(SLUGS), "CT1_CPU_EXACT_TWO_INPUTS")
+    for slug in SLUGS:
+        source = base / slug
+        require(source.resolve(strict=True) == source
+                and os.statvfs(source).f_flag & os.ST_RDONLY, "CT1_CPU_READONLY_MOUNT")
+    model = qwen.reference(REPO)["model"]
+    snapshot = base / SLUGS[0] / model["revision"]
+    require(names(base / SLUGS[0], 1) == {snapshot.name}, "CT1_CPU_CHECKPOINT_MOUNT_LAYOUT")
+    snapshot_stat(snapshot, directory=True)
+    return snapshot, base / SLUGS[1]
+
+
+def names(root, bound):
+    snapshot_stat(root, directory=True)
+    seen = set()
+    for entry in root.iterdir():
+        require(not entry.is_symlink() and len(seen) < bound, "CT1_CPU_INPUT_LAYOUT")
+        seen.add(entry.name)
+    return seen
+
+
+def mounts(paths):
+    with Path("/proc/self/mountinfo").open() as stream:
+        raw = stream.read(256 * 1024 + 1)
+    require(len(raw) <= 256 * 1024, "CT1_CPU_MOUNTINFO_BOUND")
+    rows = [line.split(" - ", 1) for line in raw.splitlines()]
+    return {str(path): max(((left.split()[4], right.split()[0]) for left, right in rows
+                          if path.is_relative_to(left.split()[4])), key=lambda entry: len(entry[0]))
+            for path in paths}
+
+
+def cpu_vm():
+    devices = Path("/dev")
+    gpu_path = Path("/proc/driver/nvidia/gpus")
+    require(sys.platform == "linux"
+            and not any(devices.glob("nvidia[0-9]*"))
+            and not (gpu_path.is_dir() and any(gpu_path.iterdir()))
+            and not any(devices.glob("accel[0-9]*")), "CT1_CPU_ACCELERATOR_PRESENT")
+
+
+def setup(out, scratch, software, deadline):
+    lock = software_lock(software)
+    archive_dir = ct1_run.restore_software(software, SOFTWARE_SHA, lock, scratch, REPO)
+    provision.prepare({"model_key": "qwen3", "scratch": str(scratch), "software_input": str(software),
+                       "software_marker_sha256": SOFTWARE_SHA, "runtime_lock": lock},
+                      REPO, out, deadline, archive_dir=archive_dir,
+                      observe=lambda name: memory.observe(out, name))
+
+
+def software_lock(software):
+    marker = software / ct1_run.SOFTWARE_MARKER
+    snapshot_stat(marker)
+    return strict_json(ct1_run.read_sealed(marker, SOFTWARE_SHA, 2**20))["runtime_lock"]
+
+
+def row(stream, value, sync=False):
+    stream.write(json.dumps(value, sort_keys=True, allow_nan=False) + "\n")
+    if sync:
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+class Trace:
+    """Inspect actual direct descriptors at the Python syscall boundary."""
+
+    def __init__(self, snapshot, reads, samples):
+        self.shards = {snapshot / item["path"]: item["size_bytes"]
+                       for item in qwen.reference(REPO)["snapshot_files"] if item["path"].endswith(".safetensors")}
+        self.reads, self.samples = reads, samples
+        self.opens, self.fds = set(), {}
+        self.calls = 0
+        self.phase = "verify"
+        self.verify_started = time.monotonic()
+        self.sampled = float("-inf")
+        self.original = os.preadv
+
+    def audit(self, event, args):
+        if event == "open" and isinstance(args[0], (str, bytes)) and os.fsdecode(args[0]).endswith(".safetensors"):
+            path = Path(os.fsdecode(args[0]))
+            flags = args[2]
+            require(path in self.shards and path not in self.opens and self.phase == "verify"
+                    and flags & os.O_DIRECT and flags & os.O_ACCMODE == os.O_RDONLY, "CT1_CPU_SHARD_OPEN")
+            self.opens.add(path)
+            row(self.reads, {"event": "open-request", "shard": path.name, "flags": flags}, sync=True)
+        if event == "mmap.__new__" and args[0] >= 0:
+            target = os.readlink(f"/proc/self/fd/{args[0]}")
+            require(not target.endswith(".safetensors"), "CT1_CPU_WEIGHT_MMAP")
+
+    def observe(self, event, **fields):
+        if event == "before-verify":
+            self.verify_started = time.monotonic()
+        if event == "after-verify":
+            require(fields["seconds"] <= READ_CUTOFF and self.opens == self.shards.keys()
+                    and set(self.fds) == self.opens, "CT1_CPU_VERIFY_LIMIT_OR_SHARDS")
+            self.phase = "materialize"
+        if event == "before-cast":
+            require(fields["read_seconds"] <= READ_CUTOFF, "CT1_CPU_MATERIALIZE_READ_LIMIT")
+        force = event not in ("before-cast", "after-cast", "io") or fields.get("key") in (parity.EMBED, parity.HEAD)
+        now = time.monotonic()
+        if not force and now - self.sampled < 2:
+            return
+        self.sampled = now
+        reading = environment.host_memory(details=True, include_ancestors=True)
+        sample = memory.snapshot()
+        row(self.samples, {"event": event, "phase": self.phase, "clock": now,
+                           "ram_gate": reading, "process_and_cgroup": sample, **fields}, sync=True)
+        self.reads.flush()
+        os.fsync(self.reads.fileno())
+        memory.complete(sample)
+        require(reading["available_bytes"] >= FLOOR, "HOST_OR_CGROUP_RAM")
+
+    def preadv(self, fd, buffers, offset):
+        import fcntl
+
+        self.calls += 1
+        require(self.calls <= 12000 and len(buffers) == 1, "CT1_CPU_IO_BUDGET")
+        if self.phase == "verify":
+            require(time.monotonic() - self.verify_started <= READ_CUTOFF, "CT1_CPU_VERIFY_TIME")
+        path = Path(os.readlink(f"/proc/self/fd/{fd}"))
+        flags = fcntl.fcntl(fd, fcntl.F_GETFL)
+        size = len(buffers[0])
+        address = ctypes.addressof(ctypes.c_char.from_buffer(buffers[0]))
+        require(path in self.opens and flags & os.O_DIRECT and flags & os.O_ACCMODE == os.O_RDONLY
+                and 0 <= offset < self.shards[path] and 0 < size <= 8 * 2**20
+                and not (offset % mmap.PAGESIZE or size % mmap.PAGESIZE or address % mmap.PAGESIZE),
+                "CT1_CPU_DIRECT_FLAGS_OR_ALIGNMENT")
+        identity = (fd, memory.identity(os.fstat(fd)))
+        if path not in self.fds:
+            require(self.phase == "verify", "CT1_CPU_MATERIALIZE_FD_NOT_VERIFIED")
+            self.fds[path] = identity
+        require(self.fds[path] == identity, "CT1_CPU_DESCRIPTOR_CHANGED")
+        self.observe("io")
+        began = time.monotonic()
+        returned = None
+        try:
+            with supervision.parent_deadline(began + 30, "direct_read"):
+                returned = self.original(fd, buffers, offset)
+                return returned
+        finally:
+            row(self.reads, {"event": "preadv", "phase": self.phase, "shard": path.name, "fd": fd,
+                             "offset": offset, "requested": size, "returned": returned,
+                             "seconds": time.monotonic() - began}, sync=returned is None)
+
+
+def candidate(out, snapshot, oracle_path, software, deadline):
+    require(os.environ.get("CUDA_VISIBLE_DEVICES") == "", "CT1_CPU_VISIBILITY")
+    oracle = strict_json(ct1_run.read_sealed(oracle_path, ORACLE_SHA, 2**20))
+    require(oracle["reader"] == "oracle" and len(oracle["tensors"]) == parity.COUNT
+            and len(oracle["files"]) == 4, "CT1_CPU_ORACLE_SCOPE")
+    runtime = environment.software("qwen3", REPO, software_lock(software))
+    parity.write_exclusive(out / "runtime-pins.json", runtime)
+    with (out / "io-trace.jsonl").open("x", encoding="utf-8") as reads, (
+            out / "memory-samples.jsonl").open("x", encoding="utf-8") as samples:
+        trace = Trace(snapshot, reads, samples)
+        sys.addaudithook(trace.audit)
+        with patch.object(os, "preadv", trace.preadv):
+            parity.worker(SimpleNamespace(worker="candidate", snapshot=snapshot, output=out / "candidate.json",
+                                          seconds=deadline - time.monotonic()), observe=trace.observe)
+        trace.observe("after-worker")
+    proposed = parity.read_json(out / "candidate.json")
+    require(proposed["verification"] == oracle["verification"], "CT1_CPU_CHECKPOINT_ORACLE_IDENTITY")
+    stats = proposed["telemetry"]["io"]
+    require(trace.calls == sum(s["calls"] for phase in stats.values() for s in phase.values())
+            and all(set(stats[phase]) == {path.name for path in trace.opens}
+                    for phase in ("verify", "materialize")), "CT1_CPU_TRACE_COUNT")
+    result = parity.compare(oracle, proposed)
+    result.update(oracle_sha256=ORACLE_SHA, candidate_sha256=hashlib.sha256(
+        (out / "candidate.json").read_bytes()).hexdigest(), trace_calls=trace.calls,
+        ram_floor_bytes=FLOOR, model_constructed=False, model_inference=False, gpu_operations=False)
+    parity.write_exclusive(out / "parity.json", result)
+    require(result["status"] == "PASS", "CT1_CPU_PARITY_OR_BUDGET")
+
+
+def supervise(args):
+    out, scratch, start = args.out, args.scratch, args.start
+    stage = "platform"
+    status = "BLOCKED"
+    error_code = None
+    try:
+        cpu_vm()
+        snapshot, software = attach(args.inputs)
+        platform = {"source_commit": args.commit, "source_capsule_sha256": args.capsule,
+                    "oracle_sha256": ORACLE_SHA, "software_sha256": SOFTWARE_SHA,
+                    "expected_input_refs": ["nguynanhtn/" + name + "/1" for name in SLUGS],
+                    "page_bytes": mmap.PAGESIZE, "cpu_count": len(os.sched_getaffinity(0)),
+                    "scratch_free": shutil.disk_usage(scratch).free, "output_free": shutil.disk_usage(out).free}
+        platform["mounts"] = mounts((snapshot, software, out, scratch))
+        parity.write_exclusive(out / "platform.json", platform)
+        memory.ct1_ram_gate(out, "before-setup", FLOOR)
+        same = out.stat().st_dev == scratch.stat().st_dev
+        reserve = 32 * 2**20
+        require(platform["scratch_free"] >= 14 * 2**30 + (reserve if same else 0)
+                and platform["output_free"] >= reserve, "CT1_CPU_SOFTWARE_DISK")
+        require(args.oracle == REPO / "oracle.json", "CT1_CPU_ORACLE_LOCATION")
+        ct1_run.read_sealed(args.oracle, ORACLE_SHA, 2**20)
+        stage = "setup"
+        env = provision.clean_env(REPO, scratch)
+        common = ["-B", "-m", "scripts.run_ct1_direct_kaggle_cpu"]
+        own = scratch.stat()
+        closed = out / "setup-process.json"
+        logs = out / "setup"
+        logs.mkdir()
+        supervision.run([sys.executable, *common, "setup", "--out", str(logs), "--scratch", str(scratch),
+                         "--software", str(software), "--deadline", str(start + SETUP_CUTOFF)],
+                        cwd=REPO, env=env, deadline=start + SETUP_CUTOFF, log=out / "setup.log",
+                        receipt=closed, max_log_bytes=MAX_LOG, watch_log_root=logs)
+        require(supervision.process_group_closed(parity.read_json(closed)), "CT1_CPU_SETUP_GROUP_UNVERIFIED")
+        stage = "reclaim"
+        parity.write_exclusive(out / "software-cache-advice.json", memory.advise_ct1_setup(
+            scratch, {"device": own.st_dev, "inode": own.st_ino}, deadline=min(start + WORK_CUTOFF, time.monotonic() + 25)))
+        from safeshift.fulltrain.ct1_native import advise_locked_files
+
+        lock = software_lock(software)
+        advise_locked_files(software / "wheels", {r["file"]: r["size"] for r in lock["wheels"]},
+                            out / "wheel-cache-advice.json", min(start + WORK_CUTOFF, time.monotonic() + 25))
+        memory.ct1_ram_gate(out, "after-setup", FLOOR)
+        stage = "candidate"
+        python = scratch / "qwen-software/venv/bin/python"
+        env.update(SAFESHIFT_WORKER_PYTHON=str(python), SAFESHIFT_RUNTIME_ROOT=str(python.parent.parent),
+                   PYTORCH_ALLOC_CONF="expandable_segments:True")
+        cutoff = start + WORK_CUTOFF
+        marker = out / "candidate-process.json"
+        supervision.run([str(python), *common, "candidate", "--out", str(out), "--software", str(software),
+                         "--snapshot", str(snapshot), "--oracle", str(args.oracle), "--deadline", str(cutoff)],
+                        cwd=REPO, env=env, deadline=cutoff, log=out / "candidate.log", receipt=marker,
+                        max_log_bytes=MAX_LOG)
+        require(supervision.process_group_closed(parity.read_json(marker)), "CT1_CPU_CANDIDATE_GROUP_UNVERIFIED")
+        require(parity.read_json(out / "parity.json")["status"] == "PASS", "CT1_CPU_MISSING_PASS")
+        memory.ct1_ram_gate(out, "after-candidate", FLOOR)
+        status = "CPU_CHECKPOINT_PARITY_PASS"
+    except (OSError, ValueError, KeyError, RuntimeError, TimeoutError) as failure:
+        error_code = (str(failure) if isinstance(failure, (ValueError, RuntimeError, TimeoutError))
+                      else type(failure).__name__)[:240]
+    finally:
+        parity.write_exclusive(out / "status.json", {"status": status, "phase": stage, "error": error_code,
+            "elapsed_before_export_seconds": time.monotonic() - start, "automatic_retry": False,
+            "scope": "CHECKPOINT_ONLY", "model_calls": 0, "gpu_operations": False, "native_release": False})
+        # Only technical evidence lives here. Runtime and source are siblings elsewhere.
+        supervision.seal_supervisor(out, start + EXPORT_CUTOFF)
+        print(f"{status} — {out.with_suffix('.zip').name}", flush=True)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("supervise", "setup", "candidate"))
+    for arg in ("out", "scratch", "software", "snapshot", "oracle", "inputs"):
+        parser.add_argument("--" + arg, type=Path)
+    for arg in ("start", "deadline"):
+        parser.add_argument("--" + arg, type=float)
+    parser.add_argument("--commit")
+    parser.add_argument("--capsule")
+    args = parser.parse_args()
+    if args.mode == "supervise":
+        supervise(args)
+    elif args.mode == "setup":
+        setup(args.out, args.scratch, args.software, args.deadline)
+    else:
+        candidate(args.out, args.snapshot, args.oracle, args.software, args.deadline)
+
+
+if __name__ == "__main__":
+    main()

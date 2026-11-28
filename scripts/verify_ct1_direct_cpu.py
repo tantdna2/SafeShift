@@ -127,7 +127,7 @@ def digest_tensor(tensor, digest):
     digest.update(memoryview(tensor.contiguous().reshape(-1).view(torch.uint8).numpy()).cast("B"))
 
 
-def worker(args):
+def worker(args, observe=None):
     import torch
     from safetensors import safe_open
     from safeshift.fulltrain.ct1_direct import VerifiedCheckpoint
@@ -140,6 +140,8 @@ def worker(args):
     baseline = host()
     snapshot = Path(args.snapshot)
     # Both processes verify all source files; oracle never trusts candidate receipt.
+    if observe is not None:
+        observe("before-verify")
     verify_started = time.monotonic()
     if args.worker == "oracle":
         verification = verify_snapshot(snapshot, repo=REPO)
@@ -155,6 +157,8 @@ def worker(args):
     overlap_before = overlap_after = None
     temporary_bytes = 0
     try:
+        if observe is not None:
+            observe("after-verify", seconds=verify_seconds)
         index = (read_json(snapshot / "model.safetensors.index.json") if context is None else verified.index())
         mapping = index["weight_map"]
         require(type(mapping) is dict and len(mapping) == COUNT, "expected exactly 750 indexed tensors")
@@ -179,6 +183,8 @@ def worker(args):
                 "index total size mismatch")
         for shard in shards:
             entries, metadata, accounting = headers[shard]
+            if observe is not None:
+                observe("before-shard", shard=shard)
             with (safe_open(str(snapshot / shard), framework="pt", device="cpu") if context is None
                   else verified.open(snapshot / shard, framework="pt", device="cpu")) as handle:
                 keys = list(handle.keys())
@@ -202,6 +208,8 @@ def worker(args):
                         if key == HEAD:
                             require(retained is not None, "embedding not retained")
                             overlap_before = host()
+                        if observe is not None:
+                            observe("before-cast", key=key, read_seconds=totals["read_seconds"] + read_time)
                         began = time.monotonic()
                         half = full.to(dtype=torch.float16)
                         cast_time += time.monotonic() - began
@@ -209,6 +217,8 @@ def worker(args):
                                               + half.untyped_storage().nbytes())
                         if key == HEAD:
                             overlap_after = host()
+                        if observe is not None:
+                            observe("after-cast", key=key)
                         if key == EMBED:
                             retained = half
                         digest_tensor(full, raw_hash)
@@ -241,6 +251,8 @@ def worker(args):
             digest_tensor(retained, retained_hash)
             require(retained_hash.hexdigest() == rows[EMBED]["fp16_sha256"], "retained embedding changed")
         require(len(rows) == COUNT and len(file_rows) == len(shards), "incomplete traversal")
+        if observe is not None:
+            observe("after-tensors", tensor_count=len(rows))
         telemetry = verified.telemetry() if context is not None else None
         result = {"schema": "ct1-direct-cpu-reader-v1", "reader": args.worker,
                   "versions": version, "verification": verification, "verification_seconds": verify_seconds,
@@ -299,11 +311,22 @@ def main():
                 "scope": "CPU only; no production admission or change to 16 GiB gates"})
             raise
     oracle, candidate = (read_json(output / (name + ".json")) for name in ("oracle", "candidate"))
+    result = compare(oracle, candidate)
+    write_exclusive(output / "manifest.json", {**result, "subprocesses": subprocesses,
+        "receipts": {name + ".json": hashlib.sha256((output / (name + ".json")).read_bytes()).hexdigest()
+                     for name in ("oracle", "candidate")},
+        "scope": "CPU parity and host observations only; no production admission or change to 16 GiB gates",
+        "model_inference": False, "gpu_operations": False})
+    require(result["status"] == "PASS", "checkpoint parity or CPU resource limit failed; see manifest.json")
+
+
+def compare(oracle, candidate):
     mismatches = [key for key in sorted(set(oracle["tensors"]) | set(candidate["tensors"]))
                   if oracle["tensors"].get(key) != candidate["tensors"].get(key)]
     files_equal = oracle["files"] == candidate["files"]
     stats = candidate["telemetry"]["io"]
-    expected_bytes = sum(file.stat().st_size for file in snapshot.glob("*.safetensors"))
+    expected_bytes = sum(row["accounting"]["tensor_bytes"] + row["accounting"]["header_bytes"] + 8
+                         for row in oracle["files"].values())
     verify_bytes = sum(r["returned"] for r in stats["verify"].values())
     total_requested = sum(r["requested"] for part in stats.values() for r in part.values())
     limits = {"verify_exact_bytes": verify_bytes == expected_bytes,
@@ -314,16 +337,11 @@ def main():
               "temporary_storage_le_2_5_gib": candidate["overlap"]["max_managed_temporary_bytes"] <= 5 * 2**29}
     parity = not mismatches and files_equal and len(oracle["tensors"]) == len(candidate["tensors"]) == COUNT
     passed = parity and all(limits.values())
-    write_exclusive(output / "manifest.json", {"schema": "ct1-direct-cpu-parity-v1",
+    return {"schema": "ct1-direct-cpu-parity-v1",
         "status": "PASS" if passed else "FAIL", "tensor_count": COUNT, "mismatched_keys": mismatches,
-        "file_metadata_keys_offsets_accounting_match": files_equal, "subprocesses": subprocesses,
+        "file_metadata_keys_offsets_accounting_match": files_equal,
         "tensor_parity_passed": parity, "limits": limits,
-        "read_requests_bytes": total_requested, "shard_bytes": expected_bytes,
-        "receipts": {name + ".json": hashlib.sha256((output / (name + ".json")).read_bytes()).hexdigest()
-                     for name in ("oracle", "candidate")},
-        "scope": "CPU parity and host observations only; no production admission or change to 16 GiB gates",
-        "model_inference": False, "gpu_operations": False})
-    require(passed, "checkpoint parity or CPU resource limit failed; see manifest.json")
+        "read_requests_bytes": total_requested, "shard_bytes": expected_bytes}
 
 
 def cpu_environment(output):
