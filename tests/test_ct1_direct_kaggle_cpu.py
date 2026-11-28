@@ -1,5 +1,6 @@
 """No Kaggle submission or real checkpoint reads in these regressions."""
 
+import builtins
 from contextlib import nullcontext
 from hashlib import sha256
 from io import BytesIO, StringIO
@@ -91,6 +92,23 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             self.assertEqual(signal.getsignal(signal.SIGALRM), prior)
             self.assertEqual(list(root.iterdir()), [])
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux SIGALRM")
+    def test_bootstrap_timer_covers_source_imports(self):
+        code = compile(builder.BOOTSTRAP, "bootstrap", "exec")
+        original_import = builtins.__import__
+        context = {"time": time, "started": time.monotonic() - 39.7}
+
+        def stalled(name, *args, **kwargs):
+            if name == "base64":
+                time.sleep(2)
+            return original_import(name, *args, **kwargs)
+
+        with (patch.object(builtins, "__import__", side_effect=stalled),
+              self.assertRaisesRegex(TimeoutError, "CT1_CPU_CELL_BOOTSTRAP")):
+            exec(code, context)
+        self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0, 0))
+        self.assertFalse(context["created"])
+
     @unittest.skipUnless(sys.platform == "linux", "Linux deadline and process groups")
     def test_verified_setup_timeout_seals_blocked_zip(self):
         with TemporaryDirectory() as temp:
@@ -131,7 +149,7 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
         self.assertIn("started = time.monotonic()", sealed)
         commands = "".join(document["cells"][-1]["source"])
         self.assertIn("started + 1190", commands)
-        self.assertIn('with cell_deadline(started + 40, "BOOTSTRAP")', commands)
+        self.assertLess(commands.index('arm(started + 40, "BOOTSTRAP")'), commands.index("import base64"))
         self.assertIn("controller.supervise", commands)
         self.assertNotIn("subprocess.run", commands)
         self.assertNotIn("submit", commands)

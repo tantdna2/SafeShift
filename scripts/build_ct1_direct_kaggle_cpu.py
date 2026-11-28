@@ -16,25 +16,12 @@ from scripts.run_ct1_direct_kaggle_cpu import ORACLE_SHA, REPO
 PATHS = ("safeshift", "scripts/verify_ct1_direct_cpu.py", "scripts/run_ct1_direct_kaggle_cpu.py",
          "configs/fulltrain/qwen3.json", "configs/pilot/pip_bootstrap.json")
 
-BOOTSTRAP = r"""import base64
-from contextlib import contextmanager
-import hashlib
-from io import BytesIO
-import json
-from pathlib import Path, PurePosixPath
-import signal
-import stat
-import sys
-import tempfile
-from types import SimpleNamespace
-from zipfile import ZipFile
+BOOTSTRAP = r"""# _signal and time (from the first cell) are CPython built-ins.
+import _signal as signal
 
-base = Path("/kaggle/working")
-out = base / ("ct1-direct-cpu-" + CAPSULE_SHA[:12])
 created = False
 
-@contextmanager
-def cell_deadline(absolute, phase):
+def arm(absolute, phase):
     remaining = absolute - time.monotonic()
     assert remaining > 0 and signal.getitimer(signal.ITIMER_REAL) == (0, 0), "CT1_CPU_CELL_CLOCK"
     def expired(*_):
@@ -42,12 +29,14 @@ def cell_deadline(absolute, phase):
     prior = signal.signal(signal.SIGALRM, expired)
     try:
         signal.setitimer(signal.ITIMER_REAL, remaining)
-        yield
-        if time.monotonic() >= absolute:
-            expired()
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
+    except BaseException:
         signal.signal(signal.SIGALRM, prior)
+        raise
+    return prior
+
+def disarm(prior):
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    signal.signal(signal.SIGALRM, prior)
 
 def unpack(encoded, expected, limit):
     data = base64.b64decode("".join(encoded.split()), validate=True)
@@ -55,7 +44,21 @@ def unpack(encoded, expected, limit):
     return data
 
 try:
-    with cell_deadline(started + 40, "BOOTSTRAP"):
+    prior = arm(started + 40, "BOOTSTRAP")
+    try:
+        import base64
+        import hashlib
+        from io import BytesIO
+        import json
+        from pathlib import Path, PurePosixPath
+        import stat
+        import sys
+        import tempfile
+        from types import SimpleNamespace
+        from zipfile import ZipFile
+
+        base = Path("/kaggle/working")
+        out = base / ("ct1-direct-cpu-" + CAPSULE_SHA[:12])
         assert sys.platform == "linux" and base.resolve() == base and base.is_dir(), "KAGGLE_LINUX_REQUIRED"
         out.mkdir(exist_ok=False)
         created = True
@@ -88,17 +91,24 @@ try:
         sys.path.insert(0, str(repo))
         from scripts import run_ct1_direct_kaggle_cpu as controller
         assert Path(controller.__file__) == repo / "scripts/run_ct1_direct_kaggle_cpu.py", "CT1_CPU_WRONG_CONTROLLER"
+        if time.monotonic() >= started + 40:
+            raise TimeoutError("CT1_CPU_CELL_BOOTSTRAP")
+    finally:
+        disarm(prior)
     # The notebook process is the supervisor. No outer kill can bypass its
     # process-group check for the setup and candidate children.
     controller.supervise(SimpleNamespace(out=out, scratch=runtime, start=started, inputs=Path("/kaggle/input"),
                                          oracle=sealed_oracle, commit=SOURCE_COMMIT, capsule=CAPSULE_SHA))
 except Exception as error:
     if created:
-        with cell_deadline(min(started + 1190, time.monotonic() + 5), "FAILURE_RECEIPT"):
+        prior = arm(min(started + 1190, time.monotonic() + 5), "FAILURE_RECEIPT")
+        try:
             with (out / "bootstrap-failure.json").open("x", encoding="utf-8") as stream:
                 json.dump({"status": "BLOCKED", "error_type": type(error).__name__,
                            "elapsed_seconds": time.monotonic() - started, "automatic_retry": False,
                            "scope": "CHECKPOINT_ONLY", "model_calls": 0}, stream)
+        finally:
+            disarm(prior)
     print("BLOCKED — thu evidence đã lưu, không chạy lại.")
     raise
 """
