@@ -228,26 +228,6 @@ theo hạn mà chưa có intent. ZIP 66 mục đã xác minh với SHA-256
   hash toàn bộ file đích. Kiểm inode, kích thước và thời điểm sửa trước
   khi load. Giữ snapshot tạm trong VM qua khi worker kết thúc.
 - Setup, runtime probe, stage, so I/O và native worker dùng process group
-
-### Smoke staging dừng sau khi xác minh bản sao
-
-Lượt `ct1-smoke-99febdc3b0a6` tại `1e92a6f` xác minh SHA của cả
-checkpoint trên scratch và qua kiểm tra dung lượng. RAM khả dụng theo
-cgroup giảm từ 20,53 xuống 5,51 GiB. Bộ đếm `file` tăng 14,57 GiB,
-còn `anon` tăng 6,72 MiB. RAM host cuối pha là 29,87 GiB và chưa có
-OOM hay intent. ZIP chẩn đoán có SHA-256
-`2c4a45b44a8fb5ea812ddb4523d96700d90121e444768e7e89db909226765034`.
-Hai mẫu đo kẹp cả copy và đọc lại SHA, chưa tách được đóng góp từng bước.
-
-- Smoke kế tiếp thử `O_DIRECT` trên một file scratch nhỏ có đuôi không
-  thẳng hàng. Khi probe qua, dùng direct I/O cho ghi và đọc lại các file
-  từ 8 MiB trên scratch. Kiểm SHA độc lập trên đúng số byte đích và giữ
-  kiểm tra định danh file. Input tiếp tục chỉ đọc.
-- Nếu hệ thống tệp từ chối tính năng ngay ở probe, dùng I/O thường với
-  lời khuyên cache giới hạn ở từng file. Lỗi ổ đĩa hoặc SHA sai dừng stage.
-  Gate 16 GiB đọc mới sau mỗi file lớn ở cả hai lượt và trước khi chuyển
-  pha. ZIP chẩn đoán giữ số đo và chế độ I/O khi stage đã đóng an toàn.
-  Kaggle vẫn cần chứng minh cache, tốc độ, model load và đủ ba lượt A/E/S.
   riêng. Stage tối đa 600 giây. Probe bốn mẫu 4 MiB trên hai đường có
   tối đa 30 giây, ghi rõ cache chưa chuẩn hóa. Probe có thể chủ động
   bỏ mẫu chưa bắt đầu rồi kết thúc sạch. Timeout cưỡng bức, lỗi I/O
@@ -267,8 +247,49 @@ Hai mẫu đo kẹp cả copy và đọc lại SHA, chưa tách được đóng 
   hay mất VM không cấp lại lượt. Notebook smoke private, Internet Off,
   T4 ×2, một ảnh × A/E/S, tối đa 3 lượt, không retry. Owner upload source
   và notebook mới rồi Quick Save để Operator đối chiếu. Admission
-  dựa trên đúng SHA/phiên bản và quyền đã cấp. Cap controller từ cell
-  đầu khác giới hạn thời gian chờ/lưu Output của provider.
+  dựa trên đúng SHA/phiên bản và quyền đã cấp.
+
+### Smoke staging dừng sau khi xác minh bản sao
+
+Lượt `ct1-smoke-99febdc3b0a6` tại `1e92a6f` xác minh SHA của cả
+checkpoint trên scratch và qua kiểm tra dung lượng. RAM khả dụng theo
+cgroup giảm từ 20,53 xuống 5,51 GiB. Bộ đếm `file` tăng 14,57 GiB,
+còn `anon` tăng 6,72 MiB. RAM host cuối pha là 29,87 GiB và chưa có
+OOM hay intent. ZIP chẩn đoán có SHA-256
+`2c4a45b44a8fb5ea812ddb4523d96700d90121e444768e7e89db909226765034`.
+Hai mẫu đo kẹp cả copy và đọc lại SHA, chưa tách được đóng góp từng bước.
+
+- Smoke `ct1-smoke-1567b4a690ec` thử `O_DIRECT` trên file scratch nhỏ có đuôi không
+  thẳng hàng. Khi probe qua, dùng direct I/O cho ghi và đọc lại các file
+  từ 8 MiB trên scratch. Kiểm SHA độc lập trên đúng số byte đích và giữ
+  kiểm tra định danh file. Input tiếp tục chỉ đọc.
+- Nếu hệ thống tệp từ chối tính năng ngay ở probe, dùng I/O thường với
+  lời khuyên cache giới hạn ở từng file. Lỗi ổ đĩa hoặc SHA sai dừng stage.
+  Gate 16 GiB đọc mới sau mỗi file lớn ở cả hai lượt và trước khi chuyển
+  pha. ZIP chẩn đoán giữ số đo và chế độ I/O khi stage đã đóng an toàn.
+  Kaggle vẫn cần chứng minh cache, tốc độ, model load và đủ ba lượt A/E/S.
+
+### So sánh đường ghi overlay trên Kaggle CPU
+
+- Smoke `ct1-smoke-1567b4a690ec` dừng sau copy shard đầu. Cache file cgroup
+  tăng 4,43 GiB, RAM còn 15,97 GiB. Chưa mở inference. ZIP chẩn đoán SHA-256
+  `91a53f8fa7587471754d4f00a8d5ad8d9ff204e24bcdc263ed9913a1191c3a68`.
+- Job CPU `safeshift-ct1-io-cpu-pr216-daba7ba/1` đo riêng Input `fuse.gcsfuse`
+  và scratch `overlay`. Ghi direct 1 GiB trên scratch giữ lại khoảng 1 GiB
+  cache. Đường đọc Input buffered với advice như production xác minh SHA
+  cả shard và có delta file cache cuối pha khoảng +0,008 MiB.
+- Job CPU `safeshift-ct1-scratch-reclaim-pr216/1` dùng cùng hai bản dữ liệu
+  tổng hợp 4.902.275.944 byte. Ghi direct tăng +4.675,20 MiB cache.
+  `DONTNEED` sau khi đóng file này không làm giảm bộ đếm. Ghi buffered với
+  `fdatasync` và `DONTNEED` theo đoạn 64 MiB tăng +0,012 MiB. Đọc lại
+  bản buffered này bằng direct I/O tăng +0,016 MiB và xác minh đủ SHA.
+- Stage dùng ghi buffered theo cách đã đo cho scratch overlay và giữ đọc lại
+  direct khi probe tương thích. Receipt ghi rõ hai lựa chọn. Giữ phép đọc
+  RAM 16 GiB sau từng shard và phép băm độc lập bản đích. Cả hai job chẩn
+  đoán chỉ dùng CPU. Chưa kiểm model-load hoặc inference.
+
+- Cap controller tính từ cell đầu. Giới hạn chờ và lưu Output của provider
+  áp dụng riêng.
 - CPU kiểm toàn bộ custody, loader ingress và hồi quy; xác nhận native
   còn chờ Owner chạy. Ba lượt smoke không đủ để lập phân vị latency
   hay mở pilot. Pilot 48 ảnh/144 lượt và TEST tiếp tục khóa.

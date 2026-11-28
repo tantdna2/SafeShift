@@ -217,8 +217,8 @@ def stage(source, scratch, output, evidence, repo, budgets, deadline):
     staged = _stage_root(scratch, lock["model"]["revision"], evidence)
     floor = budgets["free_ram_mib"] * MIB
     memory.ct1_ram_gate(evidence, "before-checkpoint-stage-ram-gate", floor)
-    write(evidence / "checkpoint-stage-storage.json",
-          capacity(source, scratch, output, sum(row["size_bytes"] for row in rows), budgets))
+    storage = capacity(source, scratch, output, sum(row["size_bytes"] for row in rows), budgets)
+    write(evidence / "checkpoint-stage-storage.json", storage)
     staged.parent.mkdir(mode=0o700)
     staged.mkdir(mode=0o700)
     progress = evidence / "checkpoint-stage"
@@ -226,19 +226,30 @@ def stage(source, scratch, output, evidence, repo, budgets, deadline):
     hints, receipts = [], {}
     started = time.monotonic()
     io_mode = _scratch_io_mode(staged, deadline)
-    write(evidence / STAGE_IO_MODE, io_mode)
     alignment = io_mode.get("alignment")
+    filesystem = storage.get("mounts", {}).get("scratch", {}).get("filesystem")
+    # Kaggle's overlay accepted O_DIRECT writes but charged a page cache
+    # approximately the size of each shard. Synced buffered ranges can be
+    # released there with DONTNEED. Readback qualifies independently by mode.
+    direct_write = alignment is not None and filesystem != "overlay"
+    io_mode.update(scratch_filesystem=filesystem,
+                   shard_write="DIRECT" if direct_write else "BUFFERED_SYNC_DONTNEED",
+                   shard_readback="DIRECT" if alignment is not None else "BUFFERED")
+    write(evidence / STAGE_IO_MODE, io_mode)
 
     def copy(path, size):
         memory.check_deadline(deadline)
         dest = safe(staged, path.name)
-        direct = alignment is not None and size >= DIRECT_CHUNK
+        large = size >= DIRECT_CHUNK
+        use_direct_write = large and direct_write
+        use_direct_readback = large and alignment is not None
         row = {"file": path.name, "size_bytes": size, "copy_started": time.monotonic(),
-               "destination_io": "DIRECT" if direct else "BUFFERED"}
+               "destination_io": "DIRECT" if use_direct_write else "BUFFERED_SYNC_DONTNEED",
+               "readback_io": "DIRECT" if use_direct_readback else "BUFFERED"}
         number = len(receipts)
         write(progress / f"{number:02}-start.json", row)
         dest_hints = []
-        flags = _destination_flags() | (os.O_DIRECT if direct else 0)
+        flags = _destination_flags() | (os.O_DIRECT if use_direct_write else 0)
         fd = os.open(dest, flags, 0o600)
         try:
             def copy_to(stream):
@@ -248,7 +259,7 @@ def stage(source, scratch, output, evidence, repo, budgets, deadline):
                 stream.sync()
                 return digest
 
-            if direct:
+            if use_direct_write:
                 with mmap.mmap(-1, DIRECT_CHUNK) as buffer:
                     stream = _DirectDiskCopy(fd, buffer, alignment, deadline)
                     digest = copy_to(stream)
@@ -262,7 +273,7 @@ def stage(source, scratch, output, evidence, repo, budgets, deadline):
         receipts[path.name] = row
         write(progress / f"{number:02}-copied.json", {**row, "copy_seconds": time.monotonic() - row["copy_started"],
                                                     "destination_advice_errors": dest_hints})
-        if size >= DIRECT_CHUNK:
+        if large:
             memory.ct1_ram_gate(progress, f"{number:02}-copy-ram", floor)
         return digest
 
@@ -283,7 +294,7 @@ def stage(source, scratch, output, evidence, repo, budgets, deadline):
 
     def readback(path, size):
         identity = memory.identity(snapshot_stat(path))
-        if receipts[path.name]["destination_io"] == "DIRECT":
+        if receipts[path.name]["readback_io"] == "DIRECT":
             digest = _direct_sha256(path, size, identity, alignment, deadline)
         else:
             digest = memory.stream_readonly_sha256(path, expected_size=size, deadline=deadline,
