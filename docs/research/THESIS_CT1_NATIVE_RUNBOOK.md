@@ -471,7 +471,7 @@ Từ binary và báo cáo symbol GLIBC của bản build, tạo hai file Input:
 python -B -m scripts.prepare_ct1_cpu_runtime --archive <runtime.tar.gz> --elf-report <elf-versions.txt> --output <new-private-dataset-dir>
 ```
 
-Manifest phải trùng byte `configs/fulltrain/ct1_cpu_runtime.json`. Owner
+Manifest phải trùng byte `configs/ct1_cpu_runtime.json`. Owner
 chỉ upload `ct1_cpu_runtime.json` và `ct1-cpu-runtime-base64.bin` lên
 Dataset mới ở chế độ Private. Không upload lại wheel, checkpoint hay source.
 

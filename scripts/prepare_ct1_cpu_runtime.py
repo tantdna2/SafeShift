@@ -8,7 +8,8 @@ import re
 
 from safeshift.candidates.source import ROOT, require, snapshot_stat
 from safeshift.data.saved_reports import json_bytes
-from safeshift.fulltrain import ct1_prebuilt, qwen
+from safeshift import ct1_prebuilt
+from safeshift.fulltrain import qwen
 from safeshift.pilot.artifacts import write_bytes
 
 

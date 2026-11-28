@@ -13,10 +13,10 @@ from safeshift.data.saved_reports import strict_json
 from safeshift.pilot.artifacts import write_bytes
 from safeshift.pilot.contract import require_hash
 
-from . import provision, qwen
+from .fulltrain import provision, qwen
 
 
-LOCK = "configs/fulltrain/ct1_cpu_runtime.json"
+LOCK = "configs/ct1_cpu_runtime.json"
 MARKER = "ct1_cpu_runtime.json"
 TRANSPORT = "ct1-cpu-runtime-base64.bin"
 ARCHIVE_LIMIT = 64 * 2**20

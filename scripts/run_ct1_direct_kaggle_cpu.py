@@ -14,9 +14,10 @@ import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from safeshift import ct1_prebuilt
 from safeshift.candidates.source import require, snapshot_stat
 from safeshift.data.saved_reports import strict_json
-from safeshift.fulltrain import ct1_prebuilt, ct1_run, environment, memory, provision, qwen, supervision
+from safeshift.fulltrain import ct1_run, environment, memory, provision, qwen, supervision
 from scripts import verify_ct1_direct_cpu as parity
 
 FLOOR = 16 * 2**30

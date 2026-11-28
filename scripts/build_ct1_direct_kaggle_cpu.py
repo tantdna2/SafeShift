@@ -11,7 +11,7 @@ import subprocess
 import textwrap
 from zipfile import ZipFile
 
-from safeshift.fulltrain.ct1_prebuilt import LOCK, SLUG
+from safeshift.ct1_prebuilt import LOCK, SLUG
 from scripts.build_ct1_evidence_notebooks import notebook
 from scripts.run_ct1_direct_kaggle_cpu import ORACLE_SHA, REPO
 

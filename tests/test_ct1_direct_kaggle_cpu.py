@@ -24,7 +24,7 @@ from zipfile import ZipFile
 from scripts import build_ct1_direct_kaggle_cpu as builder
 from scripts import run_ct1_direct_kaggle_cpu as diagnostic
 from scripts import verify_ct1_direct_cpu as parity
-from safeshift.fulltrain import ct1_prebuilt
+from safeshift import ct1_prebuilt
 
 
 class DirectCPUDiagnosticTests(unittest.TestCase):
