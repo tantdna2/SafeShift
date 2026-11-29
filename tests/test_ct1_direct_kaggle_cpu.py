@@ -12,6 +12,7 @@ import mmap
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import tarfile
 from tempfile import TemporaryDirectory
@@ -28,6 +29,26 @@ from safeshift import ct1_prebuilt
 
 
 class DirectCPUDiagnosticTests(unittest.TestCase):
+    def test_setup_preserves_original_timeout_when_cleanup_wait_also_times_out(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            out, scratch = root / "out", root / "scratch"
+            out.mkdir()
+            scratch.mkdir()
+            original = subprocess.TimeoutExpired("original-stage", 0.1)
+            cleanup = subprocess.TimeoutExpired("cleanup-wait", 1)
+            child = SimpleNamespace(pid=os.getpid(), returncode=None,
+                                    wait=unittest.mock.Mock(side_effect=[original, cleanup]),
+                                    kill=unittest.mock.Mock(side_effect=OSError("synthetic cleanup failure")))
+            with (patch.object(diagnostic.ct1_prebuilt, "restore", return_value=(root / "python", {"python":"3.12.13", "zlib":"1.2.11"})),
+                  patch.object(diagnostic.memory, "observe"),
+                  patch.object(diagnostic.subprocess, "Popen", return_value=child)):
+                with self.assertRaises(subprocess.TimeoutExpired) as error:
+                    diagnostic.setup(out, scratch, root, root, time.monotonic()+5)
+            self.assertIs(error.exception, original)
+            events = [json.loads(s) for s in (out/"stage-events.jsonl").read_text().splitlines()]
+            self.assertEqual([r["event"] for r in events],["start","exit"])
+
     def test_runtime_lock_and_transport_fail_closed(self):
         archive = BytesIO()
         with tarfile.open(fileobj=archive, mode="w:gz") as tar:

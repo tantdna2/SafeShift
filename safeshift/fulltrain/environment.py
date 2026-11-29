@@ -75,8 +75,8 @@ def meminfo_bytes(proc, fields):
 
 
 def host_memory(proc=Path("/proc/meminfo"), cgroup=Path("/sys/fs/cgroup"), *, details=False,
-                include_ancestors=False):
-    rows = meminfo_bytes(proc, {"MemAvailable", "MemTotal"})
+                include_ancestors=False, meminfo_fields=()):
+    rows = meminfo_bytes(proc, {"MemAvailable", "MemTotal", *meminfo_fields})
     host = available = rows["MemAvailable"]
     require("MemTotal" not in rows or 0 < rows["MemTotal"] and available <= rows["MemTotal"],
             "INVALID_MEMINFO_TOTAL")
@@ -115,6 +115,8 @@ def host_memory(proc=Path("/proc/meminfo"), cgroup=Path("/sys/fs/cgroup"), *, de
     result = {"available_bytes": available, "cgroup_remaining_bytes": constraints}
     if details:
         result.update(host_mem_available_bytes=host, cgroups=cgroups)
+    if meminfo_fields:
+        result["meminfo_bytes"] = {name: rows[name] for name in {"MemTotal", *meminfo_fields}}
     return result
 
 

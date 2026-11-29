@@ -553,3 +553,43 @@ tránh niêm phong file đang thay đổi. Kernel hoặc provider không đáp �
 có thể chặn timer hoặc lần ghi cuối. PASS áp dụng cho checkpoint-only CPU.
 H2D, offload hai T4 và model-ready cần kiểm chứng native riêng. Giữ các
 layout scratch đã bác bỏ ngoài phương án này.
+
+#### Điều tra balloon và admission riêng cho diagnostic CPU
+
+Theo quyền CPU của Owner ngày 30-11-2026, agent đã chạy một lượt parity
+`safeshift-ct1-cpu-live61-20261130-a76d/1`: đủ 750 tensor PASS trong
+320,588 giây. Lượt control riêng `safeshift-ct1-balloon-trigger-cpu-7270/1`
+chỉ quan sát setup, không đọc payload checkpoint hay lặp parity. Nó hoàn
+tất sau 346,891 giây; ZIP SHA-256
+`1e7fd300b6d72bc4b7fc4ca436dff3151737c859f3c022bbbd9c1fd4dee027f0`
+khớp sidecar và đủ 34 hash artifact bên trong.
+
+Control thấy thiết bị `virtio2`, ID `0x0005`, vendor `0x1ae0`, gắn driver
+`virtio_balloon` trên kernel `6.18.55+`. Sau 120 giây idle không thấy inflate,
+balloon tăng trong offline-install, khoảng 46,398 giây sau khi pip bắt đầu.
+MemAvailable thấp nhất trong mẫu đầy đủ là 16,902561 GiB; Balloon cao nhất
+trong mẫu đầy đủ là 13,109337 GiB. Bốn timeout để lại khoảng không quan sát;
+không suy từ tổng sự kiện inflate sang đỉnh resident hoặc khẳng định đã
+xuyên sàn 16 GiB. Driver/interface đã xác nhận, nhưng target sysfs không
+đọc được và chính sách host kích hoạt vẫn chưa biết. Tương quan pip/cache/
+writeback chưa chứng minh chúng là nguyên nhân. Không quy ngược driver
+hay chính sách này cho lỗi lịch sử `540cf8b` khi chưa có bằng chứng tương ứng.
+
+R5 chỉ thay admission ở các ranh giới trước I/O/cấp phát/cast của candidate
+CPU diagnostic. Khi host thực dưới 16 GiB, Balloon dương, mọi cgroup nhìn
+thấy còn ít nhất 16 GiB và `oom`/`oom_kill` đều bằng 0, candidate có thể quan
+sát hồi phục trong ngân sách chung tối đa 30 giây, poll khoảng một giây.
+Ngân sách là lựa chọn vận hành có thể đảo ngược, nằm trong cutoff verify,
+materialize và work hiện hữu. Không cộng Balloon vào RAM khả dụng. Chỉ
+admit khi số đo mới xác nhận min(host, cgroup) thực đạt nguyên sàn 16 GiB.
+MemTotal/MemAvailable/Balloon dùng cùng lần đọc meminfo có giới hạn;
+các file cgroup vẫn là các phép đo tuần tự, không phải snapshot toàn VM.
+
+Thiếu/sai/cũ toán hạng, cgroup thiếu, OOM, host thấp mà Balloon không dương,
+hết ngân sách hoặc không còn dự trữ deadline đều dừng; ghi toán hạng và
+quyết định vào `balloon-admission.jsonl`, giữ failure snapshot ban đầu.
+Không phát read/cast trong lúc chờ, không pause installer hay điều khiển
+balloon. Setup vẫn dùng reclaim nguyên bản rồi gate 16 GiB; native/GPU
+callers không đổi. R5 được kiểm CPU bằng fixture và replay, **chưa được
+xác minh trên Kaggle/native**; đây là dung nạp áp lực provider ngắn hạn,
+không sửa hay ngăn chính sách host, không cấp quyền chạy thêm hoặc release.

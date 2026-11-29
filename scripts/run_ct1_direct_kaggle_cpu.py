@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 import ctypes
+from datetime import datetime, timezone
 import hashlib
 import json
 import mmap
@@ -18,6 +19,7 @@ from safeshift import ct1_prebuilt
 from safeshift.candidates.source import require, snapshot_stat
 from safeshift.data.saved_reports import strict_json
 from safeshift.fulltrain import ct1_run, environment, memory, provision, qwen, supervision
+from safeshift.fulltrain.ct1_balloon import BalloonRecovery
 from scripts import verify_ct1_direct_cpu as parity
 
 FLOOR = 16 * 2**30
@@ -81,6 +83,16 @@ def cpu_vm():
             and not any(devices.glob("accel[0-9]*")), "CT1_CPU_ACCELERATOR_PRESENT")
 
 
+def pid_start_ticks(pid):
+    try:
+        with Path(f"/proc/{pid}/stat").open() as stream:
+            raw = stream.read(4097)
+        require(len(raw) <= 4096, "CT1_SETUP_PROCESS_STAT_BOUND")
+        return int(raw[raw.rfind(")") + 2:].split()[19])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
 def setup(out, scratch, software, runtime_input, deadline):
     runtime = scratch / "qwen-software"
     runtime.mkdir(exist_ok=False)
@@ -91,8 +103,31 @@ def setup(out, scratch, software, runtime_input, deadline):
         require(remaining > 0, "SETUP_DEADLINE")
         try:
             with (out / (name + ".log")).open("xb") as log:
-                subprocess.run(list(map(str, argv)), cwd=cwd, env=env, stdout=log,
-                               stderr=subprocess.STDOUT, check=True, timeout=remaining)
+                process = subprocess.Popen(list(map(str, argv)), cwd=cwd, env=env, stdout=log,
+                                           stderr=subprocess.STDOUT)
+                try:
+                    with (out / "stage-events.jsonl").open("a", encoding="utf-8") as events:
+                        row(events, {"event": "start", "stage": name, "pid": process.pid,
+                            "process_start_ticks": pid_start_ticks(process.pid),
+                            "clock": time.monotonic(), "utc": datetime.now(timezone.utc).isoformat()}, sync=True)
+                    code = process.wait(timeout=remaining)
+                    if code:
+                        raise subprocess.CalledProcessError(code, argv)
+                except BaseException:
+                    try:
+                        process.kill()
+                    except OSError:
+                        pass
+                    try:
+                        process.wait(timeout=1)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass  # Preserve the original failure; supervisor owns group cleanup.
+                    raise
+                finally:
+                    with (out / "stage-events.jsonl").open("a", encoding="utf-8") as events:
+                        row(events, {"event": "exit", "stage": name, "pid": process.pid,
+                            "returncode": process.returncode, "clock": time.monotonic(),
+                            "utc": datetime.now(timezone.utc).isoformat()}, sync=True)
         finally:
             memory.observe(out, name + "-exit")
 
@@ -133,7 +168,7 @@ def row(stream, value, sync=False):
 class Trace:
     """Inspect actual direct descriptors at the Python syscall boundary."""
 
-    def __init__(self, snapshot, reads, samples):
+    def __init__(self, snapshot, reads, samples, *, deadline=None):
         self.shards = {snapshot / item["path"]: item["size_bytes"]
                        for item in qwen.reference(REPO)["snapshot_files"] if item["path"].endswith(".safetensors")}
         self.reads, self.samples = reads, samples
@@ -144,6 +179,25 @@ class Trace:
         self.verify_started = time.monotonic()
         self.sampled = float("-inf")
         self.original = os.preadv
+        self.deadline = deadline
+        self.read_seconds = self.outside_read_wait = 0.0
+        self.tensor_read_started = None
+        self.recovery = BalloonRecovery(FLOOR, self.recovery_record)
+
+    def recovery_record(self, value):
+        with Path(self.samples.name).with_name("balloon-admission.jsonl").open("a", encoding="utf-8") as stream:
+            row(stream, value, sync=True)
+
+    def recovery_deadline(self):
+        now = time.monotonic()
+        if self.deadline is None:
+            return None
+        if self.phase == "verify":
+            return min(self.deadline, self.verify_started+READ_CUTOFF)
+        used = self.read_seconds+self.outside_read_wait
+        if self.tensor_read_started is not None:
+            used += max(0, now-self.tensor_read_started)
+        return min(self.deadline, now+max(0, READ_CUTOFF-used))
 
     def audit(self, event, args):
         if event == "open" and isinstance(args[0], (str, bytes)) and os.fsdecode(args[0]).endswith(".safetensors"):
@@ -161,13 +215,16 @@ class Trace:
         if event == "before-verify":
             self.verify_started = time.monotonic()
         if event == "after-verify":
-            require(fields["seconds"] <= READ_CUTOFF and self.opens == self.shards.keys()
+            require(time.monotonic()-self.verify_started <= READ_CUTOFF and self.opens == self.shards.keys()
                     and set(self.fds) == self.opens, "CT1_CPU_VERIFY_LIMIT_OR_SHARDS")
             self.phase = "materialize"
         if event == "before-cast":
-            require(fields["read_seconds"] <= READ_CUTOFF, "CT1_CPU_MATERIALIZE_READ_LIMIT")
+            self.read_seconds = fields["read_seconds"]
+            self.tensor_read_started = None
+            require(self.read_seconds+self.outside_read_wait <= READ_CUTOFF, "CT1_CPU_MATERIALIZE_READ_LIMIT")
         if event == "before-materialize":
             self.tensor_key = fields["key"]
+            self.tensor_read_started = time.monotonic()
         force = (event not in ("before-materialize", "before-cast", "after-cast", "io")
                  or (event != "io" and fields.get("key") in (parity.EMBED, parity.HEAD)))
         now = time.monotonic()
@@ -202,8 +259,30 @@ class Trace:
                            "process_and_cgroup": sample, "stop": stop, **fields}, sync=True)
         self.reads.flush()
         os.fsync(self.reads.fileno())
+        if (stop == "HOST_OR_CGROUP_RAM" and diagnostic_error is None
+                and event in ("before-verify", "before-materialize", "before-cast", "io")
+                and reading["host_mem_available_bytes"] < FLOOR
+                and all(v.get("remaining_bytes", FLOOR) >= FLOOR for v in reading["cgroups"].values())):
+            began_wait = time.monotonic()
+            try:
+                admitted = self.recovery.admit(self.recovery_deadline(), event)
+            except (OSError, ValueError, KeyError, TypeError, TimeoutError):
+                admitted = None  # The original RAM stop remains authoritative.
+            if self.phase == "materialize" and event != "io":
+                self.outside_read_wait += time.monotonic()-began_wait
+            if admitted is not None:
+                row(self.samples, {"event":"r5-observed-safe", "origin_event":event, "phase":self.phase,
+                    "clock":time.monotonic(), "ram_gate":admitted["memory"], "stop":None,
+                    "floor_bytes":FLOOR, "recovery_total_seconds":self.recovery.spent_seconds}, sync=True)
+                if time.monotonic()-admitted["begin_monotonic"] <= self.recovery.MAX_AGE_SECONDS:
+                    stop = None
+        if event == "before-materialize":
+            self.tensor_read_started = time.monotonic()
         if stop is not None:
             raise ValueError(stop)
+        if self.deadline is not None and self.recovery.spent_seconds:
+            admission_deadline = self.recovery_deadline()
+            require(time.monotonic() < admission_deadline, "CT1_CPU_ADMISSION_DEADLINE")
 
     def preadv(self, fd, buffers, offset):
         import fcntl
@@ -248,13 +327,15 @@ def candidate(out, snapshot, oracle_path, software, deadline):
     parity.write_exclusive(out / "runtime-pins.json", runtime)
     with (out / "io-trace.jsonl").open("x", encoding="utf-8") as reads, (
             out / "memory-samples.jsonl").open("x", encoding="utf-8") as samples:
-        trace = Trace(snapshot, reads, samples)
+        trace = Trace(snapshot, reads, samples, deadline=deadline)
         sys.addaudithook(trace.audit)
         with patch.object(os, "preadv", trace.preadv):
             parity.worker(SimpleNamespace(worker="candidate", snapshot=snapshot, output=out / "candidate.json"),
                           observe=trace.observe, deadline=deadline)
         trace.observe("after-worker")
     proposed = parity.read_json(out / "candidate.json")
+    require(proposed["timing"]["read_seconds"]+trace.outside_read_wait <= READ_CUTOFF,
+            "CT1_CPU_MATERIALIZE_READ_LIMIT")
     require(proposed["verification"] == oracle["verification"], "CT1_CPU_CHECKPOINT_ORACLE_IDENTITY")
     stats = proposed["telemetry"]["io"]
     require(trace.calls == sum(s["calls"] for phase in stats.values() for s in phase.values())
@@ -263,7 +344,10 @@ def candidate(out, snapshot, oracle_path, software, deadline):
     result = parity.compare(oracle, proposed)
     result.update(oracle_sha256=ORACLE_SHA, candidate_sha256=hashlib.sha256(
         (out / "candidate.json").read_bytes()).hexdigest(), trace_calls=trace.calls,
-        ram_floor_bytes=FLOOR, model_constructed=False, model_inference=False, gpu_operations=False)
+        ram_floor_bytes=FLOOR, model_constructed=False, model_inference=False, gpu_operations=False,
+        balloon_recovery_seconds=trace.recovery.spent_seconds,
+        materialize_wait_outside_read_seconds=trace.outside_read_wait,
+        recovery_scope="CPU_DIAGNOSTIC_ONLY_NOT_NATIVE_VALIDATED")
     parity.write_exclusive(out / "parity.json", result)
     require(result["status"] == "PASS", "CT1_CPU_PARITY_OR_BUDGET")
 
