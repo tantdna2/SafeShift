@@ -485,6 +485,66 @@ giây theo pha nằm trong cùng cutoff toàn lượt. So 750 tensor với oracl
 CPU gate dùng min RAM khả dụng host/cgroup tính các ancestor nhìn thấy.
 Ghi mẫu định kỳ trong lượt đọc và tại điểm overlap embedding/`lm_head`.
 
+#### Diagnostic `540cf8b` dừng ở RAM do `/proc/meminfo` báo
+
+Provider xác nhận notebook private `nguynanhtn/notebooke6aea0ed33/1` khớp
+code, có ba Input v1 đã khóa, Accelerator None và Internet Off. ZIP
+`ct1-direct-cpu-b1fded6b670a.zip` khớp CRC, sidecar và 30 hash bên trong.
+SHA-256 ZIP là `a189f5fdcf27c2bd72a24538b79902369140e845b4deefc5029697f852181175`.
+Setup hoàn tất sau 138,109 giây. Candidate thoát mã 1 sau 129,541 giây,
+hai process group đã đóng và trạng thái trước export là `BLOCKED` sau
+275,538 giây. Trace xác nhận 17.534.339.512 byte qua 2.093 lần `preadv`
+`O_DIRECT` trên đủ bốn shard ở pha verify. Pha materialize dừng trong
+shard đầu khi một phép đo RAM chặn syscall kế tiếp.
+
+| Mốc | Host MemAvailable | Cgroup headroom | Cgroup anon / file | Candidate RSS |
+|---|---:|---:|---:|---:|
+| Trước verify | 29,806 GiB | 21,560 GiB | 0,573 / 7,578 GiB | 0,623 GiB |
+| Sau verify | 24,306 GiB | 21,542 GiB | 0,573 / 7,595 GiB | 0,631 GiB |
+| Trước cast embedding | 19,686 GiB | 20,380 GiB | 1,732 / 7,595 GiB | 1,791 GiB |
+| Sau cast embedding | 17,135 GiB | 19,218 GiB | 2,892 / 7,596 GiB | 2,951 GiB |
+| Phép đo chặn sau đó 8,064 giây | 9,399 GiB | 23,207 GiB | 1,732 / 4,843 GiB | 1,792 GiB |
+
+Hai lần đọc gần nhau lúc dừng báo 9,399 và 9,376 GiB. `oom` và
+`oom_kill` đều bằng 0. Mức giảm đã bắt đầu trước khi cấp phát tensor.
+RSS và bộ nhớ cgroup giảm sau cast, trong khi `MemAvailable` tiếp tục giảm.
+Các dấu hiệu này phù hợp với áp lực ngoài phần bộ nhớ được hạch toán cho
+candidate. Backing của `/proc/meminfo` và tác nhân gây áp lực trên VM
+chưa xác định. Sau setup còn 7,223 GiB trong bộ đếm `file` của cgroup.
+Receipt advice ghi 100 tệp riêng của job, tổng 6,67 GiB. Bộ đếm tổng hợp
+chưa quy phần cache còn lại cho một cây thư mục hay loại tệp cụ thể. Đọc
+danh mục 48 wheel cục bộ cho thấy các member nhỏ hơn 1 MiB chỉ chiếm
+khoảng 0,28 GiB khi làm tròn theo trang 4 KiB trước cài đặt. Con số này
+chỉ mô tả nội dung wheel, chưa đo cache sau cài đặt.
+
+Bản sửa kiểm đúng đơn vị và tính hợp lệ của `MemAvailable`, giữ sàn
+16 GiB với cả host và các giới hạn cgroup nhìn thấy. `platform.json` ghi
+mount backing của meminfo và cgroup. Mỗi mẫu candidate cho biết
+toán hạng dưới sàn hoặc lỗi đọc đã chặn, và mẫu chặn tại I/O ghi shard,
+offset và số byte của syscall chưa phát. Snapshot đi kèm là phép đo lân cận,
+không dùng thay toán hạng quyết định. Khi đo lỗi, candidate dừng ngay.
+Nếu `status.json` báo `SUPERVISED_CHILD_FAILURE`, đọc dòng có trường
+`stop` trong `memory-samples.jsonl` cùng `candidate.log` để đối chiếu
+nguyên nhân dừng. [Linux procfs](https://docs.kernel.org/filesystems/proc.html)
+· [Các bộ đếm cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+
+Worker đo RAM trước khi cấp phát hai tensor lớn và sau khi giải phóng
+storage tạm của chúng. Worker băm BF16 trước cast và giải phóng tham chiếu
+BF16 trước khi băm FP16. Embedding FP16 vẫn sống qua phép cast toàn bộ
+`lm_head` và được kiểm lại digest cuối lượt. Verified reader, ba Input,
+oracle đã khóa, các giới hạn và deadline tiếp tục áp dụng. Fixture CPU kiểm
+parity của hai tensor, overlap, dừng trước cấp phát, hai phía cổng RAM và
+lỗi đọc. WSL có tổng RAM khoảng 7,65 GiB. Lượt này chưa xác minh đủ 750
+tensor trên mount Kaggle sau bản sửa, nguyên nhân gốc của áp lực RAM,
+H2D, model-ready, offload hai T4 hoặc inference.
+
+Khi Owner có quyền cho đúng source và notebook, import notebook Private.
+Chọn Accelerator None và Internet Off. Gắn ba Input private v1
+`nguynanhtn/ct1-qwen-cpu-runtime/1`,
+`nguynanhtn/ct1-qwen-software/1` và
+`nguynanhtn/ct1-qwen-checkpoint/1`. Đối chiếu phiên bản, code và SHA trước
+khi quyết định chạy. Dùng chính notebook đã render.
+
 Đọc `status.json` trong ZIP đã kiểm checksum và sidecar. Status Kaggle
 hoàn tất chỉ xác nhận trạng thái job. Nếu RAM, disk, mount, O_DIRECT,
 checksum, thời gian hoặc process closure không đủ, giữ evidence, dừng

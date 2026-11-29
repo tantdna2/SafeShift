@@ -12,6 +12,7 @@ import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import weakref
 
 from safeshift.fulltrain import ct1_direct, qwen
 from scripts import verify_ct1_direct_cpu
@@ -208,6 +209,71 @@ class DirectVerifierPathsTests(unittest.TestCase):
 @unittest.skipUnless(sys.platform.startswith("linux") and all(find_spec(name) for name in
     ("torch", "transformers", "safetensors", "accelerate")), "pinned Linux loader dependencies required")
 class DirectTransformersTests(unittest.TestCase):
+    def test_parity_gate_and_embedding_head_storage_lifetimes(self):
+        from safetensors.torch import save_file
+        import torch
+
+        parity = verify_ct1_direct_cpu
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            snapshot = root / "revision"
+            snapshot.mkdir()
+            mapping = {}
+            for ordinal, key in enumerate((parity.EMBED, parity.HEAD), start=1):
+                shard = f"model-{ordinal:05d}-of-00002.safetensors"
+                weights = torch.tensor([-0.0, 1.125, float("nan")], dtype=torch.bfloat16)
+                save_file({key: weights}, snapshot / shard, metadata={"format": "pt"})
+                mapping[key] = shard
+            (snapshot / "model.safetensors.index.json").write_text(
+                json.dumps({"weight_map": mapping, "metadata": {"total_size": 12}}))
+            lock = {"model": {"revision": snapshot.name}, "snapshot_files": [
+                {"path": path.name, "size_bytes": path.stat().st_size, "hash_algorithm": "sha256",
+                 "expected_hash": hashlib.sha256(path.read_bytes()).hexdigest()}
+                for path in snapshot.iterdir()]}
+            events = []
+            bf16 = embedding = None
+            digest_tensor = parity.digest_tensor
+
+            def observe(event, **fields):
+                events.append((event, fields.get("key")))
+                if event == "after-cast" and fields["key"] == parity.HEAD:
+                    self.assertIsNotNone(embedding())
+                    self.assertIsNotNone(bf16())
+
+            def track_digest(tensor, digest):
+                nonlocal bf16, embedding
+                if tensor.dtype == torch.bfloat16:
+                    bf16 = weakref.ref(tensor)
+                else:
+                    self.assertIsNone(bf16(), "BF16 storage still referenced during FP16 digest")
+                    if embedding is None:
+                        embedding = weakref.ref(tensor)
+                digest_tensor(tensor, digest)
+
+            def deny(event, **_):
+                if event == "before-materialize":
+                    raise ValueError("TEST_RAM_STOP")
+
+            with (patch.object(qwen, "reference", return_value=lock), patch.object(parity, "COUNT", 2),
+                  patch.object(parity, "versions", return_value={})):
+                with patch.object(ct1_direct.VerifiedCheckpoint, "_tensor") as allocate:
+                    with self.assertRaisesRegex(ValueError, "TEST_RAM_STOP"):
+                        parity.worker(SimpleNamespace(worker="candidate", snapshot=snapshot, output=root / "blocked.json"),
+                                      observe=deny, deadline=time.monotonic() + 60)
+                    allocate.assert_not_called()
+                self.assertFalse((root / "blocked.json").exists())
+                oracle = root / "oracle.json"
+                candidate = root / "candidate.json"
+                parity.worker(SimpleNamespace(worker="oracle", snapshot=snapshot, output=oracle, seconds=60))
+                with patch.object(parity, "digest_tensor", new=track_digest):
+                    parity.worker(SimpleNamespace(worker="candidate", snapshot=snapshot, output=candidate),
+                                  observe=observe, deadline=time.monotonic() + 60)
+                result = parity.read_json(candidate)
+                self.assertEqual(result["tensors"], parity.read_json(oracle)["tensors"])
+                self.assertEqual(result["overlap"]["persistent_embed_bytes"], 6)
+                self.assertEqual([key for event, key in events if event == "after-tensor-release"],
+                                 [parity.EMBED, parity.HEAD])
+
     def test_from_pretrained_cpu_lifecycle(self):
         import safetensors
         import torch

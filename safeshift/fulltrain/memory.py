@@ -13,22 +13,19 @@ from safeshift import internvl_v2_memory as precedent
 from . import environment
 
 
-def snapshot(proc=Path('/proc'), cgroup=Path('/sys/fs/cgroup')):
+def snapshot(proc=Path('/proc'), cgroup=Path('/sys/fs/cgroup'), *, forensic=False):
     value = precedent.snapshot(proc, cgroup)
     value['time_unix'] = time.time()
     try:
-        with (proc / 'meminfo').open() as stream:
-            raw = stream.read(65537)
-        require(len(raw) <= 65536, 'MEMINFO_BOUND')
-        rows = dict(line.split(':', 1) for line in raw.splitlines())
-        value['host_mem_available_bytes'] = int(rows['MemAvailable'].split()[0]) * 1024
-        require(value['host_mem_available_bytes'] >= 0, 'NEGATIVE_HOST_MEMORY')
-        value['host_memory_bytes'] = {
-            name: int(rows[name].split()[0]) * 1024
-            for name in ('MemTotal', 'MemFree', 'Buffers', 'Cached', 'SReclaimable', 'Shmem', 'Dirty', 'Writeback')
-            if name in rows
-        }
-    except (OSError, ValueError, KeyError, IndexError) as error:
+        fields = {'MemAvailable', 'MemTotal', 'MemFree', 'Buffers', 'Cached',
+                  'SReclaimable', 'Shmem', 'Dirty', 'Writeback'}
+        if forensic:
+            fields.update({'AnonPages', 'Active(file)', 'Inactive(file)', 'Unevictable',
+                           'SUnreclaim', 'KernelStack', 'PageTables', 'SwapTotal', 'SwapFree', 'Balloon'})
+        rows = environment.meminfo_bytes(proc / 'meminfo', fields)
+        value['host_mem_available_bytes'] = rows.pop('MemAvailable')
+        value['host_memory_bytes'] = rows
+    except (OSError, ValueError, KeyError) as error:
         value['errors'].append({'file': 'meminfo', 'type': type(error).__name__})
     cg = value['cgroup']
     numbers = [cg.get('memory.current'), *cg.get('memory.stat', {}).values(),

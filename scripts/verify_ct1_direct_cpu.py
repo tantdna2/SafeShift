@@ -127,7 +127,7 @@ def digest_tensor(tensor, digest):
     digest.update(memoryview(tensor.contiguous().reshape(-1).view(torch.uint8).numpy()).cast("B"))
 
 
-def worker(args, observe=None):
+def worker(args, observe=None, *, deadline=None):
     import torch
     from safetensors import safe_open
     from safeshift.fulltrain.ct1_direct import VerifiedCheckpoint
@@ -136,18 +136,22 @@ def worker(args, observe=None):
     torch.set_num_threads(2)
 
     started = time.monotonic()
+    if deadline is None:
+        deadline = started + args.seconds
+    require(started < deadline, "worker deadline exceeded")
     version = versions()
     baseline = host()
     snapshot = Path(args.snapshot)
     # Both processes verify all source files; oracle never trusts candidate receipt.
     if observe is not None:
-        observe("before-verify")
+        observe("before-verify", torch_intraop_threads=torch.get_num_threads(),
+                torch_interop_threads=torch.get_num_interop_threads())
     verify_started = time.monotonic()
     if args.worker == "oracle":
         verification = verify_snapshot(snapshot, repo=REPO)
         context = None
     else:
-        context = VerifiedCheckpoint(snapshot, REPO, deadline=time.monotonic() + args.seconds)
+        context = VerifiedCheckpoint(snapshot, REPO, deadline=deadline)
         verified = context.__enter__()
         verification = verified.receipt
     verify_seconds = time.monotonic() - verify_started
@@ -192,7 +196,7 @@ def worker(args, observe=None):
                 require(handle.metadata() == metadata, "reader metadata mismatch")
                 file_rows[shard] = {"metadata": handle.metadata(), "keys": keys, "accounting": accounting}
                 for key in keys:
-                    require(time.monotonic() - started < args.seconds, "worker deadline exceeded")
+                    require(time.monotonic() < deadline, "worker deadline exceeded")
                     view = handle.get_slice(key)
                     shape, dtype = list(view.get_shape()), view.get_dtype()
                     entry = entries[key]
@@ -200,6 +204,8 @@ def worker(args, observe=None):
                     raw_hash, half_hash = hashlib.sha256(), hashlib.sha256()
                     read_time = cast_time = 0.0
                     if context is not None:
+                        if observe is not None:
+                            observe("before-materialize", key=key, shard=shard, tensor_bytes=math.prod(shape) * 2)
                         began = time.monotonic()
                         full = view[...]
                         read_time += time.monotonic() - began
@@ -208,6 +214,7 @@ def worker(args, observe=None):
                         if key == HEAD:
                             require(retained is not None, "embedding not retained")
                             overlap_before = host()
+                        digest_tensor(full, raw_hash)
                         if observe is not None:
                             observe("before-cast", key=key, read_seconds=totals["read_seconds"] + read_time)
                         began = time.monotonic()
@@ -221,9 +228,12 @@ def worker(args, observe=None):
                             observe("after-cast", key=key)
                         if key == EMBED:
                             retained = half
-                        digest_tensor(full, raw_hash)
+                        del full
                         digest_tensor(half, half_hash)
-                        del full, half
+                        del half
+                        if observe is not None and key in (EMBED, HEAD):
+                            observe("after-tensor-release", key=key,
+                                    retained_embedding_bytes=retained.untyped_storage().nbytes())
                     else:
                         row_elements = math.prod(shape[1:]) if shape else 1
                         block_rows = max(1, BLOCK_BYTES // max(1, row_elements * 2))

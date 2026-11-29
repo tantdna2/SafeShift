@@ -140,6 +140,7 @@ class Trace:
         self.opens, self.fds = set(), {}
         self.calls = 0
         self.phase = "verify"
+        self.tensor_key = None
         self.verify_started = time.monotonic()
         self.sampled = float("-inf")
         self.original = os.preadv
@@ -165,19 +166,44 @@ class Trace:
             self.phase = "materialize"
         if event == "before-cast":
             require(fields["read_seconds"] <= READ_CUTOFF, "CT1_CPU_MATERIALIZE_READ_LIMIT")
-        force = event not in ("before-cast", "after-cast", "io") or fields.get("key") in (parity.EMBED, parity.HEAD)
+        if event == "before-materialize":
+            self.tensor_key = fields["key"]
+        force = (event not in ("before-materialize", "before-cast", "after-cast", "io")
+                 or (event != "io" and fields.get("key") in (parity.EMBED, parity.HEAD)))
         now = time.monotonic()
         if not force and now - self.sampled < 2:
             return
         self.sampled = now
-        reading = environment.host_memory(details=True, include_ancestors=True)
-        sample = memory.snapshot()
+        reading = sample = read_error = diagnostic_error = stop = None
+        below_floor = []
+        try:
+            reading = environment.host_memory(details=True, include_ancestors=True)
+        except (OSError, ValueError, KeyError) as error:
+            read_error = {"type": type(error).__name__, "message": str(error)[:300]}
+            stop = "CT1_CPU_RAM_COUNTER_UNREADABLE"
+        else:
+            if reading["host_mem_available_bytes"] < FLOOR:
+                below_floor.append("host")
+            below_floor.extend(group for group, values in reading["cgroups"].items()
+                               if values.get("remaining_bytes", FLOOR) < FLOOR)
+            try:
+                sample = memory.snapshot(forensic=True)
+                memory.complete(sample)
+            except (OSError, ValueError, KeyError) as error:
+                diagnostic_error = {"type": type(error).__name__, "message": str(error)[:300]}
+                stop = (str(error) if isinstance(error, ValueError) and str(error) in {
+                    "MEMORY_DIAGNOSTICS_INCOMPLETE", "CGROUP_OOM_OBSERVED_STOP"}
+                    else "MEMORY_DIAGNOSTICS_INCOMPLETE")
+            if reading["available_bytes"] < FLOOR:
+                stop = "HOST_OR_CGROUP_RAM"
         row(self.samples, {"event": event, "phase": self.phase, "clock": now,
-                           "ram_gate": reading, "process_and_cgroup": sample, **fields}, sync=True)
+                           "ram_gate": reading, "floor_bytes": FLOOR, "below_floor": below_floor,
+                           "ram_read_error": read_error, "diagnostic_error": diagnostic_error,
+                           "process_and_cgroup": sample, "stop": stop, **fields}, sync=True)
         self.reads.flush()
         os.fsync(self.reads.fileno())
-        memory.complete(sample)
-        require(reading["available_bytes"] >= FLOOR, "HOST_OR_CGROUP_RAM")
+        if stop is not None:
+            raise ValueError(stop)
 
     def preadv(self, fd, buffers, offset):
         import fcntl
@@ -199,7 +225,8 @@ class Trace:
             require(self.phase == "verify", "CT1_CPU_MATERIALIZE_FD_NOT_VERIFIED")
             self.fds[path] = identity
         require(self.fds[path] == identity, "CT1_CPU_DESCRIPTOR_CHANGED")
-        self.observe("io")
+        self.observe("io", key=self.tensor_key, next_read={
+            "shard": path.name, "fd": fd, "offset": offset, "requested": size})
         began = time.monotonic()
         returned = None
         try:
@@ -224,8 +251,8 @@ def candidate(out, snapshot, oracle_path, software, deadline):
         trace = Trace(snapshot, reads, samples)
         sys.addaudithook(trace.audit)
         with patch.object(os, "preadv", trace.preadv):
-            parity.worker(SimpleNamespace(worker="candidate", snapshot=snapshot, output=out / "candidate.json",
-                                          seconds=deadline - time.monotonic()), observe=trace.observe)
+            parity.worker(SimpleNamespace(worker="candidate", snapshot=snapshot, output=out / "candidate.json"),
+                          observe=trace.observe, deadline=deadline)
         trace.observe("after-worker")
     proposed = parity.read_json(out / "candidate.json")
     require(proposed["verification"] == oracle["verification"], "CT1_CPU_CHECKPOINT_ORACLE_IDENTITY")
@@ -251,6 +278,7 @@ def preflight(args):
                 "page_bytes": mmap.PAGESIZE, "cpu_count": len(os.sched_getaffinity(0)),
                 "scratch_free": shutil.disk_usage(scratch).free, "output_free": shutil.disk_usage(out).free}
     platform["mounts"] = mounts((snapshot, software, runtime_input, out, scratch))
+    platform["memory_mounts"] = mounts((Path("/proc/meminfo"), Path("/sys/fs/cgroup")))
     parity.write_exclusive(out / "platform.json", platform)
     memory.ct1_ram_gate(out, "before-setup", FLOOR)
     _, runtime_lock = ct1_prebuilt.read_input(runtime_input, REPO)

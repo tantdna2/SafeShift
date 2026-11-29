@@ -119,6 +119,72 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
             self.assertFalse(outcome["native_release"])
             self.assertEqual(outcome["model_calls"], 0)
 
+    def test_candidate_samples_exact_host_and_cgroup_stops(self):
+        gib = 2**30
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            proc, group = root / "meminfo", root / "cgroup"
+            group.mkdir()
+            (group / "memory.max").write_text(str(30 * gib))
+            host_memory = diagnostic.environment.host_memory
+            diagnostic_sample = {"status": "OBSERVED", "cgroup": {"memory.events": {"oom": 0, "oom_kill": 0}}}
+            with (patch.object(os, "preadv", create=True),
+                  patch.object(diagnostic.environment, "host_memory",
+                               side_effect=lambda **kwargs: host_memory(proc, group, **kwargs)),
+                  patch.object(diagnostic.memory, "snapshot", return_value=diagnostic_sample),
+                  (root / "reads").open("x") as reads, (root / "samples").open("x") as samples):
+                trace = diagnostic.Trace(root, reads, samples)
+                for available, remaining, blockers in (
+                    (24, 15, ["memory.max"]), (9, 23, ["host"]), (16, 16, []),
+                ):
+                    with self.subTest(host=available, cgroup=remaining):
+                        proc.write_text(f"MemTotal: {31 * 2**20} kB\nMemAvailable: {available * 2**20} kB\n")
+                        (group / "memory.current").write_text(str((30 - remaining) * gib))
+                        if blockers:
+                            with self.assertRaisesRegex(ValueError, "HOST_OR_CGROUP_RAM"):
+                                trace.observe("before-materialize", key=parity.EMBED, tensor_bytes=2)
+                        else:
+                            trace.observe("before-materialize", key=parity.EMBED, tensor_bytes=2)
+                        record = json.loads((root / "samples").read_text().splitlines()[-1])
+                        self.assertEqual(record["below_floor"], blockers)
+                        self.assertEqual(record["ram_gate"]["available_bytes"], min(available, remaining) * gib)
+                        self.assertEqual(record["floor_bytes"], 16 * gib)
+                        self.assertEqual(record["stop"], "HOST_OR_CGROUP_RAM" if blockers else None)
+
+    def test_unreadable_sample_is_persisted_without_a_recheck(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            with (patch.object(os, "preadv", create=True),
+                  patch.object(diagnostic.environment, "host_memory",
+                               side_effect=[FileNotFoundError("transient proc read"), {"available_bytes": 30 * 2**30}])
+                  as gate, patch.object(diagnostic.memory, "snapshot") as context,
+                  (root / "reads").open("x") as reads, (root / "samples").open("x") as samples):
+                trace = diagnostic.Trace(root, reads, samples)
+                with self.assertRaisesRegex(ValueError, "CT1_CPU_RAM_COUNTER_UNREADABLE"):
+                    trace.observe("before-verify")
+                gate.assert_called_once_with(details=True, include_ancestors=True)
+                context.assert_not_called()
+                record = json.loads((root / "samples").read_text())
+                self.assertIsNone(record["ram_gate"])
+                self.assertEqual(record["stop"], "CT1_CPU_RAM_COUNTER_UNREADABLE")
+                self.assertEqual(record["ram_read_error"]["type"], "FileNotFoundError")
+
+    def test_meminfo_rejects_ambiguous_negative_and_unbounded_counters(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "meminfo"
+            for text, error in (
+                ("MemAvailable: 2\n", "INVALID_MEMINFO_COUNTER"),
+                ("MemAvailable: 2 B\n", "INVALID_MEMINFO_COUNTER"),
+                ("MemAvailable: -2 kB\n", "INVALID_MEMINFO_COUNTER"),
+                ("MemAvailable: 2 kB\nMemAvailable: 3 kB\n", "INVALID_MEMINFO_COUNTER"),
+                ("MemTotal: 1 kB\nMemAvailable: 2 kB\n", "INVALID_MEMINFO_TOTAL"),
+                ("X" * 65536 + "\n", "MEMINFO_BOUND"),
+            ):
+                with self.subTest(error=error):
+                    path.write_text(text)
+                    with self.assertRaisesRegex(ValueError, error):
+                        diagnostic.environment.host_memory(path, path.parent)
+
     def test_unverified_group_keeps_loose_evidence_and_stops(self):
         with TemporaryDirectory() as temp:
             out = Path(temp).resolve()
@@ -304,6 +370,38 @@ class DirectCPUDiagnosticTests(unittest.TestCase):
                                 trace.preadv(second, [view], 0)
                         finally:
                             os.close(second)
+                finally:
+                    os.close(fd)
+
+    @unittest.skipUnless(sys.platform == "linux", "actual Linux descriptor and trace context")
+    def test_ram_stop_identifies_next_read_without_issuing_it(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            path = root / "weights.safetensors"
+            path.write_bytes(b"C" * mmap.PAGESIZE)
+            lock = {"snapshot_files": [{"path": path.name, "size_bytes": mmap.PAGESIZE}]}
+            reading = {"available_bytes": 9 * 2**30, "host_mem_available_bytes": 9 * 2**30,
+                       "cgroups": {"memory.max": {"remaining_bytes": 23 * 2**30}}}
+            with (patch.object(diagnostic.qwen, "reference", return_value=lock),
+                  patch.object(diagnostic.environment, "host_memory", return_value=reading),
+                  patch.object(diagnostic.memory, "snapshot", return_value={"status": "INCOMPLETE"}),
+                  (root / "reads").open("x") as reads, (root / "samples").open("x") as samples,
+                  mmap.mmap(-1, mmap.PAGESIZE) as aligned):
+                trace = diagnostic.Trace(root, reads, samples)
+                flags = os.O_DIRECT | os.O_RDONLY
+                trace.audit("open", (str(path), None, flags))
+                fd = os.open(path, flags)
+                try:
+                    with memoryview(aligned) as view, patch.object(trace, "original") as read:
+                        with self.assertRaisesRegex(ValueError, "HOST_OR_CGROUP_RAM"):
+                            trace.preadv(fd, [view], 0)
+                        read.assert_not_called()
+                    record = json.loads((root / "samples").read_text())
+                    self.assertEqual(record["next_read"], {
+                        "shard": path.name, "fd": fd, "offset": 0, "requested": mmap.PAGESIZE})
+                    self.assertEqual(record["diagnostic_error"]["message"], "MEMORY_DIAGNOSTICS_INCOMPLETE")
+                    self.assertEqual([json.loads(line)["event"] for line in (root / "reads").read_text().splitlines()],
+                                     ["open-request"])
                 finally:
                     os.close(fd)
 
