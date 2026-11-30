@@ -1,5 +1,95 @@
 # CT1 — Pilot native Kaggle trên 48 ảnh TRAIN
 
+## Current direct technical smoke — Owner 30/11/2026, Draft PR216
+
+The latest Owner chat reopens agent-operated **technical smoke only**: each
+private, offline job uses 2×T4, at most 5,400 seconds, the previously sealed
+first blinded TRAIN case, and one call per A/E/S (at most three calls).
+Root is the sole provider POST/collection Operator. Every attempt is preserved;
+a subsequent attempt needs authenticated terminal reconciliation and collection
+custody for previous smoke jobs. Pilot48/144 and TEST remain blocked. This is
+an engineering route, not a scientific change or evidence of model quality.
+Historical Owner-UI requests still fail on the API route.
+
+`CT1_DIRECT_SMOKE_V1` explicitly selects the new route. Legacy callers and
+notebook templates retain their previous identity. The controller uses setup,
+probe and worker groups; it never launches stage/io-probe or copies checkpoint
+weights. `Backend` enters the existing `VerifiedCheckpoint` around the pinned
+HF `from_pretrained`, verifies all shard SHA before materialization, retains
+the same four O_DIRECT descriptors, then requires all 750 keys and empty HF
+missing/unexpected/mismatched/error lists. Transformers4.57.1 still owns FP16
+casts, assignment, ties, buffers, SDPA and Accelerate dispatch. Each reader
+phase has at most360 seconds inside the existing900-second readiness deadline;
+each native preadv is additionally bounded to30 seconds inside that phase.
+three seconds are reserved for direct receipts. Failures restore the seam and
+close descriptors/buffer; no fallback or second full checkpoint hash is used.
+The direct trace and its checksum accompany the bounded load receipt.
+Prebuilt reclaim excludes the absent source-archive directory, both after
+setup and in conditional preload reclaim. Legacy source-build callers retain
+their original required archive inventory.
+
+The fifth Input reuses **ct1-qwen-cpu-runtime/1**, with the unchanged byte lock
+`configs/ct1_cpu_runtime.json`. The existing sealed software wheelhouse remains
+torch2.10.0+cu128, Transformers4.57.1, safetensors0.6.2 and accelerate1.11.0.
+Prebuilt restore plus offline wheel install replaces Python compilation only
+on this route (setup ceiling600 seconds). Driver binding and clean environment
+are unchanged. Reclaim happens after proved setup group exit, before fresh
+16GiB RAM and per-device VRAM checks. No mid-installer RAM guard or host balloon
+control is introduced. Checkpoint/software/TRAIN/runtime Inputs are reused at
+v1; only reviewed source needs a new private version.
+
+Native R5 is an explicit narrow engineering extension:
+`CT1_DIRECT_SMOKE_PRE_HEAVY_ONLY`. Fresh min(host, visible cgroups) must remain
+at least16GiB before reads/allocation/HF cast. Only real host shortage with
+positive Balloon, all visible cgroups still above floor, zero OOM counters and
+valid fresh operands can wait under the existing cumulative30-second budget.
+No read/cast is issued while waiting, no Balloon bytes count as usable RAM,
+and post-final-receipt age/operands are revalidated before admission. All waits
+consume the reader phase/readiness deadline. Natural WAIT→ADMIT was not seen
+in the latest live CPU attempt; this extension has no native live PASS yet.
+
+Input transfer remains `inputs.to(model.device)`. The direct route checks
+the pinned root/CPU-embedding execution hooks after normalizing integer1 to
+cuda:1, and requires equality with model.device. The original DEVICE_MAP is
+unchanged. After each call, tokens→raw→strict parse/result are durable before
+optional cleanup/telemetry. Cache cleanup has a10-second allowance capped by
+the existing worker cutoff; errors/timeouts preserve raw/result and stop before
+another generate. Optional telemetry samples cannot write evidence from daemon
+threads; main-thread memory publication has a one-second Linux timer, the same
+atomic slot protocol, and explicit absent-or-complete custody on timeout. A
+passive probe/publication error does not cancel later arms. No auxiliary canary
+runs in normal smoke. Provider/kernel stalls remain external limitations.
+
+Use one current renderer and source-only transport after Root commits the
+reviewed source (do not regenerate old sealed directories):
+
+```text
+python -B -m scripts.prepare_ct1_native_pilot source --direct-smoke --commit <reviewed40hex> --output <fresh-D-source-dir>
+python -B -m scripts.submit_ct1_smoke prepare --request <fresh-D-request.json> --notebook-output <fresh-D-smoke.ipynb>
+```
+
+The new request retains `settings/inputs/kaggle_owner/data_authority_ref`, adds
+`agent_attempt={route: PR216_AGENT_DIRECT_SMOKE_V1, attempt_id: <12hex>,
+prior_attempts: [...]}`, and has five Input roles including runtime_input.
+Its settings.owner adds loader_route, runtime_input and smoke_case exactly
+equal to the sealed plan's first `{case_id,image_sha256}`. Source capsule and
+bootstrap both allow the runtime lock. Each prior row binds job/version/status,
+code_sha256 and a local `collection_receipt/collection_sha256`; that bounded
+receipt must match job/version/status and reconciled:true. It is local custody,
+not provider authentication: the Operator independently reads terminal status,
+private code and latest version through the SDK, inventories all owned smoke
+refs, verifies private Input versions and exact quota (reserved=0). Unknown
+remote or local intents block the next POST. A per-attempt slug/ledger and
+create-only PUSH_INTENT precede one POST; the D-local lock is not a cross-VM
+exactly-once claim. Root retains final review/audit and live release gates.
+
+Local fixtures cover resource/read deadlines, seam/FD restoration, tiny pinned
+HF tied/untied parity, hook types, delayed R5 receipt, pre/post-rename telemetry
+timeouts, raw/token-only failure custody, cleanup and admission. Local RAM is
+below16GiB and tests inject synthetic operands: they are not native admission,
+2×T4 fit, prebuilt GPU ABI, live per-device peaks or inference evidence. Root
+must verify those with the final exact-source bounded smoke before completion.
+
 **Candidate trong Draft PR #216.** Owner duyệt riêng một smoke do Antigravity
 Operator thực hiện, dùng ledger trên D và lịch sử job Kaggle. Controller
 tiếp tục chặn `pilot` trước khi đọc Inputs hoặc tạo ledger. `preflight`

@@ -3,11 +3,13 @@
 import base64
 import binascii
 from collections import Counter
+from contextlib import nullcontext
 from itertools import permutations
 import os
 from pathlib import Path
 import re
 import stat
+import sys
 import time
 from uuid import uuid4
 from zipfile import ZipFile
@@ -19,7 +21,7 @@ from safeshift.evaluation.full_train_benchmark import is_sha256
 from safeshift.fulltrain.qwen_semantics import fields
 from safeshift.pilot.artifacts import export, safe, sha, verify_archive, write, write_bytes
 from safeshift.candidates.source import require
-from safeshift.fulltrain.supervision import process_group_closed
+from safeshift.fulltrain.supervision import process_group_closed, parent_deadline
 
 N_IMAGES = 48
 N_CALLS = 144
@@ -56,6 +58,16 @@ def publish_slot(path, value):
             os.fsync(fd)
         finally:
             os.close(fd)
+
+
+def publish_optional_memory(sample, value, deadline):
+    """Synchronous bounded publication; no observer can write after group closure."""
+    cutoff = min(deadline, time.monotonic() + 1)
+    with parent_deadline(cutoff, "ct1_optional_memory") if sys.platform == "linux" else nullcontext():
+        publish_slot(sample / "memory.json", value)
+        # The authoritative name must be complete and unaliased even when a
+        # timer fires just after rename. Orphan .pending files remain forensic.
+        strict_json(read_controller_record(sample, "memory.json"))
 
 
 def read_sealed(path, expected, limit):
@@ -201,6 +213,10 @@ def stable_journal(root):
     def receipt(name):
         return read_controller_record(root, name)
     summary = strict_json(receipt("config-summary.json"))
+    if summary.get("loader_route") == "CT1_DIRECT_SMOKE_V1":
+        require(summary.get("checkpoint_stage_required") is False
+                and not any((root / name).exists() for name in (STAGE_RECEIPT, IO_RECEIPT)),
+                "CT1_DIRECT_STAGING_RECEIPTS_FORBIDDEN")
     probe_required = summary.get("runtime_probe_required") is True or (root / PROBE_RECEIPT).exists()
     stage_required = summary.get("checkpoint_stage_required") is True or (root / STAGE_RECEIPT).exists()
     return stability(receipt, probe_required=probe_required, stage_required=stage_required)
@@ -324,6 +340,8 @@ def checkpoint_results(root, output, plan, binding):
 def execute(root, plan, binding, image_dir, backend, deadline, *, reserve_seconds=0):
     """Exactly one reserved slot per scheduled case/arm. Never retry an intent."""
     require(len(schedule(plan)) == binding["max_calls"], "CT1_CALL_PLAN_MISMATCH")
+    if getattr(backend, "direct_route", False):
+        backend.call_deadline = deadline
     binding_sha = sha256(json_bytes(binding))
     longest_slot = 0.0
     for i, (case, arm, image_sha) in enumerate(schedule(plan)):
@@ -356,15 +374,31 @@ def execute(root, plan, binding, image_dir, backend, deadline, *, reserve_second
             raw = backend.generate(payload, arm, begin, record_tokens)
             publish_slot(sample / "raw.json", {**raw, "tokens_sha256": sha(sample / "tokens.json")})
             publish_slot(sample / "result.json", _parsed(arm, raw))
-            observation = backend.record_memory()
-            publish_slot(sample / "memory.json", {**observation, "slot_seconds_before_telemetry_write":
-                                                  time.monotonic() - started})
+            if getattr(backend, "direct_route", False):
+                backend.finish_call()
+            try:
+                observation = backend.record_memory()
+                value = {**observation, "slot_seconds_before_telemetry_write": time.monotonic() - started}
+                if getattr(backend, "direct_route", False):
+                    publish_optional_memory(sample, value, deadline)
+                else:
+                    publish_slot(sample / "memory.json", value)
+            except Exception:
+                if not getattr(backend, "direct_route", False):
+                    raise
+                # Direct smoke's optional observation is downstream of durable
+                # tokens/raw/result. Missing memory never implies loader failure.
+            if getattr(backend, "direct_route", False):
+                require(not getattr(backend, "cleanup_error", None), "CT1_CALL_CLEANUP_UNHEALTHY")
             longest_slot = max(longest_slot, time.monotonic() - started)
         except Exception as exc:
             details = {"type": type(exc).__name__, "message": str(exc)[:2000],
                        "seconds_monotonic": time.monotonic(), "automatic_retry": False}
+            if getattr(backend, "cleanup_error", None):
+                details["call_cleanup"] = backend.cleanup_error
             try:
-                details["memory_at_failure"] = backend.failure_memory()
+                details["memory_at_failure"] = (backend.record_memory() if getattr(backend, "direct_route", False)
+                                                 else backend.failure_memory())
             except Exception as memory_error:
                 details["memory_probe_failure"] = type(memory_error).__name__
             publish_slot(sample / "failure.json", details)

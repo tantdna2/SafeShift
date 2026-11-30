@@ -1,6 +1,7 @@
-"""Bounded CPU diagnostic admission during observed transient balloon pressure.
+"""Bounded opt-in admission during observed transient balloon pressure.
 
-No setup/native callers, memory credit, retry, cache change or driver control.
+CPU diagnostic by default; explicit CT1 direct-smoke pre-heavy extension only.
+No setup/shared native policy, memory credit, retry, cache change or driver control.
 Every admission still needs actual min(host, visible cgroups) >= the old floor.
 Thirty seconds is one reversible engineering budget for the entire candidate.
 """
@@ -46,7 +47,10 @@ class BalloonRecovery:
     RESERVE_SECONDS = 1.0
 
     def __init__(self, floor, record, *, probe=sample, clock=time.monotonic,
-                 sleep=time.sleep, timer=supervision.parent_deadline):
+                 sleep=time.sleep, timer=supervision.parent_deadline, scope="CPU_DIAGNOSTIC_ONLY"):
+        if scope not in ("CPU_DIAGNOSTIC_ONLY", "CT1_DIRECT_SMOKE_PRE_HEAVY_ONLY"):
+            raise ValueError("R5_SCOPE")
+        self.scope = scope
         self.floor, self.record, self.probe = floor, record, probe
         self.clock, self.sleep, self.timer = clock, sleep, timer
         self.spent_seconds = 0.0
@@ -135,7 +139,7 @@ class BalloonRecovery:
                     "wait_seconds":self.clock()-began, "total_wait_seconds_before_record_sync":self.spent_seconds+self.clock()-began,
                     "total_budget_seconds":self.TOTAL_SECONDS,
                     "deadline":deadline if type(deadline) in (float,int) and math.isfinite(deadline) else None,
-                    "scope":"CPU_DIAGNOSTIC_ONLY", "balloon_is_usable_ram":False})
+                    "scope":self.scope, "balloon_is_usable_ram":False})
             self.spent_seconds += max(0, self.clock()-began)
         if self.spent_seconds > self.TOTAL_SECONDS or valid_deadline and self.clock() >= deadline:
             return None

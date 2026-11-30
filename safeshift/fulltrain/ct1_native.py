@@ -1,10 +1,13 @@
 """Native CT1 adapter. Reuse the pinned Qwen setup, with bounded text-only capture."""
 
 from copy import deepcopy
+from contextlib import nullcontext
 from io import BytesIO
+import gc
 import os
 from pathlib import Path
 import time
+from threading import Thread
 
 from safeshift.candidates.source import require
 from safeshift.evaluation.ct1_contract import ARMS, prompt
@@ -14,6 +17,7 @@ from . import environment, gpu_driver, memory, qwen
 MAX_NEW = 768
 MAX_INPUT = 4800
 MAX_PIXELS = 2560 * 1440
+CALL_CLEANUP_SECONDS = 10
 GIB = 2**30
 MIB = 2**20
 
@@ -74,16 +78,26 @@ def prepare(processor, image, text):
 
 
 class Backend:
-    def __init__(self, checkpoint, repo, *, before_load):
+    def __init__(self, checkpoint, repo, *, before_load, verified_load=None):
         import torch
         import transformers
         self.torch = torch
         self.processor, self.tokenizer, _ = qwen.native_setup(checkpoint, repo)
         self.prompts = {arm: prompt(arm, repo).decode("utf-8") for arm in ARMS}
         before_load()
-        self.model = transformers.Qwen3VLForConditionalGeneration.from_pretrained(
-            str(checkpoint), local_files_only=True, trust_remote_code=False, dtype=torch.float16,
-            device_map=deepcopy(qwen.DEVICE_MAP), attn_implementation="sdpa")
+        with verified_load() if verified_load is not None else nullcontext():
+            loaded = transformers.Qwen3VLForConditionalGeneration.from_pretrained(
+                str(checkpoint), local_files_only=True, trust_remote_code=False, dtype=torch.float16,
+                device_map=deepcopy(qwen.DEVICE_MAP), attn_implementation="sdpa",
+                **({"output_loading_info": True} if verified_load is not None else {}))
+            if verified_load is not None:
+                self.model, info = loaded
+                require(set(info) == {"missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"}
+                        and all(value == [] for value in info.values()), "CT1_STRICT_HF_LOADING_INFO")
+            else:
+                self.model = loaded
+        self.direct_route = verified_load is not None
+        self.cleanup_error = None
         self.model.eval()
         qwen.loaded_state(self.model)
         require(hasattr(self.model.model, "rope_deltas"), "CT1_QWEN_ROPE_LAYOUT")
@@ -94,6 +108,27 @@ class Backend:
         self.eos = self.eos if isinstance(self.eos, list) else [self.eos]
         require(self.eos and all(type(i) is int and i >= 0 for i in self.eos), "CT1_EOS_REQUIRED")
 
+    def input_device(self):
+        if not self.direct_route:
+            return self.model.device
+        import accelerate
+        require(accelerate.__version__ == "1.11.0", "CT1_ACCELERATE_PIN")
+        hook = getattr(self.model, "_hf_hook", None)
+        def normalize(value):
+            return self.torch.device(f"cuda:{value}" if type(value) is int else value)
+        device = normalize(getattr(hook, "execution_device", None))
+        # Pinned dispatch_model selects the first non-CPU map value: visual=1.
+        # Its root AlignDevicesHook moves input/output to this main device;
+        # the CPU embedding's own hook materializes it there, then offloads.
+        require(device == self.torch.device("cuda:1"), "CT1_ROOT_EXECUTION_DEVICE")
+        embedding = self.model.get_input_embeddings()
+        embedded_hook = getattr(embedding, "_hf_hook", None)
+        require(normalize(getattr(embedded_hook, "execution_device", None)) == device
+                and getattr(embedded_hook, "offload", None) is True,
+                "CT1_CPU_EMBEDDING_EXECUTION_HOOK")
+        require(self.model.device == device, "CT1_MODEL_DEVICE_EXECUTION_PARITY")
+        return self.model.device
+
     def reset(self):
         self.model.model.rope_deltas = None
         if hasattr(self.model, "_cache"):
@@ -101,6 +136,7 @@ class Backend:
 
     def generate(self, payload, arm, begin, record_tokens):
         torch = self.torch
+        require(not getattr(self, "cleanup_error", None), "CT1_PREVIOUS_CALL_CLEANUP_UNHEALTHY")
         started = time.monotonic()
         qwen.loaded_state(self.model)
         self.reset()
@@ -114,8 +150,12 @@ class Backend:
                    "memory_before": before, "max_new_tokens": MAX_NEW,
                    "prepare_seconds": time.monotonic() - started}
         transfer_started = time.monotonic()
+        target = self.input_device()
         inputs = inputs.to(self.model.device)
+        if self.direct_route:
+            request["input_execution_device"] = str(target)
         request["input_transfer_wall_seconds"] = time.monotonic() - transfer_started
+        output = None
         try:
             began = time.monotonic()
             with torch.inference_mode():
@@ -129,7 +169,35 @@ class Backend:
             record_tokens({"input_ids": prefix, "returned_ids": returned, "seconds": time.monotonic() - began})
             return self.decode({"input_ids": prefix, "returned_ids": returned})
         finally:
-            self.reset()
+            if self.direct_route:
+                del inputs, output
+                try:
+                    self.reset()
+                except Exception as error:
+                    self.cleanup_error = {"status": "FAILED", "type": type(error).__name__}
+            else:
+                self.reset()
+
+    def finish_call(self):
+        """Called only after durable raw/result; an unhealthy cleanup stops next call."""
+        if not self.direct_route or self.cleanup_error:
+            return
+        result = {}
+        def release():
+            try:
+                gc.collect()
+                self.torch.cuda.empty_cache()
+                result["status"] = "COMPLETE"
+            except Exception as error:
+                result.update(status="FAILED", type=type(error).__name__)
+        worker = Thread(target=release, name="ct1-call-cleanup", daemon=True)
+        worker.start()
+        remaining = max(0, getattr(self, "call_deadline", time.monotonic()+CALL_CLEANUP_SECONDS) - time.monotonic())
+        worker.join(timeout=min(CALL_CLEANUP_SECONDS, remaining))
+        if worker.is_alive():
+            self.cleanup_error = {"status": "UNAVAILABLE", "type": "CLEANUP_TIMEOUT"}
+        elif result.get("status") != "COMPLETE":
+            self.cleanup_error = dict(result)
 
     def decode(self, tokens):
         prefix, sequences = tokens["input_ids"], tokens["returned_ids"]
@@ -148,6 +216,20 @@ class Backend:
 
     def record_memory(self):
         """An unavailable telemetry probe must not discard completed model output."""
+        if getattr(self, "direct_route", False):
+            result = {"status": "UNAVAILABLE", "error_type": "OBSERVER_TIMEOUT"}
+            def observe():
+                try:
+                    observed = self.failure_memory()
+                except Exception as error:
+                    observed = {"status": "UNAVAILABLE", "error_type": type(error).__name__}
+                result.clear()
+                result.update(observed)
+            worker = Thread(target=observe, name="ct1-post-call-telemetry", daemon=True)
+            worker.start()
+            worker.join(timeout=.25)
+            observed = dict(result) if not worker.is_alive() else {"status": "UNAVAILABLE", "error_type": "OBSERVER_TIMEOUT"}
+            return {**observed, "call_cleanup": self.cleanup_error or {"status": "COMPLETE"}}
         try:
             return self.failure_memory()
         except (OSError, RuntimeError, ValueError, KeyError) as error:

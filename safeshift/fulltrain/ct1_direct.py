@@ -1,6 +1,6 @@
-"""CT1 CPU prototype: verify pinned weights, then read them through the HF seam."""
+"""CT1 two-pass direct custody: verify pinned weights, then use the pinned HF seam."""
 
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass
 from hashlib import sha256
 import math
@@ -13,9 +13,10 @@ from unittest.mock import patch
 
 from safeshift.candidates.source import require, snapshot_stat
 from safeshift.data.saved_reports import strict_json
-from . import memory, qwen
+from . import memory, qwen, supervision
 
 CHUNK = 8 * 2**20
+READ_SECONDS = 30
 MAX_HEADER = 2**20
 MAX_TENSOR = 1244659712
 MAX_TENSORS = 750
@@ -74,11 +75,16 @@ def _header(prefix, size):
 class VerifiedCheckpoint:
     """Own the same open weight descriptors from hashing through materialization."""
 
-    def __init__(self, snapshot, repo, *, deadline):
+    def __init__(self, snapshot, repo, *, deadline, boundary=None, phase_seconds=None):
         require(math.isfinite(deadline), "CT1_DIRECT_DEADLINE_REQUIRED")
         self.snapshot = Path(snapshot).absolute()
         self.repo = Path(repo)
         self.deadline = deadline
+        self._absolute_deadline = deadline
+        require(phase_seconds is None or type(phase_seconds) in (int, float)
+                and math.isfinite(phase_seconds) and phase_seconds > 0, "CT1_DIRECT_PHASE_BUDGET")
+        self._phase_seconds = phase_seconds
+        self._boundary = boundary
         self._stack = ExitStack()
         self._live = False
         self._used = False
@@ -102,6 +108,8 @@ class VerifiedCheckpoint:
         require(hasattr(os, "O_DIRECT") and hasattr(os, "preadv")
                 and CHUNK % self._alignment == 0, "CT1_DIRECT_IO_UNAVAILABLE")
         started = time.monotonic()
+        if self._phase_seconds is not None:
+            self.deadline = min(self._absolute_deadline, started + self._phase_seconds)
         try:
             self._buffer = self._stack.enter_context(mmap.mmap(-1, CHUNK))
             receipt = qwen.verify_snapshot(self.snapshot, repo=self.repo, hash_reader=self._verify_file,
@@ -113,6 +121,8 @@ class VerifiedCheckpoint:
             self.verify_seconds = time.monotonic() - started
             self.receipt = receipt
             self._phase = "materialize"
+            if self._phase_seconds is not None:
+                self.deadline = min(self._absolute_deadline, time.monotonic() + self._phase_seconds)
             self._live = True
             return self
         except BaseException:
@@ -130,6 +140,12 @@ class VerifiedCheckpoint:
             "calls": 0, "requested": 0, "returned": 0, "short": 0, "interrupted": 0, "io_seconds": 0.0,
         })
 
+    def _admit(self, event, **detail):
+        memory.check_deadline(self.deadline)
+        if self._boundary is not None:
+            self._boundary(event, deadline=self.deadline, phase=self._phase, **detail)
+        memory.check_deadline(self.deadline)
+
     @contextmanager
     def _span(self, fd, file, size, start, length):
         require(0 <= start < size and 0 < length <= min(CHUNK, size - start), "CT1_DIRECT_READ_RANGE")
@@ -139,7 +155,7 @@ class VerifiedCheckpoint:
         filled = calls = 0
         with memoryview(self._buffer)[:total] as block:
             while filled < length:
-                memory.check_deadline(self.deadline)
+                self._admit("before-read", file=file, offset=start + filled, bytes=total - filled)
                 need = total - filled
                 require(calls < 32 and filled % self._alignment == 0, "CT1_DIRECT_PARTIAL_LIMIT")
                 stats["calls"] += 1
@@ -148,7 +164,9 @@ class VerifiedCheckpoint:
                 began = time.monotonic()
                 try:
                     with block[filled:] as dest:
-                        count = os.preadv(fd, [dest], start + filled)
+                        with (supervision.parent_deadline(min(self.deadline, began + READ_SECONDS), "ct1_direct_read")
+                              if self._boundary is not None else nullcontext()):
+                            count = os.preadv(fd, [dest], start + filled)
                 except InterruptedError:
                     stats["interrupted"] += 1
                     continue
@@ -256,6 +274,7 @@ class VerifiedCheckpoint:
         self._check_shard(shard)
         item = shard.tensors[name]
         began = time.monotonic()
+        self._admit("before-materialize", key=name, bytes=item.end - item.start)
         payload = bytearray(item.end - item.start)
         cursor = item.start
         with memoryview(payload) as result:
@@ -273,7 +292,9 @@ class VerifiedCheckpoint:
         # Storage is owned by the returned tensor through frombuffer. The
         # reusable mmap above is never exposed as live tensor storage.
         tensor = torch.frombuffer(payload, dtype=torch.bfloat16).reshape(item.shape)
-        memory.check_deadline(self.deadline)
+        # HF performs the dtype conversion immediately after the slice returns.
+        # Admission here does not replace or implement that conversion.
+        self._admit("before-hf-cast", key=name, bytes=item.end - item.start)
         self._materialized.add(key)
         self._reads.append({"shard": shard.path.name, "key": name, "payload_bytes": len(payload),
                             "seconds": time.monotonic() - began})

@@ -17,7 +17,7 @@ import time
 from safeshift.candidates.source import require, snapshot_stat
 from safeshift.data.saved_reports import json_bytes, sha256, strict_json
 from safeshift.evaluation.full_train_benchmark import is_sha256
-from safeshift.fulltrain import ct1_checkpoint, ct1_native, ct1_run, environment, gpu_driver, memory, provision, qwen, supervision
+from safeshift.fulltrain import ct1_checkpoint, ct1_native, ct1_run, ct1_smoke, environment, gpu_driver, memory, provision, qwen, supervision
 from safeshift.fulltrain.qwen_semantics import fields
 from safeshift.pilot.artifacts import export, safe, write, write_bytes
 
@@ -62,8 +62,12 @@ def config(path):
                 "approved_drivers", "observed_driver", "resume"}
     if isinstance(value, dict) and value.get("mode") == "smoke":
         required.add("operator_request_sha256")
+    if isinstance(value, dict) and "loader_route" in value:
+        required.update(("loader_route", "runtime_input", "smoke_case"))
     fields(value, required)
     require(value["mode"] in ("preflight", "pilot", "smoke"), "CT1_MODE")
+    if "loader_route" in value:
+        require(ct1_smoke.selected(value) and value["mode"] == "smoke", "CT1_DIRECT_SMOKE_ONLY")
     commit = value["source_commit"]
     require(isinstance(commit, str) and len(commit) == 40 and all(x in "0123456789abcdef" for x in commit),
             "CT1_EXACT_SOURCE_COMMIT")
@@ -94,12 +98,18 @@ def layout(cfg):
     marker = safe(software, ct1_run.SOFTWARE_MARKER)
     lock = strict_json(ct1_run.read_sealed(marker, cfg["software_marker_sha256"], 2**20))["runtime_lock"]
     checkpoint = mount_path(cfg["checkpoint"], directory=True)
+    if ct1_smoke.selected(cfg):
+        runtime = mount_path(cfg["runtime_input"], directory=True)
+        require(not any(runtime.is_relative_to(p) or p.is_relative_to(runtime)
+                        for p in (data, software, checkpoint)), "CT1_RUNTIME_INPUT_SEPARATE")
     require(checkpoint.name == ct1_run.REVISION, "CT1_CHECKPOINT_REVISION_DIR")
     require(len({data, software, checkpoint}) == 3
             and not any(a.is_relative_to(b) for a in (data, software, checkpoint)
                         for b in (data, software, checkpoint) if a != b), "CT1_INPUT_ROLES_MUST_BE_SEPARATE")
     plan, _ = ct1_run.admit(data, cfg["plan_sha256"])
     if cfg["mode"] == "smoke":
+        if ct1_smoke.selected(cfg):
+            require(cfg["smoke_case"] == plan["cases"][0], "CT1_PREVIOUSLY_SEALED_FIRST_CASE_ONLY")
         plan = {**plan, "cases": plan["cases"][:1]}
     return data, software, checkpoint, lock, plan
 
@@ -113,6 +123,12 @@ def binding(cfg, lock):
                              cfg["software_marker_sha256"], cfg["run_id"], smoke=cfg.get("mode") == "smoke")
     if cfg.get("mode") == "smoke":
         state["operator_request_sha256"] = cfg["operator_request_sha256"]
+    if ct1_smoke.selected(cfg):
+        from safeshift import ct1_prebuilt
+        state.update(loader_route=ct1_smoke.ROUTE, runtime_input=cfg["runtime_input"],
+                     smoke_case=cfg["smoke_case"],
+                     runtime_lock_sha256=sha256(ct1_prebuilt.read_lock(REPO)[0]),
+                     ram_admission_scope=ct1_smoke.SCOPE)
     return state
 
 
@@ -122,14 +138,15 @@ def require_closed_phase(root, phase):
             "CT1_DEPENDENCY_GROUP_UNVERIFIED:" + phase)
 
 
-def reclaim_setup(root, scratch, deadline, *, phase="setup", label=None):
+def reclaim_setup(root, scratch, deadline, *, phase="setup", label=None, source_archives=True):
     require_closed_phase(root, phase)
     label = phase if label is None else label
     owned = strict_json(ct1_run.read_controller_record(root, "scratch-ownership.json"))
     memory.observe(root, label + "-reclaim-before")
     try:
         # Bounded inside the supervised worker so slow fsync cannot consume the export reserve.
-        report = memory.advise_ct1_setup(scratch, owned, deadline=deadline)
+        report = memory.advise_ct1_setup(scratch, owned, deadline=deadline,
+            **({} if source_archives else {"source_archives": False}))
     except (OSError, ValueError, TimeoutError) as error:
         report = {"status": "ADVICE_FAILED", "type": type(error).__name__,
                   "message": str(error)[:300], "effect": "ADVISORY_NOT_RAM_PROOF"}
@@ -259,6 +276,7 @@ def worker(args):
     deadline = args.deadline
     root, scratch = args.job / "evidence", args.scratch
     if args.command in ("stage", "io-probe"):
+        require(not ct1_smoke.selected(cfg), "CT1_DIRECT_STAGING_FORBIDDEN")
         require(cfg["mode"] in ("pilot", "smoke"), "CT1_STAGE_NATIVE_MODE_REQUIRED")
         require_closed_phase(root, "setup")
         require_closed_phase(root, "probe")
@@ -292,6 +310,10 @@ def worker(args):
             write(root / "before-setup.json", {
                 "resources": resources,
                 "physical": gpu_driver.hardware("qwen3", budgets, driver, root, "setup"), "native_calls": 0})
+            if ct1_smoke.selected(cfg):
+                ct1_smoke.setup(mount_path(cfg["runtime_input"], directory=True), software,
+                                cfg["software_marker_sha256"], lock, REPO, scratch, root / "setup", deadline)
+                return
             archive_dir = ct1_run.restore_software(software, cfg["software_marker_sha256"], lock, scratch, REPO)
             memory.observe(root, "setup-archives-restored")
             python, _ = provision.prepare({"model_key": "qwen3", "scratch": str(scratch),
@@ -305,7 +327,8 @@ def worker(args):
         return
     require_closed_phase(root, "setup")
     if args.command == "probe":
-        reclaim_setup(root, scratch, deadline)
+        reclaim_setup(root, scratch, deadline,
+                      **({"source_archives": False} if ct1_smoke.selected(cfg) else {}))
         ct1_native.advise_locked_files(
             software / "wheels", {r["file"]: r["size"] for r in lock["wheels"]},
             root / "wheel-cache-advice.json", deadline)
@@ -332,11 +355,13 @@ def worker(args):
         checked = ct1_native.verify_checkpoint(checkpoint, REPO, drivers, root, deadline)
         write(root / "preflight.json", {**runtime, "checkpoint": checked})
         return
-    require_closed_phase(root, "stage")
-    require_closed_phase(root, "io-probe")
-    ct1_run.io_summary(lambda name: ct1_run.read_controller_record(root, name))
-    checkpoint, checked = ct1_checkpoint.verified_stage(scratch, root, REPO)
-    write(root / "preflight.json", {**runtime, "checkpoint": checked, "load_path": "VERIFIED_DISK_SCRATCH"})
+    direct = ct1_smoke.selected(cfg)
+    if not direct:
+        require_closed_phase(root, "stage")
+        require_closed_phase(root, "io-probe")
+        ct1_run.io_summary(lambda name: ct1_run.read_controller_record(root, name))
+        checkpoint, checked = ct1_checkpoint.verified_stage(scratch, root, REPO)
+        write(root / "preflight.json", {**runtime, "checkpoint": checked, "load_path": "VERIFIED_DISK_SCRATCH"})
     state = binding(cfg, lock)
     require(state == strict_json((root / "identity.json").read_bytes()), "CT1_RUNTIME_IDENTITY_CHANGED")
     require(strict_json((root / "resume-admission.json").read_bytes()) == {"status": "FRESH_ADMITTED"}
@@ -347,19 +372,26 @@ def worker(args):
             and time.monotonic() < loaded_by <= deadline, "CT1_MODEL_READINESS_DEADLINE")
 
     def before_load():
-        require(ct1_checkpoint.verified_stage(scratch, root, REPO)[0] == checkpoint,
-                "CT1_CHECKPOINT_STAGE_REBOUND")
-        admit_model_load(root, scratch, loaded_by, budgets, driver)
+        if not direct:
+            require(ct1_checkpoint.verified_stage(scratch, root, REPO)[0] == checkpoint,
+                    "CT1_CHECKPOINT_STAGE_REBOUND")
+        admit_model_load(root, scratch, loaded_by, budgets, driver,
+                         **({"source_archives": False} if direct else {}))
         require(time.monotonic() < loaded_by, "CT1_MODEL_READINESS_DEADLINE")
 
     memory.observe(root, "model-initialization-entry")
     try:
-        backend = ct1_native.Backend(checkpoint, REPO, before_load=before_load)
+        extra = {"verified_load": lambda: ct1_smoke.verified(checkpoint, REPO, root, loaded_by)} if direct else {}
+        backend = ct1_native.Backend(checkpoint, REPO, before_load=before_load, **extra)
     finally:
         memory.observe(root, "model-initialization-exit")
     write(root / "model-loaded.json", {"weights_loaded": True, "device_map": qwen.DEVICE_MAP,
                                       "generation": backend.config.to_dict(),
                                       "memory": backend.record_memory(), "monotonic": time.monotonic()})
+    if direct:
+        backend.input_device()  # Verify hooks before model-ready or any call intent.
+        write(root / "preflight.json", {**runtime, "load_path": ct1_smoke.ROUTE,
+              "direct_checkpoint_sha256": sha256(ct1_run.read_controller_record(root, ct1_smoke.RECORD))})
     ready_fd = args.loaded_fd
     require(type(ready_fd) is int and ready_fd >= 3, "CT1_MODEL_READINESS_PIPE_REQUIRED")
     try:
@@ -370,12 +402,13 @@ def worker(args):
         os.close(ready_fd)
     shards = {row["path"]: row["size_bytes"] for row in qwen.reference(REPO)["snapshot_files"]
               if row["path"].endswith(".safetensors")}
-    ct1_native.advise_locked_files(checkpoint, shards, root / "loaded-weight-cache-advice.json", deadline)
-    memory.observe(root, "after-loaded-weight-cache-advice")
+    if not direct:
+        ct1_native.advise_locked_files(checkpoint, shards, root / "loaded-weight-cache-advice.json", deadline)
+        memory.observe(root, "after-loaded-weight-cache-advice")
     ct1_run.execute(root, plan, state, data / "images", backend, deadline, reserve_seconds=CALL_RESERVE)
 
 
-def admit_model_load(root, scratch, deadline, budgets, driver):
+def admit_model_load(root, scratch, deadline, budgets, driver, *, source_archives=True):
     floor = budgets["free_ram_mib"] * 2**20
     try:
         below_floor = environment.host_memory(include_ancestors=True)["available_bytes"] < floor
@@ -384,7 +417,8 @@ def admit_model_load(root, scratch, deadline, budgets, driver):
     if below_floor:
         # Imports and CPU processor setup can repopulate runtime page cache.
         # Advise once, then use the same strict, freshly measured gate.
-        reclaim_setup(root, scratch, deadline, phase="probe", label="preload")
+        reclaim_setup(root, scratch, deadline, phase="probe", label="preload",
+                      **({} if source_archives else {"source_archives": False}))
     gpu_driver.hardware("qwen3", budgets, driver, root, "worker")
     memory.ct1_ram_gate(root, "before-model-load-ram-gate", floor)
     pid = os.getpid()
@@ -427,6 +461,9 @@ def export_diagnostic(root, archive, reason, *, ledger_stable=False):
             setup = strict_json(ct1_run.read_controller_record(root, "setup-supervisor.json"))
             if supervision.process_group_closed(setup):
                 records += ("setup-ram-gate.json", *(f"setup-{phase}-memory.json" for phase in SETUP_MEMORY))
+                records += tuple("setup/" + name for name in (
+                    "prebuilt-runtime.json", "runtime.json", "prebuilt-probe.log", "venv.log",
+                    "pip-bootstrap.log", "offline-install.log", "pip-check.log"))
         except (ValueError, OSError):
             pass
         for phase, names in (
@@ -462,6 +499,13 @@ def export_diagnostic(root, archive, reason, *, ledger_stable=False):
                             "runtime-probe/checkpoint-metadata.json")
         except (ValueError, OSError):
             pass
+        try:
+            worker = strict_json(ct1_run.read_controller_record(root, "worker-supervisor.json"))
+            if supervision.process_group_closed(worker):
+                records += (ct1_smoke.RECORD, "model-load-start.json", "model-loaded.json", "preflight.json",
+                            *(f"before-model-load-ram-gate{suffix}.json" for suffix in ct1_checkpoint.RAM_GATE_SUFFIXES))
+        except (ValueError, OSError):
+            pass
         for name in records:
             try:
                 data = ct1_run.read_controller_record(root, name)
@@ -487,6 +531,8 @@ def export_job(root, archive, plan, state, mode):
         try:
             require((root / "resume-admission.json").is_file(), "CT1_RESULT_ADMISSION_MISSING")
             ct1_run.reconstruct(root, plan, state, smoke=mode == "smoke")
+            if ct1_smoke.selected(state):
+                ct1_smoke.validate_load(root)
             summary = strict_json(ct1_run.read_controller_record(root, "summary.json"))
         except (ValueError, KeyError, TypeError, OSError) as exc:
             write(root / "journal-export-failure.json",
@@ -533,17 +579,25 @@ def supervise(args):
     info = snapshot_stat(scratch, directory=True)
     write(root / "scratch-ownership.json", {"device": info.st_dev, "inode": info.st_ino})
     write(root / "identity.json", state)
-    stage_required = cfg["mode"] != "preflight"
+    stage_required = cfg["mode"] != "preflight" and not ct1_smoke.selected(cfg)
     write(root / "config-summary.json", {"mode": cfg["mode"], "source_commit": cfg["source_commit"],
                                         "limits": budgets, "max_calls": state["max_calls"],
                                         "controller_deadline_monotonic": deadline,
                                         "runtime_probe_required": True, "checkpoint_stage_required": stage_required,
+                                        "loader_route": cfg.get("loader_route", "LEGACY_STAGED"),
                                         "cross_vm_resume": "BLOCKED_NO_LATEST_LEDGER_PROOF"})
     env = provision.clean_env(REPO, scratch)
     env.update(PYTORCH_ALLOC_CONF="expandable_segments:True", CUDA_VISIBLE_DEVICES="0,1",
                TMP=str(scratch), TEMP=str(scratch), OMP_NUM_THREADS="2", MKL_NUM_THREADS="2")
     setup_cutoff = min(deadline - EXPORT_RESERVE, time.monotonic() + budgets["setup_seconds"])
+    if ct1_smoke.selected(cfg):
+        setup_cutoff = min(setup_cutoff, time.monotonic() + 600)
     worker_memory = None
+    def observe_controller(label):
+        # The direct route uses the bounded asynchronous load observer below.
+        # Optional procfs telemetry must never block this hard supervisor.
+        if not ct1_smoke.selected(cfg):
+            memory.observe(root, label)
     try:
         if cfg["mode"] != "preflight":
             write(root / "resume-admission.json", {"status": "FRESH_ADMITTED"})
@@ -561,17 +615,18 @@ def supervise(args):
             report = supervision.run(command, cwd=REPO, env=phase_env, deadline=cutoff,
                 log=root / (phase + ".log"), receipt=receipt,
                 max_log_bytes=budgets["max_log_bytes"],
-                watch_log_root=args.job / "setup" if phase == "setup" else None, **watchdog)
+                watch_log_root=(root / "setup" if ct1_smoke.selected(cfg) else args.job / "setup")
+                               if phase == "setup" else None, **watchdog)
             require(report["status"] == "EXITED" and report["returncode"] == 0
                     and supervision.process_group_closed(strict_json(ct1_run.read_controller_record(
                         root, receipt.name))),
                     "CT1_" + phase.upper() + "_SUPERVISOR_FAILED")
 
-        memory.observe(root, "controller-before-setup")
+        observe_controller("controller-before-setup")
         try:
             launch("setup", sys.executable, setup_cutoff, env)
         finally:
-            memory.observe(root, "controller-after-setup")
+            observe_controller("controller-after-setup")
         venv = scratch / "qwen-software/venv"
         python = venv / "bin/python"
         env.update(SAFESHIFT_WORKER_PYTHON=str(python), SAFESHIFT_RUNTIME_ROOT=str(venv))
@@ -579,20 +634,20 @@ def supervise(args):
         if cfg["mode"] == "preflight":
             native_cutoff = min(native_cutoff, time.monotonic() + budgets["diagnostic_seconds"])
         probe_cutoff = min(native_cutoff, time.monotonic() + budgets["diagnostic_seconds"])
-        memory.observe(root, "controller-before-probe")
+        observe_controller("controller-before-probe")
         try:
             launch("probe", python, probe_cutoff, env)
         finally:
-            memory.observe(root, "controller-after-probe")
+            observe_controller("controller-after-probe")
         if stage_required:
             stage_env = {**env, "CUDA_VISIBLE_DEVICES": ""}
             launch("stage", python, min(native_cutoff, time.monotonic() + ct1_checkpoint.STAGE_SECONDS), stage_env)
             launch("io-probe", python, min(native_cutoff, time.monotonic() + ct1_checkpoint.IO_SECONDS),
                    stage_env)
             ct1_run.io_summary(lambda name: ct1_run.read_controller_record(root, name))
-        memory.observe(root, "controller-before-worker")
+        observe_controller("controller-before-worker")
         with observe_worker_load(root, cutoff=deadline - EXPORT_RESERVE) as worker_memory:
-            if stage_required:
+            if cfg["mode"] != "preflight":
                 ready, writer = os.pipe()
                 try:
                     os.set_blocking(ready, False)
