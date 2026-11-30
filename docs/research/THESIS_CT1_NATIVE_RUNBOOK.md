@@ -1,5 +1,40 @@
 # CT1 — Pilot native Kaggle trên 48 ảnh TRAIN
 
+## VRAM telemetry preparation after the successful direct smoke
+
+At `cb9fcee889ee17665bad1b36457bc95f78b4389e`, private offline job
+`safeshift-ct1-smoke-pr216-10f6cbac003a/1` completed three A/E/S calls on
+the sealed first case in 461.895 seconds. The model loaded all 750 tensors
+in 208.190 seconds; raw/results and the final ZIP passed independent audit.
+Minimum admitted load RAM was 18.627 GiB, with no R5 wait. This establishes
+one-image technical smoke success, not pilot or scientific qualification.
+
+The next prepared direct smoke adds optional `ct1-vram-phases-v1` evidence
+inside each call's existing `memory.json`, after durable raw/result. Root
+forward hooks distinguish the first prefill from later decode forwards and
+observe allocated/reserved peaks, current free memory and sequential
+total-minus-free-minus-reserved estimates on both devices. They retain no
+tensor/output references and never alter generation or forward arguments.
+At most 20 samples are retained, with a 48 KiB summary cap. Queries have a
+100 ms Linux timer and share a one-second observation allowance within the
+existing worker cutoff; kernel/driver stalls remain external limitations.
+Hooks are removed before token decode and publication. Probe failure is
+optional; unverified hook cleanup blocks a subsequent call after raw custody.
+
+After successful prefill only, both captured allocator peaks are retained
+before resetting peak counters for decode. A failed/OOM prefill never resets
+its failure evidence. Whole-call `peak_bytes` and `peak_reserved_bytes` merge
+the saved maxima with later counters, preserving the earlier memory contract.
+Decode reserved peaks still include cached blocks retained from prefill;
+there is no mid-generation `empty_cache`. A zero-decode call reports NOT_RUN,
+and failed phase isolation is explicit. Free memory is sampled, not a proved
+minimum at the allocation peak; host wall times do not synchronize CUDA.
+No profiler or attention backend is forced: the actual SDPA backend remains
+NOT_PROFILED. This telemetry update has CPU tests only until its separately
+bound notebook is actually run; the previous native PASS remains bound to
+the previous source. Preparing this notebook does not open pilot48 or TEST,
+change EOS/MAX_NEW, or authorize synthetic forced-long-output qualification.
+
 ## Current direct technical smoke — Owner 30/11/2026, Draft PR216
 
 The latest Owner chat reopens agent-operated **technical smoke only**: each

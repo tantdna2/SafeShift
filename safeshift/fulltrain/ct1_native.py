@@ -32,7 +32,7 @@ def release_budgets(drivers):
     })
 
 
-def memory_headroom(torch, *, before_call):
+def memory_headroom(torch, *, before_call, detailed=False):
     host = environment.host_memory(include_ancestors=True)
     if before_call:
         require(host["available_bytes"] >= 2 * GIB, "CT1_AVAILABLE_HOST_RAM")
@@ -46,6 +46,8 @@ def memory_headroom(torch, *, before_call):
                     f"CT1_GPU_{device}_INSUFFICIENT_HEADROOM")
         devices.append({"free_bytes": free, "total_bytes": total, "allocated_bytes": active,
                         "reserved_bytes": reserved, "peak_bytes": torch.cuda.max_memory_allocated(device)})
+        if detailed:
+            devices[-1]["peak_reserved_bytes"] = torch.cuda.max_memory_reserved(device)
     return {"host": host, "devices": devices}
 
 
@@ -136,6 +138,7 @@ class Backend:
 
     def generate(self, payload, arm, begin, record_tokens):
         torch = self.torch
+        self.call_vram = None
         require(not getattr(self, "cleanup_error", None), "CT1_PREVIOUS_CALL_CLEANUP_UNHEALTHY")
         started = time.monotonic()
         qwen.loaded_state(self.model)
@@ -156,20 +159,33 @@ class Backend:
             request["input_execution_device"] = str(target)
         request["input_transfer_wall_seconds"] = time.monotonic() - transfer_started
         output = None
+        observer = None
         try:
             began = time.monotonic()
             with torch.inference_mode():
                 begin(request)
-                output = self.model.generate(
-                    **inputs, generation_config=qwen.generation(self.config), do_sample=False,
-                    max_new_tokens=MAX_NEW, return_dict_in_generate=False,
-                    output_attentions=False, output_hidden_states=False,
-                    output_logits=False, output_scores=False)
+                if self.direct_route:
+                    from safeshift.ct1_vram import Observer
+                    observer = Observer(torch, getattr(self, "call_deadline", time.monotonic()+1))
+                with observer.capture(self.model) if observer is not None else nullcontext():
+                    output = self.model.generate(
+                        **inputs, generation_config=qwen.generation(self.config), do_sample=False,
+                        max_new_tokens=MAX_NEW, return_dict_in_generate=False,
+                        output_attentions=False, output_hidden_states=False,
+                        output_logits=False, output_scores=False)
             returned = output.detach().cpu().tolist()
             record_tokens({"input_ids": prefix, "returned_ids": returned, "seconds": time.monotonic() - began})
             return self.decode({"input_ids": prefix, "returned_ids": returned})
         finally:
             if self.direct_route:
+                if observer is not None:
+                    try:
+                        self.call_vram = observer.summary()
+                    except Exception as error:
+                        self.call_vram = {"status": "UNAVAILABLE", "error_type": type(error).__name__,
+                                          "whole_call_peaks": {k: dict(v) for k, v in observer.overall.items()}}
+                    if not observer.hook_cleanup_complete:
+                        self.cleanup_error = {"status": "FAILED", "type": "VRAM_HOOK_CLEANUP_FAILED"}
                 del inputs, output
                 try:
                     self.reset()
@@ -212,7 +228,8 @@ class Backend:
         }
 
     def failure_memory(self):
-        return memory_headroom(self.torch, before_call=False)
+        return memory_headroom(self.torch, before_call=False,
+                               detailed=getattr(self, "direct_route", False))
 
     def record_memory(self):
         """An unavailable telemetry probe must not discard completed model output."""
@@ -229,6 +246,10 @@ class Backend:
             worker.start()
             worker.join(timeout=.25)
             observed = dict(result) if not worker.is_alive() else {"status": "UNAVAILABLE", "error_type": "OBSERVER_TIMEOUT"}
+            if getattr(self, "call_vram", None) is not None:
+                from safeshift.ct1_vram import merge_peaks
+                observed = merge_peaks(observed, self.call_vram)
+                observed["vram_telemetry"] = self.call_vram
             return {**observed, "call_cleanup": self.cleanup_error or {"status": "COMPLETE"}}
         try:
             return self.failure_memory()
