@@ -198,7 +198,7 @@ def allowed_member(name):
                     and int(name.split("/")[1]) < 144)
     roots = {"identity.json", "attempt.json", "config-summary.json", "parent-custody.json", "controller-failure.json",
              "export-status.json", "checkpoint-stability.json", "summary.json", "runs.json", "checksums.json",
-             "no-model-needed.json", "call-admission-stop.json", "call-stop.json", "model-loaded.json", "model-load-start.json",
+             "call-admission-stop.json", "call-stop.json", "model-loaded.json", "model-load-start.json",
              "direct-checkpoint.json", "direct-checkpoint-trace.json", "direct-balloon-admission.jsonl",
              "driver-library-binding.json", "scratch-ownership.json", "wheel-cache-advice.json", "runtime-probe.json",
              "controller-worker-memory.json", "log_exports.json"}
@@ -437,9 +437,7 @@ def phase(args, cfg, common):
     state = binding(cfg)
     require(decode(read_regular(root / "identity.json", RECORD_BYTES)) == state, "PILOT_IDENTITY_CHANGED")
     statuses = validate_slots(root, plan, state)
-    if "NOT_ATTEMPTED" not in statuses:
-        write(root / "no-model-needed.json", {"reason": "ALL_SLOTS_ALREADY_RESERVED_OR_RETURNED", "native_calls": 0})
-        return
+    require("NOT_ATTEMPTED" in statuses, "PILOT_NO_REMAINING_CALLS")
     require(type(args.loaded_fd) is int and args.loaded_fd >= 3 and type(args.loaded_by) in (int, float)
             and math.isfinite(args.loaded_by) and time.monotonic() < args.loaded_by <= deadline, "PILOT_MODEL_READY_PIPE")
     driver = gpu_driver.bind(root)
@@ -484,7 +482,7 @@ def initialize(root, cfg, plan):
         write(root / "parent-custody.json", {"archive_sha256": parent["archive_sha256"], "parent_attempt": previous,
               "collection_sha256": parent["collection_sha256"], "copied_call_files": len(calls),
               "provider_authentication": "TRUSTED_PREPARER_VERIFIED_COLLECTION; OFFLINE_VM_DOES_NOT_REAUTHENTICATE_PROVIDER"})
-    validate_slots(root, plan, state)
+    require("NOT_ATTEMPTED" in validate_slots(root, plan, state), "PILOT_NO_REMAINING_CALLS")
 
 
 def finalize(root, plan, state, *, phases_succeeded):

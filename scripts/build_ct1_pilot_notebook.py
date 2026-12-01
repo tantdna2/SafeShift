@@ -69,7 +69,8 @@ print('Download the ZIP + SHA sidecar. Stop Session before any continuation; kee
 result.check_returncode()
 '''
     code = "try:\n" + "".join("    " + line + "\n" for line in code.splitlines()) + "finally:\n    signal.setitimer(signal.ITIMER_REAL,0)\n"
-    cfg = {**spec["owner"], "run_id": spec["owner"]["attempt_id"], "request_sha256": pilot.digest(pilot.encode(spec))}
+    cfg = pilot.decode(pilot.encode({**spec["owner"], "run_id": spec["owner"]["attempt_id"],
+                                    "request_sha256": pilot.digest(pilot.encode(spec))}))
     constants = (f"SOURCE={spec['source']!r}\nSOURCE_COMMIT={pilot.CORE_COMMIT!r}\n"
                  f"SOURCE_ZIP_SHA256={pilot.CORE_CAPSULE!r}\nOWNER={cfg!r}\n")
     observe = '''import time

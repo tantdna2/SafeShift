@@ -134,6 +134,14 @@ class PilotTest(unittest.TestCase):
         self.assertFalse((self.root / "calls").exists())
         self.assertEqual(json.loads((self.root / "call-admission-stop.json").read_bytes())["next_slot"], 0)
 
+    def test_initialize_rejects_finished_series_before_setup_or_readiness(self):
+        b=Backend();self.execute(b)
+        cfg={**self.cfg,'request_sha256':'c'*64,'pilot_commit':'d'*40,'resume':None}
+        with self.assertRaisesRegex(ValueError,'PILOT_NO_REMAINING_CALLS'):
+            m.initialize(self.root,cfg,self.plan)
+        self.assertEqual(len(b.calls),144)
+        self.assertEqual(set(m.validate_slots(self.root,self.plan,self.state)),{'RETURNED'})
+
     def test_failed_intent_never_retried_on_continuation(self):
         b = Backend();b.fail = True
         with self.assertRaisesRegex(RuntimeError, "synthetic model"): self.execute(b)
@@ -249,6 +257,9 @@ class PilotTest(unittest.TestCase):
         spec = {"source": "/kaggle/input/ct1-reviewed-source", "owner": owner}
         raw = builder.render(spec, b'# synthetic controller\n', b'{"rows":[]}')
         self.assertEqual(raw, builder.render(spec, b'# synthetic controller\n', b'{"rows":[]}'))
+        self.assertEqual(raw, builder.render(m.decode(m.encode(spec)), b'# synthetic controller\n', b'{"rows":[]}'))
+        shuffled={**spec,'owner':dict(reversed(list(owner.items())))}
+        self.assertEqual(raw, builder.render(shuffled, b'# synthetic controller\n', b'{"rows":[]}'))
         doc = json.loads(raw)
         for c in doc["cells"]:
             if c["cell_type"] == "code": compile("".join(c["source"]), c["id"], "exec")
