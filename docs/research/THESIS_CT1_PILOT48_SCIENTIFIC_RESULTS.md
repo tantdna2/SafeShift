@@ -298,8 +298,10 @@ Hồ sơ `post-GT-review-concerns.json` phải đọc kèm casebook và số evi
 
 Hydrogen đã audit độc lập code/nguồn/GT và oracle Counter/manual, xác minh
 từng cell confusion/paired/evidence/chi phí: **0 lệch số, hash hoặc custody**.
-Báo cáo `audits/hydrogen-science/AUDIT_REPORT_VI.md` có SHA-256
-`9b4d8c7dd3abb2979675505c74fe57ef0f3acb9704c0e79fda8374e9437be53e`;
+Báo cáo `audits/hydrogen-science/AUDIT_REPORT_VI.md`, sau bổ sung kiểm
+sáu CSV, bốn biểu đồ và casebook, có SHA-256
+`796551d83956aa14292b5468acc5dac48a823719192b73ff2feb61c29c934ed6`
+(bản audit ban đầu trước bổ sung: `9b4d8c7dd3abb2979675505c74fe57ef0f3acb9704c0e79fda8374e9437be53e`);
 oracle `independent-metrics.json` có SHA-256
 `1435eb498d872c13bb205ed31eb70946930981cb1658d0b9d6493b8d5be1b02f`.
 Auditor chạy 6 science + 6 gate + 9 scorer tests và 4 adversarial tests PASS.
