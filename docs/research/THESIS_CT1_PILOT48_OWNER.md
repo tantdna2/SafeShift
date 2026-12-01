@@ -58,7 +58,8 @@ không phải bằng chứng duy trì sàn RAM liên tục trong toàn inference
 
 Một series có đúng 144 ô. Từng ô có intent, tokens, raw, result, memory/failure.
 Raw cùng hash tokens được công bố bền vững trước parser và telemetry. Lỗi cleanup
-dừng trước call kế; lỗi telemetry tùy chọn không xóa raw. INVALID và cap-hit giữ
+dừng trước call kế, ghi `call-stop.json` riêng ở root thay vì `failure.json` vào
+ô đã RETURNED; lỗi telemetry tùy chọn không xóa raw. INVALID và cap-hit giữ
 nguyên, không retry để tìm câu trả lời thuận lợi.
 
 Mọi intent, failure, pending file hoặc tokens thiếu raw đều được giữ. Tokens thiếu

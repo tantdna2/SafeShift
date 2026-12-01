@@ -132,6 +132,8 @@ def parent_from_collection(collection_path, parent_notebook, mount, cfg, plan):
     pilot.require(item["file"].endswith(".zip") and pilot.ATTEMPT.fullmatch(item["file"][:-4]), "PILOT_PARENT_ARCHIVE_FILENAME")
     archive = collection_path.parent / item["file"]
     calls, attempt = pilot.verify_parent(archive, item["sha256"], pilot.binding(cfg), plan=plan)
+    pilot.require(attempt["attempt_id"] == previous["attempt_id"] and attempt["ordinal"] == previous["ordinal"],
+                  "PILOT_PARENT_ARCHIVE_NOTEBOOK_ATTEMPT")
     with tempfile.TemporaryDirectory(prefix="pilot-parent-") as directory:
         root = Path(directory)
         for name, value in calls.items():

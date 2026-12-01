@@ -198,7 +198,7 @@ def allowed_member(name):
                     and int(name.split("/")[1]) < 144)
     roots = {"identity.json", "attempt.json", "config-summary.json", "parent-custody.json", "controller-failure.json",
              "export-status.json", "checkpoint-stability.json", "summary.json", "runs.json", "checksums.json",
-             "no-model-needed.json", "call-admission-stop.json", "model-loaded.json", "model-load-start.json",
+             "no-model-needed.json", "call-admission-stop.json", "call-stop.json", "model-loaded.json", "model-load-start.json",
              "direct-checkpoint.json", "direct-checkpoint-trace.json", "direct-balloon-admission.jsonl",
              "driver-library-binding.json", "scratch-ownership.json", "wheel-cache-advice.json", "runtime-probe.json",
              "controller-worker-memory.json", "log_exports.json"}
@@ -382,7 +382,10 @@ def execute(root, plan, state, images, backend, deadline, envelope, *, clock=tim
                       "case_id": case, "arm": arm, "index": index}
             try:
                 detail["memory_at_failure"] = backend.record_memory()
-                publish(slot / "failure.json", detail)
+                if (slot / "raw.json").is_file():
+                    publish(root / "call-stop.json", {**detail, "returned_raw_preserved": True})
+                else:
+                    publish(slot / "failure.json", detail)
             except Exception:
                 pass
             raise

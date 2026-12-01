@@ -185,7 +185,8 @@ class PilotTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CLEANUP"): self.execute(b)
         self.assertEqual(len(b.calls), 1)
         self.assertTrue((self.root / "calls/000/raw.json").is_file())
-        self.assertTrue((self.root / "calls/000/failure.json").is_file())
+        self.assertFalse((self.root / "calls/000/failure.json").exists())
+        self.assertTrue(m.decode((self.root / "call-stop.json").read_bytes())["returned_raw_preserved"])
         self.assertEqual(m.validate_slots(self.root, self.plan, self.state)[0], "RETURNED")
 
     def test_input_hash_drift_denied_before_native_intent(self):
@@ -340,6 +341,18 @@ class PilotTest(unittest.TestCase):
             kwargs['parent_mount']='/kaggle/input/unrelated-output'
             with self.assertRaisesRegex(ValueError,'MOUNT_JOB_BINDING'):
                 builder.prepare('a'*40,envelope,self.base/'wrong-mount',registry,**kwargs)
+            kwargs['parent_mount']='/kaggle/input/synthetic-pilot'
+            doc=m.decode(book)
+            for cell in doc['cells']:
+                if cell.get('id')=='owner-settings':
+                    cell['source']=[s.replace("'ordinal': 0", "'ordinal': 2") for s in cell['source']]
+            different=m.encode(doc)
+            kwargs['parent_notebook'].write_bytes(different)
+            (provider/'provider-code.ipynb').write_bytes(different)
+            receipt.update(code_sha256=code_hash(doc),provider_source_sha256=m.digest(different))
+            collection.write_bytes(m.encode(receipt))
+            with self.assertRaisesRegex(ValueError,'ARCHIVE_NOTEBOOK_ATTEMPT'):
+                builder.prepare('a'*40,envelope,self.base/'wrong-notebook-ordinal',registry,**kwargs)
 
     @unittest.skipUnless(sys.platform == "linux", "Linux hard process deadline")
     def test_real_call_timeout_kills_and_parent_reaps_descendants(self):
