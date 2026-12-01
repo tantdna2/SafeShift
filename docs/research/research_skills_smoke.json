@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-02",
+  "scope": "synthetic capability smoke only",
+  "run_id": "run_7399f5e0df05",
+  "receipts": [
+    {
+      "agent": "codex",
+      "dispatch_id": "ctx_4ad18f18f330",
+      "path": "data/processed/research-skills-setup/receipt-codex.md",
+      "sha256": "6a3a8e21524fe81ac2b3c3136aa55c19cfe714f9fe699895aed65166ba75d1ba",
+      "result": "succeeded",
+      "runtime_catalog": 10,
+      "applied_skills": 4,
+      "payload_files_at_smoke": 20,
+      "payload_bytes_at_smoke": 35339
+    },
+    {
+      "agent": "antigravity",
+      "dispatch_id": "ctx_c5f94ab3b688",
+      "path": "data/processed/research-skills-setup/receipt-antigravity.md",
+      "sha256": "eb64bcdacd869b420023b481b789e0d7fb4341c3071164e66ef908e67ef51474",
+      "result": "succeeded",
+      "runtime_catalog": 10,
+      "applied_skills": 4,
+      "payload_files_at_smoke": 20,
+      "payload_bytes_at_smoke": 35339
+    }
+  ],
+  "post_smoke_fix": {
+    "change": "LICENSE CRLF to LF; regenerate lock; SKILL.md and AGENTS unchanged",
+    "final_payload_bytes": 35138,
+    "final_lock_sha256": "750d020d5d86a87530e27de7cdc31cbd6650fd70e06678d9cda5b572548fa237",
+    "verification": "python -B scripts/verify_research_skills.py: PASS"
+  },
+  "source_inventory": {
+    "path": "data/processed/research-skills-setup/upstream-static-inventory.json",
+    "sha256": "0dee0dd432e91b453ae346cb556bdbcdf9745f0ebd5fe91f2198d7d3d4e9a0b0"
+  },
+  "limitations": [
+    "runtime quota remaining unknown",
+    "coordinator serving model/effort unknown",
+    "Codex worker serving variant/effort unknown; Orca dispatch requested gpt-6.2-sol/high",
+    "all ten payloads checked; only four skills behaviorally exercised",
+    "no scientific audit, experiment or merge authority"
+  ]
+}

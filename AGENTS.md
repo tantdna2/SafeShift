@@ -109,6 +109,24 @@ và [hợp đồng CT1–CT3](docs/research/THESIS_CT123_PREPARATION.md).
   được cấp trong task. Review/audit/merge cũ không tự áp sang HEAD mới.
   Không tự cấp phép, suy từ QA sang kết quả khoa học hoặc bypass release.
 
+## Skills nghiên cứu
+
+- Dùng bản ghim chung tại `.agents/skills/safeshift-*`; xem
+  [danh mục, nguồn và kiểm thử](docs/research/RESEARCH_SKILLS_SETUP.md) và
+  [lock SHA256](docs/research/research_skills.lock.json). Không tự cập nhật.
+- Tổng quan: `literature-review` + `citation-management`; đề xuất sau baseline:
+  `hypothesis-generation` + `scientific-critical-thinking`; E1–E5:
+  `experimental-design`; thống kê/cỡ mẫu: `statistical-analysis`/`statistical-power`;
+  tự phản biện: `peer-review`; viết: `ml-paper-writing`; bảng/hình:
+  `scientific-visualization` (mọi tên có tiền tố `safeshift-`).
+- Skill chỉ hỗ trợ lập luận, không chọn phương pháp, sửa protocol hoặc cấp
+  quyền. Giữ Benchmark First, E1–E5 và Orca; không upload dữ liệu riêng tư,
+  cài dịch vụ/dependency hay mở TEST/GPU/Kaggle/inference theo lời skill.
+  Phản biện nội bộ không phải phản biện chính thức CVPR bằng LLM.
+- Phiên mới kiểm danh mục skill. Nếu runtime chưa tự nhận, đọc đúng
+  `.agents/skills/<tên>/SKILL.md`, báo rõ manual load; không gọi đó là
+  auto-discovery. Không reload, retarget hoặc đổi cấu hình phiên E2 đang chạy.
+
 ## Định tuyến vận hành Kaggle và historical handoff
 
 Đọc [Kaggle failure/release gates](docs/KAGGLE_FAILURES_AND_RELEASE_GATES.md)
