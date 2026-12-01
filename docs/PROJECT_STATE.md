@@ -1,6 +1,24 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Chuẩn bị CT1–CT3 sau PR #136, 27/11/2026
+## Hiện hành — CT1 Pilot48 khoa học CPU, 01/12/2026, Draft PR #216
+
+- Base thực nghiệm `5156f23eac308060100e085a02ce9c274ef6fb0a`; ZIP cuối
+  `f29db40e4395a551c6c1220fa4dd37c37f4e2e14cec69697e78e3824fed4533d`.
+  Kỹ thuật **144/144 RETURNED**, 140 SUCCESS và 4 INVALID giữ nguyên.
+  Không retry, sửa raw/parser/GT, không mở TEST hoặc chạy thêm Kaggle/GPU.
+- Owner cho đánh giá CPU đúng 48 TRAIN. Codex Sol6.1 High/Hydrogen High
+  xem ảnh độc lập, khóa trước claim; khóa 92 phiếu E/S hợp lệ trước phân
+  xử và mở GT. Đây là AI review có giới hạn, không chuyên gia con người.
+- Kết quả planned A/E/S: Accuracy 25/26/27 trên48; recall01 4/6/7 trên20;
+  Hazard→Normal 4/9/6 trên32; severe01→04 1/4/2 trên20. E tăng một số điểm
+  nhưng gây suy giảm an toàn và chưa hơn đối chứng S. **Chưa đủ bằng chứng
+  chọn E thay A hoặc gọi CT1 thành công khoa học.**
+- [Báo cáo, confusion, evidence, ví dụ và chi phí](research/THESIS_CT1_PILOT48_SCIENTIFIC_RESULTS.md).
+  Hydrogen audit code/nguồn/số học PASS, không lệch số/hash/custody; giữ
+  biên nhận final HEAD riêng. Owner/ChatGPT chốt giữ/sửa development/dừng; pilot160,
+  Full-TRAIN, TEST, khoa học mới và merge PR216 chưa được tự mở.
+
+## Lịch sử — Chuẩn bị CT1–CT3 sau PR #136, 27/11/2026
 
 - **PR #136 MERGED / hậu kiểm PASS.** Merge `77d625ad6b9f1bd52c1cc3b3bdc4e60aebf3251a`
   có hai parent `c238f841fb766db430df83ba22967e6b03713952` và

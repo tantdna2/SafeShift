@@ -1,6 +1,20 @@
 # SafeShift — Kế hoạch thực thi M1–M8
 
-## Hiện hành — Triển khai CT1–CT3, 27/11/2026
+## Hiện hành — CT1 Pilot48, đánh giá khoa học CPU, 01/12/2026
+
+Pilot kỹ thuật đã đủ 144 RETURNED qua hai VM, 140 SUCCESS và 4 INVALID
+bất biến, base `5156f23`. Owner mở đánh giá CPU đúng 48 TRAIN, không chạy
+thêm Kaggle/GPU/TEST. Hai AI mới đã khóa xem ảnh rồi claim trước phân xử
+và GT. [Báo cáo khoa học](research/THESIS_CT1_PILOT48_SCIENTIFIC_RESULTS.md)
+ghi đầy đủ planned, lỗi nguy hiểm, evidence, chi phí và giới hạn AI.
+
+E−A tăng recall01 4/20→6/20 nhưng FNR 4/32→9/32, severe01→04 1/20→4/20;
+chưa chọn E thay A. Hydrogen audit độc lập code/nguồn/số học PASS; bước
+hiện tại là khóa final HEAD và bàn giao Owner/ChatGPT. Giữ phương pháp như giả thuyết development cần
+sửa hay dừng là quyết định tiếp theo; không tự mở pilot160/Full-TRAIN,
+không tối ưu rồi chấm lại cohort như xác nhận độc lập. TEST vẫn đóng.
+
+## Lịch sử — Triển khai CT1–CT3, 27/11/2026
 
 [Owner đã chốt ba hướng](https://github.com/tantdna2/SafeShift/pull/136#issuecomment-7208108548)
 sau phản biện Astra High và Neon High. [PR #136](https://github.com/tantdna2/SafeShift/pull/136)

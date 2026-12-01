@@ -985,3 +985,40 @@ Phản biện độc lập Astra High/Neon High được ghi trong Orca `run_3d7
 - Orca Medium hoặc High tùy việc, tối đa hai worker theo mặc định. Astra
   và Neon dành cho nhiệm vụ khó và cần thiết. Hạn chế Carbon, loại Claude
   và GPT-OSS 120B. Ghi model và effort thực tế từ receipt.
+
+## DEC-20261201-OWNER-CT1-PILOT48-SCIENTIFIC-CPU-EVALUATION
+
+**Nguồn.** Chỉ thị trực tiếp của Owner trong phiên PR #216 ngày 01/12/2026,
+“Đánh giá khoa học CT1 Pilot48”, tiếp tục từ
+`5156f23eac308060100e085a02ce9c274ef6fb0a`. Đây là quyền đánh giá CPU đúng
+48 ảnh TRAIN đã khóa trong phạm vi dữ liệu hợp lệ, không phải quyền thực
+nghiệm hoặc mở TEST mới.
+
+**Nguồn kết quả bất biến.** Dùng ZIP cuối có SHA-256
+`f29db40e4395a551c6c1220fa4dd37c37f4e2e14cec69697e78e3824fed4533d`.
+Giữ đủ 144 kết quả, 140 output hợp lệ và 4 INVALID. Không retry, sửa raw,
+nới parser, sửa annotation/GT hoặc dùng GT để sửa dự đoán. Mọi lần chạy,
+partial và biên nhận trước đó tiếp tục được bảo toàn.
+
+**Trình tự đánh giá.** Áp dụng `THESIS_CT1_EVIDENCE_PILOT.md`. Codex
+GPT-6.1 Sol High và Antigravity Gemini 4 Hydrogen High dùng các phiên mới
+để xem ảnh độc lập trước claim. Khóa phiếu xem ảnh rồi phát claim không
+kèm arm, nhãn cuối hay GT; khóa cả hai phiếu claim trước phân xử. Chỉ sau
+khóa phân xử mới mở GT gốc đúng 48 TRAIN để chấm. Giữ SUPPORTED,
+CONTRADICTED và UNVERIFIABLE, gồm căn cứ sai dù đúng nhãn, bỏ sót dấu hiệu
+và áp dụng sai C1. Đây là đánh giá bằng AI, không phải chuyên gia con người;
+blinding bằng chỉ dẫn trên filesystem chung có giới hạn.
+
+**Phân tích.** Mẫu số planned giữ cả INVALID. Báo Accuracy, Macro-F1,
+Balanced Accuracy, từng lớp có support, confusion matrix, Hazard FNR/FPR,
+severe miss, recall Level01 chính, guardrail nâng nhầm mức, coverage,
+evidence E/S và chi phí token/thời gian. So ghép cặp E−A, E−S và S−A trên
+cùng ID, ghi số cải thiện/suy giảm và chênh lệch điểm phần trăm. Không tự
+suy ý nghĩa thống kê, hiệu quả nhân quả hoặc xác nhận độc lập trên TRAIN
+đã phơi nhiễm. Kế hoạch phân tích CPU được ghi trước khi mở GT, nhưng sau
+inference; không gọi là đăng ký trước thực nghiệm.
+
+**Điểm dừng.** Coordinator kiểm thử và tổ chức audit độc lập logic,
+nguồn/GT và số học, cập nhật cùng Draft PR #216 rồi bàn giao Owner/ChatGPT
+đánh giá hướng đi. Không chạy Kaggle/GPU, pilot160, Full-TRAIN hoặc TEST;
+không tối ưu prompt rồi coi lại cohort này là xác nhận độc lập; không merge.
