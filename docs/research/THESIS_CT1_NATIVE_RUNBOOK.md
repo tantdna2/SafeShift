@@ -679,6 +679,14 @@ có thể chặn timer hoặc lần ghi cuối. PASS áp dụng cho checkpoint-o
 H2D, offload hai T4 và model-ready cần kiểm chứng native riêng. Giữ các
 layout scratch đã bác bỏ ngoài phương án này.
 
+#### Pilot48 Owner: luồng chuẩn bị tiếp theo
+
+[Notebook pilot48 Owner](THESIS_CT1_PILOT48_OWNER.md) mô tả controller riêng,
+giữ core source v10 đã kiểm chứng, EOS tự nhiên và 144 ô theo cohort gốc.
+Task hiện tại chỉ chuẩn bị, CPU test và audit Hydrogen; chưa upload/chạy pilot.
+Continuation chỉ nhận parent đã thu/xác minh, giữ mọi intent/raw/error và chỉ gọi
+NOT_ATTEMPTED. Không tái dùng quyền smoke/diagnostic hoặc nới fence native cũ.
+
 #### Điều tra balloon và admission riêng cho diagnostic CPU
 
 Theo quyền CPU của Owner ngày 30-11-2026, agent đã chạy một lượt parity
