@@ -10,7 +10,9 @@
   scorer v1 projection, journal/raw-before-parse và instance composition.
   Ba generic PPE/foreign/small vẫn chặn; Q full scoring vẫn bị từ chối.
 - Notebook successor chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
-  kiểm toàn import closure trước project import. Code/native composition/
+  khóa source `aa3ad8b3fc1ea9c11984dfe136fc08a341ecf99f` với251 file;
+  reproducible check và isolated CPU preflight PASS,0 model calls.
+  Kiểm toàn import closure trước project import. Code/native composition/
   notebook còn chờ audit độc lập đúng HEAD. Không chạy model/ảnh/GT/TEST,
   GPU/Kaggle/upload hay cấp execution grant; CPU reachability là synthetic.
 - Phần v1 và giới hạn full-suite/selected baseline bên dưới là lịch sử giữ nguyên;

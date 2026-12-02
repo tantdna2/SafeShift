@@ -44,7 +44,7 @@ Tái lập từ repo root, process TEMP/TMP/TMPDIR/cache ghim D theo AGENTS:
 ```console
 python -B -m unittest tests.test_ct1_successor tests.test_ct1_successor_preparation -v
 python -B -m unittest tests.test_ct1_e2 tests.test_ct1_coverage -v
-python -B -m scripts.build_ct1_successor_notebook --commit <source_commit> --check
+python -B -m scripts.build_ct1_successor_notebook --commit aa3ad8b3fc1ea9c11984dfe136fc08a341ecf99f --check
 python -B -m scripts.replay_ct1_successor --plan <synthetic_plan> --ledger <synthetic_ledger> --plan-sha256 <sha> --ledger-sha256 <sha> --source-commit <source_commit>
 ```
 
@@ -55,6 +55,13 @@ CPU import allowlist hẹp hơn. Child `-I -B` kiểm toàn bộ hash/path trư�
 project import, rồi dùng sealed in-memory source loader, chặn module chưa seal.
 Notebook tự tìm checkout từ cwd/parents, không cần sửa cell/path hoặc private
 artifact. Đây là preflight chỉ đọc, không launcher Kaggle hay READY_FOR_GPU.
+
+Notebook bàn giao khóa source `aa3ad8b3fc1ea9c11984dfe136fc08a341ecf99f`
+(251 file); commit notebook tiếp theo chỉ thêm notebook, test custody và hướng
+dẫn, không đổi source runtime. CPU đã kiểm reproducible `--check`, compile/
+outputs rỗng và child isolated từ profile thật. Replay public đủ80/240 chứng
+minh P02/P03 khác R01, cùng PPE/hành vi01; 137 packet hợp lệ,13 INVALID,
+8 replay và6 guardrail là nghĩa vụ synthetic, không là cỡ mẫu thực nghiệm.
 
 Giữ29 sealed v1, notebook/inventory v1, DECISIONS, original C1 và lịch sử bất
 biến. Focused regression không thay full-suite: selected9 lịch sử và46/55 chưa

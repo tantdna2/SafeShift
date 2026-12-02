@@ -298,6 +298,36 @@ class Journal(unittest.TestCase):
         with self.assertRaises(ValueError):journal.rehearse(root,synthetic_call,attempt_id='synthetic-job',jobs=jobs,deadline=time.monotonic()+60)
         with self.assertRaises(ValueError):journal.safe(root,'../escape')
 
+    def test_partial_archive_corruption_and_missing_attempt(self):
+        # Preserve an interrupted call, then verify archive contents even when
+        # the caller supplies the correct hash of a corrupted ZIP container.
+        from zipfile import ZipFile
+        root,plan,jobs=self.setup_journal()
+        def interrupted(slot,begin,tokens):
+            begin({'synthetic':True})
+            tokens({'input_ids':[1],'returned_ids':[[1,2]],'seconds':0.001})
+            raise RuntimeError('SYNTHETIC_INTERRUPTION')
+        with self.assertRaises(RuntimeError):
+            journal.rehearse(root,interrupted,attempt_id='synthetic-job',jobs=jobs,deadline=time.monotonic()+60)
+        archive=root.parent/'partial.zip';journal.export(root,archive)
+        corrupted=root.parent/'corrupted.zip'
+        with ZipFile(archive) as src,ZipFile(corrupted,'x') as dst:
+            for name in src.namelist():
+                dst.writestr(name,src.read(name)+(b' ' if name=='plan.json' else b''))
+        destination=root.parent/'refused'
+        with self.assertRaisesRegex(ValueError,'ARCHIVE_CHECKSUM'):
+            journal.restore(corrupted,archive_sha256=sha256(corrupted.read_bytes()),destination=destination,
+                            plan_sha256=sha256(plan),source_commit=SOURCE)
+        self.assertFalse(destination.exists())
+        intent_path=root/'calls/001/intent.json';original=intent_path.read_bytes()
+        altered=json.loads(original);altered['attempt_id']='absent-job'
+        intent_path.write_bytes(json_bytes(altered))
+        with self.assertRaisesRegex(ValueError,'INTENT_IDENTITY'):journal.reconstruct(root)
+        intent_path.write_bytes(original)
+        token_path=root/'calls/001/tokens.json';tokens=json.loads(token_path.read_bytes())
+        tokens['returned_ids']=[[9,2]];token_path.write_bytes(json_bytes(tokens))
+        with self.assertRaisesRegex(ValueError,'TOKEN_CUSTODY'):journal.reconstruct(root)
+
     def test_native_gates_and_instance_only_composition(self):
         for fn in (journal.execute,native_entrypoint,native.stage_checkpoint,native.verified_stage):
             with self.assertRaises(PermissionError):fn(approved=True)
