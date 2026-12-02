@@ -11,12 +11,17 @@
   import toàn bộ mã CPU của notebook.
   [Hướng dẫn tái lập và giới hạn](research/THESIS_CT1_E2_CPU.md).
   [Notebook chuẩn bị](../notebooks/SafeShift_CT1_E2_CPU_PREPARATION.ipynb)
-  ở trạng thái PREPARED_NOT_RUN. Audit độc lập trên HEAD triển khai còn chờ.
+  ở trạng thái PREPARED_NOT_RUN. Neon R2 đã xác nhận CPU_CODE_PASS_FOR_PREPARATION
+  trên `6a6dc2b1`; receipt đã đối soát. [Coverage v2](research/THESIS_CT1_E2_COVERAGE.v2.md)
+  bổ sung evidence register/diagnostic, không activation; audit exact HEAD
+  của delta coverage mới còn chờ.
 - Full-suite trên ứng viên trước bản sửa đã chạy một lượt CPU. Phân hoạch
   1.701 test cấp cha gồm 1.414 PASS, 232 SKIP và 55 có FAIL/ERROR ngoài CT1.
   Unittest ghi 235 sự kiện SKIP, 20 FAIL và 61 ERROR vì có subtest.
-  Kiểm chứng lệch pin Candidate160 đã có ở nguồn PR #216. Các lỗi còn
-  lại chưa được tái chạy đối chứng baseline.
+  Đối chứng Neon selected9 tại `99b753b0`/`6a6dc2b1`: 0/9 lỗi quy cho CT1 E2,
+  7 stale-pin predates và 2 environment-specific; 46/55 affected còn chưa
+  xác minh riêng. Merge `08b88514` có dịch một số hash; không suy kết quả
+  selected panel sang toàn PR hoặc gọi full-suite PASS.
 - V1 chỉ kích hoạt ba luật phổ quát Level01, nên P và R01 trùng nhãn.
   Chiến dịch đủ mức giữ BLOCKED_SCIENTIFIC_COVERAGE. Q chưa có hợp đồng
   nhãn cho nhánh không có hit. Quyền chạy, cohort, TEST và release vẫn đóng.
