@@ -14,7 +14,7 @@ from safeshift.evaluation.ct1_facts import evaluate_facts, parse_facts
 from safeshift.fulltrain.qwen_semantics import fields, strict_json
 
 EVIDENCE_PATH = "configs/ct1_e2/coverage_evidence.v1.json"
-EVIDENCE_SHA = "0d220e7e73a05fcae451cacc3e9b6c2920ff83c8c77b0252098993ce2777b491"
+EVIDENCE_SHA = "c52213be55c014927c8afe2556359091eff5232ab7799509aaccad8e9d1446c4"
 EXECUTOR_SHA = "f3182cc65e36d929c471c80dfd39ffacd3c89d67aab8ac683e57db2ea27eb0b2"
 DECISIONS = frozenset(("D01", "D02", "D03", "D04", "D05"))
 
@@ -38,7 +38,8 @@ def _validate_evidence(obj, registry):
     fields(scope, {"author_prompt", "paper", "cabinet_absence", "privacy"})
     fields(scope["author_prompt"], {"url", "lines", "scope"})
     fields(scope["paper"], {"url", "scope"})
-    source_ids = {r["id"] for r in registry["rules"]}
+    source_rules = {r["id"]: r for r in registry["rules"]}
+    source_ids = set(source_rules)
     rows = obj["rules"]
     if type(rows) is not list or len(rows) != len(source_ids):
         raise ValueError("CT1_COVERAGE_EXACT_RULE_INVENTORY")
@@ -58,6 +59,17 @@ def _validate_evidence(obj, registry):
                 any(type(n) is not int or n not in (4, 5, 6, 12, 13, 14) for n in lines) or
                 len(set(lines)) != len(lines)):
             raise ValueError("CT1_COVERAGE_C1_LOCATION")
+        source = source_rules[rid]
+        general_lines = {"Level01": 4, "Level02": 5, "Level03": 6}
+        industry_lines = {"Level01": 12, "Level02": 13, "Level03": 14}
+        expected_lines = {industry_lines[level] for level in source["levels"][1:]
+                          if level is not None}
+        if source["levels"][0] is not None:
+            expected_lines.add(general_lines[source["levels"][0]])
+        expected_lines.update(industry_lines[level] for level in
+                              source.get("parenthesized_example_columns", {}).values())
+        if set(lines) != expected_lines:
+            raise ValueError("CT1_COVERAGE_C1_LEVEL_LOCATION_MISMATCH")
         if (type(pending) is not list or any(type(d) is not str or d not in DECISIONS for d in pending)
                 or len(set(pending)) != len(pending)):
             raise ValueError("CT1_COVERAGE_PENDING_DECISION")
@@ -127,7 +139,9 @@ def coverage_report(raw_f: bytes | None = None) -> dict:
                     "legacy_reason": trace.reason,
                     "witness_keys": trace.witness_keys,
                     "raw_sha256": evaluation.raw_sha256,
-                    "meaning": "Model-declared premise passes v1 structure, not verified pixel truth",
+                    "meaning": ("Model-declared premise passes v1 structure, not verified pixel truth; "
+                                "activation still needs domain acceptance AND the separate cabinet "
+                                "literal-versus-exemption subdecision within D01"),
                 })
     return {
         "schema": "safeshift.ct1.coverage-report.v1",

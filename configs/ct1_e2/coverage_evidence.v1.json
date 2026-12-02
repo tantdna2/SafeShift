@@ -123,6 +123,7 @@
       "source_status": "SOURCE_SUPPORTED_CRITERION",
       "c1_lines": [
         12,
+        13,
         14
       ],
       "registry_reference": "rules/SMOKING",

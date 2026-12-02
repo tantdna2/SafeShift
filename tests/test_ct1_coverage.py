@@ -51,6 +51,20 @@ class CoverageTest(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 coverage._validate_evidence(obj, self.source)
 
+    def test_source_lines_cover_all_levels_and_parenthesized_examples(self):
+        # Independent oracle for the audit finding and the metadata-only
+        # FOREIGN_OBJECT industry levels, whose direct cells are null.
+        by_id = {r["id"]: r for r in self.evidence["rules"]}
+        self.assertEqual(by_id["SMOKING"]["c1_lines"], [12, 13, 14])
+        self.assertEqual(by_id["FOREIGN_OBJECT"]["c1_lines"], [5, 13, 14])
+        for rid, lines in (("SMOKING", [12, 14]), ("SMOKING", [12, 13, 14, 5]),
+                           ("FOREIGN_OBJECT", [5, 14]), ("OPEN_FLAME", [12])):
+            obj = copy.deepcopy(self.evidence)
+            next(r for r in obj["rules"] if r["id"] == rid)["c1_lines"] = lines
+            with self.subTest(rule=rid, lines=lines), self.assertRaisesRegex(
+                    ValueError, "CT1_COVERAGE_C1_LEVEL_LOCATION_MISMATCH"):
+                coverage._validate_evidence(obj, self.source)
+
     def test_register_hash_and_bound_source_tamper_fail(self):
         with patch.object(coverage, "EVIDENCE_SHA", "0" * 64), self.assertRaises(ValueError):
             coverage.coverage_report()
@@ -86,6 +100,7 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(diagnostic["status"], "SOURCE_PREMISE_MET_DOMAIN_PENDING")
         self.assertEqual(diagnostic["witness_keys"], ((1, "cabinet_door_open"),))
         self.assertEqual(diagnostic["raw_sha256"], before.raw_sha256)
+        self.assertIn("separate cabinet literal-versus-exemption subdecision", diagnostic["meaning"])
         self.assertEqual(evaluate_facts(raw, self.registry), before)
 
     def test_unknown_cabinet_has_no_premise_met_diagnostic(self):
