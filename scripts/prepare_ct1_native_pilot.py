@@ -190,11 +190,13 @@ def checkpoint_bundle(output):
     verified = qwen.verify_snapshot(snapshot, repo=ROOT)
     write(output / "checkpoint-receipt.json", verified)
 
-def source_payload(commit):
+def source_payload(commit, *, direct_smoke=False):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("supply exact commit SHA")
     code_path = ("safeshift", "scripts/run_ct1_native_pilot.py", "configs/fulltrain/qwen3.json",
                  "configs/pilot/classification_c1.txt", "configs/pilot/pip_bootstrap.json")
+    if direct_smoke:
+        code_path += ("configs/ct1_cpu_runtime.json",)
     payload = subprocess.check_output(["git", "archive", "--format=zip", commit, *code_path], cwd=ROOT)
     if len(payload) > 8 * 2**20:
         raise ValueError("CT1 source capsule too large")
@@ -204,8 +206,18 @@ def source_payload(commit):
     return payload
 
 
-def source_bundle(commit, output):
-    payload = source_payload(commit)
+def source_bundle(commit, output, *, direct_smoke=False):
+    payload = source_payload(commit, direct_smoke=direct_smoke)
+    if direct_smoke:
+        output.mkdir(exist_ok=False)
+        seal = sha256(payload)
+        write(output / "ct1-source.json", {"commit": commit, "sha256": seal})
+        transport_sha = write_bytes(output / ct1_run.SOURCE_TRANSPORT, base64.b64encode(payload))
+        write(output.with_name(output.name + "-receipt.json"), {
+            "commit": commit, "loader_route": "CT1_DIRECT_SMOKE_V1", "source_zip_sha256": seal,
+            "source_transport_sha256": transport_sha})
+        print(seal)
+        return
     notebook = git(ROOT, "show", commit + ":" + NOTEBOOK)
     output.mkdir(exist_ok=False)
     write_bytes(output / "ct1-source.zip", payload)
@@ -260,6 +272,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     source = sub.add_parser("source")
     source.add_argument("--commit", required=True)
+    source.add_argument("--direct-smoke", action="store_true", help="source-only transport for the five-Input direct smoke")
     stage = sub.add_parser("images")
     stage.add_argument("--train", type=Path, required=True)
     stage.add_argument("--audit-images", type=Path, required=True)
@@ -275,7 +288,7 @@ def main():
     if args.command == "images":
         prepare_images(args.train, args.audit_images, args.exclusions, args.output)
     elif args.command == "source":
-        source_bundle(args.commit, args.output)
+        source_bundle(args.commit, args.output, direct_smoke=args.direct_smoke)
     elif args.command == "software":
         software_bundle(args.output)
     elif args.command == "transport":

@@ -136,6 +136,19 @@ def owner_settings(settings, *, smoke=False):
                 "software_marker_sha256", "approved_drivers", "resume"}
     if smoke:
         required.add("operator_request_sha256")
+    direct = "loader_route" in settings["owner"]
+    if direct:
+        required.update(("loader_route", "runtime_input", "smoke_case"))
+        from safeshift.fulltrain.ct1_smoke import ROUTE
+        if settings["owner"]["loader_route"] != ROUTE:
+            raise ValueError("CT1_DIRECT_SMOKE_ROUTE")
+        case = settings["owner"]["smoke_case"]
+        fields(case, {"case_id", "image_sha256"})
+        from safeshift.evaluation.full_train_benchmark import is_sha256
+        import re
+        if not (isinstance(case["case_id"], str) and re.fullmatch(r"p-[0-9a-f]{12}", case["case_id"])
+                and is_sha256(case["image_sha256"])):
+            raise ValueError("CT1_SEALED_SMOKE_CASE")
     fields(settings["owner"], required)
     from safeshift.evaluation.full_train_benchmark import is_sha256
     from safeshift.fulltrain.ct1_run import RUN_ID
@@ -148,7 +161,10 @@ def owner_settings(settings, *, smoke=False):
         raise ValueError("sealed source and owner input identity required")
     if smoke and not is_sha256(owner["operator_request_sha256"]):
         raise ValueError("sealed smoke Operator request required")
-    for path in (settings["source"], owner["pilot_input"], owner["checkpoint"], owner["software_input"]):
+    paths = (settings["source"], owner["pilot_input"], owner["checkpoint"], owner["software_input"])
+    if direct:
+        paths += (owner["runtime_input"],)
+    for path in paths:
         if not isinstance(path, str) or not path.startswith("/kaggle/input/"):
             raise ValueError("Owner Input paths must be exact Kaggle mounts")
     if owner["resume"] is not None:
@@ -167,12 +183,22 @@ def content(mode, settings=None):
     if mode == "smoke" and settings is None:
         raise ValueError("technical smoke requires sealed Operator settings")
     instructions = SETTINGS if settings is None else owner_settings(settings, smoke=mode == "smoke")
+    bootstrap = BOOTSTRAP
+    direct = settings is not None and "loader_route" in settings["owner"]
+    if direct:
+        if mode != "smoke":
+            raise ValueError("CT1_DIRECT_SMOKE_ONLY")
+        bootstrap = bootstrap.replace('"configs/pilot/classification_c1.txt", "configs/pilot/pip_bootstrap.json"}',
+                                      '"configs/pilot/classification_c1.txt", "configs/pilot/pip_bootstrap.json", "configs/ct1_cpu_runtime.json"}')
+        bootstrap = bootstrap.replace('("pilot_input", "software_input", "checkpoint")',
+                                      '("pilot_input", "software_input", "checkpoint", "runtime_input")')
     return notebook([
         ("intro", "markdown", "# SafeShift CT1 — Kaggle " + mode + "\n"
          "Candidate tĩnh. Chỉ chạy khi Owner đã chấp thuận đúng SHA và Inputs. "
          "Đính kèm riêng source, ảnh TRAIN mù, checkpoint và phần mềm. "
          "Dùng 2×T4, tắt Internet. Resume qua VM mới đang khóa. "
-         + ("Chỉ Owner upload ở chế độ private. Chờ Operator xác minh admission trước mọi lượt chạy.\n"
+         + ("Private. Operator đối soát Input, quota và lịch sử trước mỗi attempt; tối đa một ảnh × A/E/S, ba lượt inference. Pilot và TEST vẫn khóa.\n"
+            if direct else "Chỉ Owner upload ở chế độ private. Chờ Operator xác minh admission trước mọi lượt chạy.\n"
             if mode == "smoke" else "Pilot chính vẫn khóa và preflight không gọi model.\n")),
         ("gpu-observe", "code", """import time
 notebook_started = time.monotonic()
@@ -184,7 +210,7 @@ gpu_query = subprocess.run(
 print(gpu_query.stdout.strip())
 """),
         ("owner-settings", "code", f'MODE = "{mode}"\n' + instructions),
-        ("execute", "code", BOOTSTRAP),
+        ("execute", "code", bootstrap),
     ])
 
 

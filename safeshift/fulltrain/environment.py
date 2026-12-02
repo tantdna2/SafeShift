@@ -56,11 +56,30 @@ def visible_cgroup_ancestors(root, proc_root):
     return [part for part in (leaf, *leaf.parents) if part.is_relative_to(root) and part != root]
 
 
+def meminfo_bytes(proc, fields):
+    """Read selected Linux KiB counters without accepting ambiguous values."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(proc, flags), encoding="ascii") as stream:
+        raw = stream.read(65537)
+    require(len(raw) <= 65536, "MEMINFO_BOUND")
+    rows = {}
+    for line in raw.splitlines():
+        name, separator, value = line.partition(":")
+        if name in fields:
+            parts = value.split()
+            require(separator and name not in rows and len(parts) == 2
+                    and parts[0].isascii() and parts[0].isdecimal() and parts[1] == "kB",
+                    "INVALID_MEMINFO_COUNTER:" + name)
+            rows[name] = int(parts[0]) * 1024
+    return rows
+
+
 def host_memory(proc=Path("/proc/meminfo"), cgroup=Path("/sys/fs/cgroup"), *, details=False,
-                include_ancestors=False):
-    rows = dict(line.split(":", 1) for line in proc.read_text().splitlines())
-    available_kib, *_ = rows["MemAvailable"].split()
-    host = available = int(available_kib) * 1024
+                include_ancestors=False, meminfo_fields=()):
+    rows = meminfo_bytes(proc, {"MemAvailable", "MemTotal", *meminfo_fields})
+    host = available = rows["MemAvailable"]
+    require("MemTotal" not in rows or 0 < rows["MemTotal"] and available <= rows["MemTotal"],
+            "INVALID_MEMINFO_TOTAL")
     constraints, cgroups = [], {}
     found = False
     for limit, used in (("memory.max", "memory.current"),
@@ -72,6 +91,7 @@ def host_memory(proc=Path("/proc/meminfo"), cgroup=Path("/sys/fs/cgroup"), *, de
                 cgroups[limit] = {"limit_bytes": "max"}
                 continue
             maximum, current = int(text), int((cgroup / used).read_text())
+            require(maximum >= 0 and current >= 0, "CGROUP_INVALID_MEMORY_COUNTER")
             remaining = max(0, maximum - current)
             constraints.append(remaining)
             cgroups[limit] = {"limit_bytes": maximum, "usage_bytes": current, "remaining_bytes": remaining}
@@ -95,6 +115,8 @@ def host_memory(proc=Path("/proc/meminfo"), cgroup=Path("/sys/fs/cgroup"), *, de
     result = {"available_bytes": available, "cgroup_remaining_bytes": constraints}
     if details:
         result.update(host_mem_available_bytes=host, cgroups=cgroups)
+    if meminfo_fields:
+        result["meminfo_bytes"] = {name: rows[name] for name in {"MemTotal", *meminfo_fields}}
     return result
 
 

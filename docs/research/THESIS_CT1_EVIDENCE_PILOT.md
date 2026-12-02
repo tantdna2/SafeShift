@@ -1,5 +1,16 @@
 # CT1 — Pilot Evidence-based Reasoning
 
+## Trạng thái nối tiếp — 01/12/2026
+
+Pilot native đã kết thúc kỹ thuật: 144 RETURNED, 140 SUCCESS và 4 INVALID,
+base `5156f23`, giữ nguyên mọi raw và kết quả. Owner cho CPU đánh giá khoa
+học trên đúng 48 TRAIN, không chạy thêm Kaggle/GPU/TEST. Hai AI mới đã
+khóa xem ảnh trước claim, cả hai khóa claim trước phân xử và mở GT.
+[Kết quả khoa học](THESIS_CT1_PILOT48_SCIENTIFIC_RESULTS.md) giữ mẫu số planned,
+phân biệt AI review với chuyên gia người và nêu cả suy giảm guardrail.
+Đoạn BLOCKED và dự toán bên dưới là snapshot thiết kế trước thực nghiệm,
+không mô tả trạng thái native hiện tại hoặc cấp quyền thí nghiệm mới.
+
 Triển khai CPU và chuẩn bị notebook theo yêu cầu Owner. Xem [runbook native
 Kaggle 48 ảnh](THESIS_CT1_NATIVE_RUNBOOK.md) cho phần triển khai nối tiếp.
 Trạng thái chạy

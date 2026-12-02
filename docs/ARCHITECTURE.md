@@ -1,5 +1,17 @@
 # Kiến trúc Foundation V1
 
+## CT1 Pilot48 — đánh giá CPU sau thực nghiệm, 01/12/2026
+
+[`evaluation/ct1_science.py`](../safeshift/evaluation/ct1_science.py) dùng lại
+scorer CT1 đã khóa, thêm paired trên full planned, chi phí all-call và
+agreement mô tả của hai AI. [`ct1_review_gate.py`](../safeshift/evaluation/ct1_review_gate.py)
+kiểm hash/coverage/chronology phiếu ảnh, claim, phân xử trước caller đọc GT.
+[`score_ct1_science.py`](../scripts/score_ct1_science.py) ghim ZIP/plan thật,
+chỉ mở truth sau gate; không thay runtime, parser hoặc nhãn. Gate cục bộ
+không là cách ly OS, chứng nhận model phía provider hay chuyên gia người.
+Tests `test_ct1_science.py`, `test_ct1_review_gate.py` dùng fixture tổng hợp.
+[Nguồn, kết quả, giới hạn và artifact riêng tư](research/THESIS_CT1_PILOT48_SCIENTIFIC_RESULTS.md).
+
 ## Windows — workspace và tài nguyên SafeShift
 
 Thư mục gốc của SafeShift trên máy Owner là `D:\SafeShift`. Trong Project
