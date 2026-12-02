@@ -1,5 +1,19 @@
 # SafeShift — PROJECT STATE
 
+## CT1 E2 · SPEC_PASS và ứng viên CPU, 02/12/2026, Draft PR #216
+
+- [Quyết định Owner](research/DECISIONS.md#dec-20261202-owner-ct1-spec-gate)
+  cấp triển khai CPU sau SPEC_PASS. Neon xác nhận đúng ba hash R2 trong
+  [freeze](../configs/ct1_e2/spec_freeze.json).
+- Ứng viên triển khai parser F, executor subset, replay/anchor A và bộ
+  chấm development. 12 kiểm thử CT1 E2 tổng hợp đạt trên Windows CPU.
+  [Hướng dẫn tái lập và giới hạn](research/THESIS_CT1_E2_CPU.md).
+  [Notebook chuẩn bị](../notebooks/SafeShift_CT1_E2_CPU_PREPARATION.ipynb)
+  ở trạng thái PREPARED_NOT_RUN. Audit độc lập trên HEAD triển khai còn chờ.
+- V1 chỉ kích hoạt ba luật phổ quát Level01, nên P và R01 trùng nhãn.
+  Chiến dịch đủ mức giữ BLOCKED_SCIENTIFIC_COVERAGE. Q chưa có hợp đồng
+  nhãn cho nhánh không có hit. Quyền chạy, cohort, TEST và release vẫn đóng.
+
 ## Hiện hành — CT1 Pilot48 khoa học CPU, 01/12/2026, Draft PR #216
 
 - Base thực nghiệm `5156f23eac308060100e085a02ce9c274ef6fb0a`; ZIP cuối
