@@ -1,0 +1,23 @@
+{
+  "schema": "safeshift.ct1.spec-freeze.v1",
+  "verdict": "SPEC_PASS_FOR_CPU_IMPLEMENTATION_SUBSET",
+  "scientific_coverage": "BLOCKED_SCIENTIFIC_COVERAGE",
+  "release": "NOT_GRANTED_NOT_RUN",
+  "owner": {
+    "decision": "DEC-20261202-OWNER-CT1-SPEC-GATE",
+    "source": "Direct Owner chat of 2026-12-02, relayed by Orca",
+    "task": "task_12eda5a72124",
+    "dispatch": "ctx_f59193c2b2d6"
+  },
+  "source_pr_head": "99b753b02fce46a2e5cf65cbec55ab9be8452ac0",
+  "audit": {
+    "dispatch": "ctx_f4d1b985c6f7",
+    "report_sha256": "85e569b4fdbdb3639b6524ddde8ce0c0e13710195105123d2953fda19c23235b",
+    "lock_sha256": "d4d14a9e74cdec5f6cfab6732be560da96bf832c6dbd3591aba3d22305bd86df"
+  },
+  "files": {
+    "docs/research/THESIS_CT1_E2_SPEC.md": "7b53cc3f3aa88f7c94f19318cc5c54275bfde9f83c98f05fc0fd391305fb6710",
+    "configs/ct1_e2/c1_rules.v1.json": "9003da221455ec35df111d58845e4133370a48dba4d8b3df136709f04d548485",
+    "docs/research/DECISIONS.md": "0939857a4604d1a1982571ffcb6de6a9e148cd87cbfa0c002952a652b2dc1948"
+  }
+}

@@ -1022,3 +1022,27 @@ inference; không gọi là đăng ký trước thực nghiệm.
 nguồn/GT và số học, cập nhật cùng Draft PR #216 rồi bàn giao Owner/ChatGPT
 đánh giá hướng đi. Không chạy Kaggle/GPU, pilot160, Full-TRAIN hoặc TEST;
 không tối ưu prompt rồi coi lại cohort này là xác nhận độc lập; không merge.
+
+## DEC-20261202-OWNER-CT1-SPEC-GATE
+
+**Nguồn và hiệu lực.** Chỉ thị trực tiếp của Owner ngày 02/12/2026 cho
+PR #216, chuyển qua Orca `task_12eda5a72124`, `ctx_f59193c2b2d6`.
+Nguồn lịch sử Pilot48 là
+`99b753b02fce46a2e5cf65cbec55ab9be8452ac0`. Quyết định này định tuyến CT1
+sau hai vòng nghiên cứu và [đặc tả v1](THESIS_CT1_E2_SPEC.md). Giữ hiệu lực
+các quyết định lịch sử theo phạm vi từng milestone.
+
+| Nhóm | Owner duyệt | Còn chờ |
+| --- | --- | --- |
+| 1 · Nhánh | P đủ mức là ứng viên chính. A/D/AF là đối chứng bắt buộc, R01 là ablation và Q là ứng viên một call. | Chưa chọn winner. |
+| 2 · Bảng C1 | Với ngành đã xác định, ưu tiên bảng ngành hơn mô tả chung. Unlisted hay xung đột chưa phân giải giữ unresolved và theo A nếu không có hit độc lập đủ căn cứ. Chỉ nâng mức khi đủ premise policy. | Chứng cứ ngành, quy tắc đủ tập miền, fallback/cha-con và ngoại lệ chưa chốt. Không có phép lấy min qua năm ngành. |
+| 3 · Bằng chứng và Q | Thiếu PPE cần thấy rõ đúng người và vùng, che khuất giữ unknown. Làn nhanh khác làn xe cơ giới. Phân biệt vật gỗ/kim loại rời với kết cấu hợp lệ. Q có hit đủ premise được dùng hit. | Chi tiết hành vi, requirement PPE, lane, wood/metal và vật lạ chưa chốt. Q no-hit + unknown chưa có quyết định nhãn, giữ BLOCKED_SPEC metadata. |
+| 4 · Development | N80, 240 slot A/D/F toàn N. Exact anchor không downgrade. P−A recall01 ≥ +10 đ%, Δ FPR và 02→01 mỗi tỷ lệ ≤ +5 đ%, precision01 giảm ≤5 đ%, nhãn hợp lệ ≥98%, AUX fail ≤5%. Chỉ sau P−A/guardrails mới xét P−AF recall01 >0 và chi phí. | Mẫu số theo báo cáo khả thi và đặc tả; không chọn allocation/split/cohort hoặc dùng GT tạo luật. Development không có giá trị xác nhận. |
+| 5 · Trần và phase kỹ thuật | Tối đa 4 job × 90 phút gồm qualification/retry nếu được cấp riêng. Hoàn thiện đặc tả và phản biện trước triển khai. Sau SPEC_PASS đã có quyền code, test CPU và chuẩn bị notebook trong PR #216, kèm audit độc lập. | Quyền source/input chạy, GPU/Kaggle, release và inference mới chưa cấp. Không push ở phase SPEC, không commit trước audit đặc tả, không mở PR mới hoặc merge PR. |
+| 6 · Xác nhận | Giữ quyền dữ liệu, TEST 1.250 đóng, GT/C1 gốc, metric, revision và các kết quả khóa. | Phê duyệt học vụ, V/T, B1–B6, chuyên gia, manifest, biên/CI/multiplicity và joint precision xác nhận cần quyết định riêng. |
+
+Việc chọn bounds cho giao diện F, trạng thái kỹ thuật, fixture và cách
+ghi provenance là lựa chọn đặc tả để phản biện theo quyền đã cấp. Registry
+v1 giữ các policy chưa đủ căn cứ ở trạng thái blocked/conditional. Nghiệm
+thu subset CPU không giải quyết toàn bộ C1 và không cho phép thay GT hoặc
+suy kết luận khoa học.
