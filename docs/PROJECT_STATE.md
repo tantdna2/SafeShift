@@ -1,5 +1,21 @@
 # SafeShift — PROJECT STATE
 
+## CT1 successor · SPEC R3 PASS, ứng viên CPU, 02/12/2026
+
+- Owner đã chốt D01 B, cabinet literal, D02–D05 A; Neon audit R3 đúng5 hash
+  xác nhận SCIENTIFIC_SPEC_PASS_FOR_CPU_IMPLEMENTATION, thay trạng thái chờ
+  audit successor trước đó. Năm file SPEC R3 và29 sealed v1 giữ nguyên byte.
+- [CPU successor](research/THESIS_CT1_SUCCESSOR_CPU.md) triển khai parser/
+  registry joins19 scoped paths01/02/03, public ADF80/240 replay, exactA,
+  scorer v1 projection, journal/raw-before-parse và instance composition.
+  Ba generic PPE/foreign/small vẫn chặn; Q full scoring vẫn bị từ chối.
+- Notebook successor chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
+  kiểm toàn import closure trước project import. Code/native composition/
+  notebook còn chờ audit độc lập đúng HEAD. Không chạy model/ảnh/GT/TEST,
+  GPU/Kaggle/upload hay cấp execution grant; CPU reachability là synthetic.
+- Phần v1 và giới hạn full-suite/selected baseline bên dưới là lịch sử giữ nguyên;
+  không dùng BLOCKED metadata v1 để mô tả coverage successor19 luật.
+
 ## CT1 E2 · SPEC_PASS và ứng viên CPU, 02/12/2026, Draft PR #216
 
 - [Quyết định Owner](research/DECISIONS.md#dec-20261202-owner-ct1-spec-gate)

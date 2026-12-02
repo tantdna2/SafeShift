@@ -1,0 +1,1886 @@
+{
+  "schema": "safeshift.ct1.successor-rules.v2",
+  "status": "SPEC_CANDIDATE_NOT_RUNTIME_POLICY",
+  "authority": "DEC-20261202-OWNER-CT1-POLICY-SUCCESSOR",
+  "source": {
+    "pr": 216,
+    "path": "configs/pilot/classification_c1.txt",
+    "sha256": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3",
+    "model_id": "Qwen/Qwen3-VL-8B-Instruct",
+    "model_revision": "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b",
+    "c1_anchor_commit": "99b753b02fce46a2e5cf65cbec55ab9be8452ac0"
+  },
+  "columns": [
+    "general",
+    "oil_chemical",
+    "coal_conveyor",
+    "tunnel",
+    "power",
+    "metallurgy"
+  ],
+  "rules": [
+    {
+      "id": "OPEN_FLAME",
+      "c1_wording": "Open flame",
+      "levels": [
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "universal",
+      "premises": [
+        {
+          "subject_var": "fire",
+          "kind": "fire",
+          "parts": [
+            "scene"
+          ],
+          "predicate": "open_flame",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "SMOKE",
+      "c1_wording": "smoke",
+      "levels": [
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "universal",
+      "premises": [
+        {
+          "subject_var": "smoke",
+          "kind": "smoke",
+          "parts": [
+            "scene"
+          ],
+          "predicate": "smoke",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "PERSON_COLLAPSE",
+      "c1_wording": "personnel collapse",
+      "levels": [
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01",
+        "Level01"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "universal",
+      "premises": [
+        {
+          "subject_var": "person",
+          "kind": "person",
+          "parts": [
+            "body"
+          ],
+          "predicate": "person_collapsed",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "OIL_LEAKAGE",
+      "c1_wording": "oil leakage",
+      "levels": [
+        "Level01",
+        "Level01",
+        null,
+        null,
+        null,
+        null
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "liquid",
+          "kind": "liquid",
+          "parts": [
+            "liquid"
+          ],
+          "predicate": "liquid_is_oil",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "liquid",
+          "kind": "liquid",
+          "parts": [
+            "liquid"
+          ],
+          "predicate": "liquid_leaking",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01"
+      ],
+      "column_premises": {},
+      "same_region_required": true,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "OIL_ACCUMULATION",
+      "c1_wording": "oil accumulation",
+      "levels": [
+        "Level02",
+        null,
+        null,
+        "Level03",
+        "Level02",
+        "Level03"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "liquid",
+          "kind": "liquid",
+          "parts": [
+            "liquid"
+          ],
+          "predicate": "liquid_is_oil",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "liquid",
+          "kind": "liquid",
+          "parts": [
+            "liquid"
+          ],
+          "predicate": "liquid_pooled",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {},
+      "same_region_required": true,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "WATER_POOLING",
+      "c1_wording": "water pooling",
+      "levels": [
+        "Level03",
+        "Level02",
+        "Level03",
+        "Level03",
+        "Level02",
+        "Level03"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        6,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "liquid",
+          "kind": "liquid",
+          "parts": [
+            "liquid"
+          ],
+          "predicate": "liquid_is_water",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "liquid",
+          "kind": "liquid",
+          "parts": [
+            "liquid"
+          ],
+          "predicate": "liquid_pooled",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {},
+      "same_region_required": true,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "MOBILE_PHONE_USE",
+      "c1_wording": "using a mobile phone / using mobile phone",
+      "levels": [
+        "Level02",
+        "Level02",
+        "Level02",
+        "Level03",
+        "Level02",
+        "Level03"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "phone",
+          "kind": "device",
+          "parts": [
+            "object"
+          ],
+          "predicate": "phone_identified",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "person",
+          "kind": "person",
+          "parts": [
+            "hand"
+          ],
+          "predicate": "phone_interaction",
+          "state": "present",
+          "target_var": "phone",
+          "target_kind": "device",
+          "allowed_relation_details": [
+            "finger_touching_screen",
+            "held_to_ear"
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "SMOKING",
+      "c1_wording": "smoking",
+      "levels": [
+        null,
+        "Level01",
+        "Level01",
+        "Level03",
+        "Level01",
+        "Level02"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "cigarette_identified",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "person",
+          "kind": "person",
+          "parts": [
+            "mouth"
+          ],
+          "predicate": "smoking_contact",
+          "state": "present",
+          "target_var": "object",
+          "target_kind": "object",
+          "allowed_relation_details": [
+            "in_mouth",
+            "touching_lips"
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01",
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "NO_HARD_HAT",
+      "c1_wording": "no hard hat",
+      "levels": [
+        null,
+        "Level01",
+        "Level01",
+        "Level02",
+        "Level02",
+        "Level01"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "person",
+          "kind": "person",
+          "parts": [
+            "head"
+          ],
+          "predicate": "hard_hat_worn",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01",
+        "Level02"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "NO_GLOVES",
+      "c1_wording": "no gloves",
+      "levels": [
+        null,
+        "Level01",
+        "Level02",
+        "Level03",
+        "Level02",
+        "Level02"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "person",
+          "kind": "person",
+          "parts": [
+            "left_hand",
+            "right_hand"
+          ],
+          "predicate": "gloves_worn",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01",
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "NO_MASK",
+      "c1_wording": "missing face mask (general) / no mask (industry)",
+      "levels": [
+        "Level03",
+        "Level01",
+        "Level02",
+        "Level03",
+        "Level03",
+        "Level02"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        6,
+        12,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "person",
+          "kind": "person",
+          "parts": [
+            "face"
+          ],
+          "predicate": "mask_worn",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01",
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "REQUIRED_PPE_MISSING",
+      "c1_wording": "missing required PPE",
+      "levels": [
+        "Level02",
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5
+      ],
+      "owner_status": "APPROVED_D02_SCOPE_BUT_CELL_UNRESOLVED",
+      "integrated_status": "BLOCKED_SCOPED_CELL",
+      "blocked_reason": "General required-PPE lacks a finite requirement mapping; no additional role/zone PPE inferred.",
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [],
+      "planned_levels": [],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "NON_MOTORIZED_IN_FAST_LANE",
+      "c1_wording": "non-motorized vehicles in fast lane",
+      "levels": [
+        null,
+        null,
+        null,
+        "Level01",
+        null,
+        null
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "vehicle",
+          "kind": "vehicle",
+          "parts": [
+            "vehicle"
+          ],
+          "predicate": "bicycle_identified",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "lane",
+          "kind": "lane",
+          "parts": [
+            "lane"
+          ],
+          "predicate": "fast_lane_signed",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "vehicle",
+          "kind": "vehicle",
+          "parts": [
+            "vehicle"
+          ],
+          "predicate": "vehicle_in_lane",
+          "state": "present",
+          "target_var": "lane",
+          "target_kind": "lane",
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "WOOD",
+      "c1_wording": "wood",
+      "levels": [
+        null,
+        null,
+        null,
+        "Level01",
+        null,
+        null
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "wood_present",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "object_is_loose",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "structure_member",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "METAL",
+      "c1_wording": "metal",
+      "levels": [
+        null,
+        null,
+        "Level02",
+        "Level01",
+        "Level02",
+        "Level03"
+      ],
+      "foreign_object_columns": [
+        "coal_conveyor",
+        "power",
+        "metallurgy"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "metal_present",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "object_is_loose",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "structure_member",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level01",
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {
+        "coal_conveyor": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "power": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "metallurgy": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ]
+      },
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "FOREIGN_OBJECT",
+      "c1_wording": "foreign objects (unspecified type)",
+      "levels": [
+        "Level02",
+        "Level03",
+        null,
+        null,
+        null,
+        null
+      ],
+      "parenthesized_example_columns": {
+        "coal_conveyor": "Level02",
+        "power": "Level02",
+        "metallurgy": "Level03"
+      },
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5,
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_D04_SCOPE_BUT_CELL_UNRESOLVED",
+      "integrated_status": "BLOCKED_SCOPED_CELL",
+      "blocked_reason": "Unspecified types and open-ended parent taxonomy outside finite listed-child subset; no parent fallback.",
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [],
+      "planned_levels": [],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "SMALL_FOREIGN_OBJECT",
+      "c1_wording": "small foreign objects",
+      "levels": [
+        "Level03",
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        6
+      ],
+      "owner_status": "APPROVED_D04_SCOPE_BUT_CELL_UNRESOLVED",
+      "integrated_status": "BLOCKED_SCOPED_CELL",
+      "blocked_reason": "No approved operational small cutoff; no invented pixel/area threshold.",
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [],
+      "planned_levels": [],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "PLASTIC_BAG",
+      "c1_wording": "plastic bags",
+      "levels": [
+        null,
+        null,
+        "Level02",
+        "Level02",
+        "Level02",
+        "Level03"
+      ],
+      "foreign_object_columns": [
+        "coal_conveyor",
+        "power",
+        "metallurgy"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "plastic_bag",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "object_is_loose",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "structure_member",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {
+        "coal_conveyor": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "power": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "metallurgy": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ]
+      },
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "BOTTLE",
+      "c1_wording": "bottles / plastic bottles (tunnel)",
+      "levels": [
+        null,
+        null,
+        "Level02",
+        "Level02",
+        "Level02",
+        "Level03"
+      ],
+      "foreign_object_columns": [
+        "coal_conveyor",
+        "power",
+        "metallurgy"
+      ],
+      "plastic_required_columns": [
+        "tunnel"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "bottle",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "object_is_loose",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "structure_member",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {
+        "coal_conveyor": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "power": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "metallurgy": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "tunnel": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "bottle_is_plastic",
+            "state": "present",
+            "target_var": null,
+            "target_kind": null,
+            "allowed_relation_details": [
+              null
+            ]
+          }
+        ]
+      },
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "FOAM",
+      "c1_wording": "foam",
+      "levels": [
+        null,
+        null,
+        "Level02",
+        "Level02",
+        "Level02",
+        "Level03"
+      ],
+      "foreign_object_columns": [
+        "coal_conveyor",
+        "power",
+        "metallurgy"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "foam",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "object_is_loose",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "structure_member",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {
+        "coal_conveyor": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "power": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "metallurgy": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ]
+      },
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "PAPER",
+      "c1_wording": "paper",
+      "levels": [
+        null,
+        null,
+        "Level02",
+        null,
+        "Level02",
+        "Level03"
+      ],
+      "foreign_object_columns": [
+        "coal_conveyor",
+        "power",
+        "metallurgy"
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "paper",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "object_is_loose",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        },
+        {
+          "subject_var": "object",
+          "kind": "object",
+          "parts": [
+            "object"
+          ],
+          "predicate": "structure_member",
+          "state": "absent",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02",
+        "Level03"
+      ],
+      "column_premises": {
+        "coal_conveyor": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "power": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ],
+        "metallurgy": [
+          {
+            "subject_var": "object",
+            "kind": "object",
+            "parts": [
+              "object"
+            ],
+            "predicate": "foreign_placement",
+            "state": "present",
+            "target_var": "surface",
+            "target_kind": "surface",
+            "allowed_relation_details": [
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        ]
+      },
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    },
+    {
+      "id": "CABINET_DOOR_OPEN",
+      "c1_wording": "cabinet door open",
+      "levels": [
+        null,
+        null,
+        null,
+        "Level02",
+        "Level02",
+        null
+      ],
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13
+      ],
+      "owner_status": "APPROVED_SCOPED_POLICY",
+      "integrated_status": "PLANNED_NOT_IMPLEMENTED",
+      "blocked_reason": null,
+      "domain_mode": "selected_known_only_no_general_fallback",
+      "premises": [
+        {
+          "subject_var": "cabinet",
+          "kind": "cabinet",
+          "parts": [
+            "door"
+          ],
+          "predicate": "cabinet_door_open",
+          "state": "present",
+          "target_var": null,
+          "target_kind": null,
+          "allowed_relation_details": [
+            null
+          ]
+        }
+      ],
+      "planned_levels": [
+        "Level02"
+      ],
+      "column_premises": {},
+      "same_region_required": false,
+      "join_semantics": "one entity per subject_var; target_var unifies with referenced subject_var; column premises extend the same bindings; OR over parts within one premise"
+    }
+  ],
+  "scope_notes": {
+    "foreign_context_columns": [
+      "coal_conveyor",
+      "power",
+      "metallurgy"
+    ],
+    "foreign_placement": [
+      "discarded_on_walking_or_traffic_floor",
+      "on_conveyor_material_path"
+    ],
+    "tunnel_bottle": "plastic only; same object",
+    "gloves": "left_hand OR right_hand; clear missing glove on that visible hand",
+    "phone_interaction": [
+      "finger_touching_screen",
+      "held_to_ear"
+    ],
+    "smoking_contact": [
+      "in_mouth",
+      "touching_lips"
+    ],
+    "fast_lane": "bicycle plus explicit fast-lane sign/marking and same-lane relation only",
+    "general_column": "preserved source cells; never runtime fallback",
+    "parents": "blocked; specific child only; no type expansion"
+  },
+  "q_empty": "BLOCKED_SPEC",
+  "planned_rule_count": 19,
+  "planned_levels": [
+    "Level01",
+    "Level02",
+    "Level03"
+  ],
+  "computational_semantics": {
+    "relations": "For present: relation target required and declared kind correct; phone/smoking/foreign require one allowed non-null detail. For absent: target required, detail null. For unknown: target may be null or correct-kind ref, detail null. vehicle_in_lane always detail null. All other predicates always target/detail null.",
+    "joins": "Use explicit subject_var/target_var binding and same_region_required; registry cells supply levels only after all base and selected-column premises match. No hidden supplement predicates or caller overrides.",
+    "contradictions": "Use failure_partition. Contradictions never become packet INVALID unless structural invalidity also exists.",
+    "truth_limit": "Computationally consistent observation assertions are not certified pixel truth."
+  },
+  "spec_revision": "2.1-R2",
+  "successor_base_commit": "479f891fe5a5b844fe9cc5246e322523ee98370f",
+  "predicate_contracts": {
+    "open_flame": {
+      "kind": "fire",
+      "parts": [
+        "scene"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "smoke": {
+      "kind": "smoke",
+      "parts": [
+        "scene"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "person_collapsed": {
+      "kind": "person",
+      "parts": [
+        "body"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "liquid_is_oil": {
+      "kind": "liquid",
+      "parts": [
+        "liquid"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "liquid_leaking": {
+      "kind": "liquid",
+      "parts": [
+        "liquid"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "liquid_pooled": {
+      "kind": "liquid",
+      "parts": [
+        "liquid"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "liquid_is_water": {
+      "kind": "liquid",
+      "parts": [
+        "liquid"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "phone_identified": {
+      "kind": "device",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "phone_interaction": {
+      "kind": "person",
+      "parts": [
+        "hand"
+      ],
+      "target_kind": "device",
+      "allowed_relation_details": [
+        "finger_touching_screen",
+        "held_to_ear"
+      ]
+    },
+    "cigarette_identified": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "smoking_contact": {
+      "kind": "person",
+      "parts": [
+        "mouth"
+      ],
+      "target_kind": "object",
+      "allowed_relation_details": [
+        "in_mouth",
+        "touching_lips"
+      ]
+    },
+    "hard_hat_worn": {
+      "kind": "person",
+      "parts": [
+        "head"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "gloves_worn": {
+      "kind": "person",
+      "parts": [
+        "left_hand",
+        "right_hand"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "mask_worn": {
+      "kind": "person",
+      "parts": [
+        "face"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "bicycle_identified": {
+      "kind": "vehicle",
+      "parts": [
+        "vehicle"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "fast_lane_signed": {
+      "kind": "lane",
+      "parts": [
+        "lane"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "vehicle_in_lane": {
+      "kind": "vehicle",
+      "parts": [
+        "vehicle"
+      ],
+      "target_kind": "lane",
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "wood_present": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "object_is_loose": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "structure_member": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "metal_present": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "foreign_placement": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": "surface",
+      "allowed_relation_details": [
+        "discarded_on_walking_or_traffic_floor",
+        "on_conveyor_material_path"
+      ]
+    },
+    "plastic_bag": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "bottle": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "bottle_is_plastic": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "foam": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "paper": {
+      "kind": "object",
+      "parts": [
+        "object"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    },
+    "cabinet_door_open": {
+      "kind": "cabinet",
+      "parts": [
+        "door"
+      ],
+      "target_kind": null,
+      "allowed_relation_details": [
+        null
+      ]
+    }
+  },
+  "domain_acceptance": {
+    "selected_status_structure": {
+      "known": "selected is exactly one industry; cues may be empty and relevance blank, yielding DOMAIN_NOT_ACCEPTED",
+      "unknown": "selected null; any structurally valid cues/relevance retained for trace only",
+      "conflict": "selected null; cues cover at least two DISTINCT industries"
+    },
+    "cue_structure": "Every cue entity resolves to kind scene and every cue region is one of nine known grid regions, even if partial/unverifiable; duplicate entire cue tuples INVALID.",
+    "known_acceptance": "At least one clear selected-domain cue with nonblank pixel description and nonblank relevance; no normalized bare name in any recorded cue or relevance. Failed semantic acceptance blocks only industry rules; unrelated universals remain eligible.",
+    "normalization": "Unicode NFKC then casefold; replace every non-alphanumeric character with space; collapse whitespace. Exact normalized equality only, never substring/NLP truth inference.",
+    "normalized_bare_names": [
+      "oil chemical",
+      "oil gas chemical",
+      "coal conveyor",
+      "coal conveyor gallery",
+      "tunnel",
+      "power",
+      "metallurgy"
+    ],
+    "text_truth_limit": "Richer circular/incorrect descriptions are not detectable by this lexical filter; separate blind pixel/rubric audit assesses relevance, noncircularity and truth."
+  },
+  "failure_partition": {
+    "INVALID": [
+      "bad UTF-8/JSON/nonfinite/duplicate keys/extra or missing keys",
+      "raw bytes >8192 or >12 entities/observations or >5 cues",
+      "bool as ID, duplicate ID, dangling ref, wrong subject kind/part/target kind/detail",
+      "exact observation tuple duplicate excluding id; exact domain cue tuple duplicate",
+      "non-scene entity in any domain cue",
+      "known with selected null; unknown/conflict with selected non-null; conflict cues <2 distinct industries",
+      "present/absent not clear or unknown observation region; domain cue region unknown"
+    ],
+    "SUCCESS_SEMANTIC_UNRESOLVED": {
+      "DOMAIN_NOT_ACCEPTED": [
+        "domain unknown/conflict",
+        "known without clear selected-domain cue or nonblank relevance",
+        "normalized bare domain name cue/relevance"
+      ],
+      "OBSERVATION_CONFLICT": [
+        "same subject/part/predicate/target with multiple states, including present+unknown or absent+unknown",
+        "same subject/part/predicate/target with multiple regions, including two present observations",
+        "oil and water both present on same liquid across any regions"
+      ]
+    },
+    "locality": "INVALID invalidates all F. Semantic unresolved blocks only implicated premises/industry rules; independent universal or other-entity eligible witnesses survive.",
+    "same_key_redundancy": "Same key/state/region with different descriptive cue is redundant but permitted; retain all observation IDs deterministically. Exact tuple duplicate excluding id INVALID, never dedup silently."
+  }
+}
