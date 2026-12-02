@@ -4,7 +4,7 @@ from safeshift.ct1_pilot import read_regular
 from safeshift.data.saved_reports import checked, confined, json_bytes, sha256
 from safeshift.evaluation.ct1_e2 import OID
 from safeshift.evaluation.ct1_e2_contract import (
-    ARMS, COVERAGE, DEVELOPMENT_N, DIRECT, FACTS_PROMPT, FREEZE, load_contract,
+    ARMS, COVERAGE, DEVELOPMENT_N, DIRECT, FACTS_PROMPT, FREEZE, PILOT48_NATIVE, load_contract,
 )
 from safeshift.evaluation.ct1_facts import REGISTRY_PATH
 from safeshift.evaluation.full_train_benchmark import is_sha256
@@ -12,15 +12,23 @@ from safeshift.fulltrain.qwen_semantics import fields
 
 PROFILE = "safeshift-ct1-e2-cpu-preparation-v1"
 STATUS = "PREPARED_NOT_RUN"
-SOURCE_FILES = tuple(sorted(map(str, (DIRECT.as_posix(), FACTS_PROMPT.as_posix(),
-    FREEZE.as_posix(), REGISTRY_PATH, "configs/pilot/classification_c1.txt",
-    "docs/research/DECISIONS.md", "docs/research/THESIS_CT1_E2_SPEC.md",
-    "safeshift/ct1_pilot.py", "safeshift/evaluation/ct1_contract.py",
+# Include package initializers and dependencies of preparation, replay and scoring.
+CPU_IMPORT_FILES = (
+    "safeshift/__init__.py", "safeshift/ct1_pilot.py",
+    "safeshift/data/__init__.py", "safeshift/data/saved_reports.py",
+    "safeshift/data/schema.py", "safeshift/data/validation.py",
+    "safeshift/evaluation/__init__.py", "safeshift/evaluation/ct1_contract.py",
     "safeshift/evaluation/ct1_e2.py", "safeshift/evaluation/ct1_e2_contract.py",
     "safeshift/evaluation/ct1_e2_preparation.py", "safeshift/evaluation/ct1_e2_scoring.py",
-    "safeshift/evaluation/ct1_facts.py", "safeshift/fulltrain/ct1_native.py",
-    "safeshift/fulltrain/ct1_run.py", "safeshift/fulltrain/qwen_semantics.py",
-    "scripts/build_ct1_e2_notebook.py", "scripts/build_ct1_evidence_notebooks.py"))))
+    "safeshift/evaluation/ct1_facts.py", "safeshift/evaluation/ct1_pilot.py",
+    "safeshift/evaluation/full_train_benchmark.py", "safeshift/evaluation/qwen_composite.py",
+    "safeshift/evaluation/sensitivity.py", "safeshift/fulltrain/__init__.py",
+    "safeshift/fulltrain/qwen_semantics.py",
+)
+SOURCE_FILES = tuple(sorted((*CPU_IMPORT_FILES, DIRECT.as_posix(), FACTS_PROMPT.as_posix(),
+    FREEZE.as_posix(), REGISTRY_PATH, "configs/pilot/classification_c1.txt",
+    "docs/research/DECISIONS.md", "docs/research/THESIS_CT1_E2_SPEC.md", PILOT48_NATIVE,
+    "scripts/build_ct1_e2_notebook.py", "scripts/build_ct1_evidence_notebooks.py")))
 CONTRACT_FIELDS = ("model_id", "revision", "classification_parser", "prompt_sha256",
                    "facts_schema_sha256", "policy_sha256", "generation", "limits", "coverage")
 

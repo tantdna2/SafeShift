@@ -291,7 +291,7 @@ def evaluate_facts(raw: bytes, registry: bytes) -> Evaluation:
         if rule.premise is None:
             keys = tuple(sorted(w.key for w in facts.witnesses
                                 if w.predicate in BLOCKED_CUES[rule.id]
-                                and w.state != ("present" if w.predicate in PPE else "absent")))
+                                and w.state == ("absent" if w.predicate in PPE else "present")))
             if keys:
                 trace.append(RuleTrace("BLOCKED_POLICY", rule.blocked_by, rule.id, keys))
             continue

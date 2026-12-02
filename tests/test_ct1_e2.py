@@ -3,6 +3,10 @@
 from dataclasses import asdict, replace
 import copy
 import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -16,7 +20,7 @@ from safeshift.evaluation.ct1_facts import (
     evaluate_facts, parse_facts, validate_registry,
 )
 from safeshift.fulltrain.ct1_native import Backend
-from scripts.build_ct1_e2_notebook import render
+from scripts.build_ct1_e2_notebook import PREFLIGHT_CHILD, render
 
 OID = "a" * 40
 CONTRACT = load_contract()
@@ -72,6 +76,33 @@ def replay(plan, ledger, **overrides):
     return ct1_e2.lock_panel(plan, raw, **{**locks, **overrides})
 
 
+def technical_slot(record):
+    return {**record, "acquisition": "TECHNICAL_ERROR", "raw_text": None, "raw_sha256": None,
+            "error": "SYNTHETIC technical error"}
+
+
+SUPPORT = {"Level01": 20, "Level02": 20, "Level04": 20}
+
+
+def development_fixture(*, omit_a_tp=False, smoke_hits=True):
+    plan, ledger, slots = journal(80)
+    samples = []
+    for i in range(80):
+        case = f"s{i}"
+        gt = LEVELS[i // 20]
+        samples.append(SampleRecord(case, gt))
+        a = "Level02" if i in (0, 1) or (omit_a_tp and gt == "Level01") else gt
+        f = encoded(witness("open_flame")).decode() if i in (0, 1) and smoke_hits else encoded().decode()
+        ledger["records"].extend(row(slots[case, arm], text)
+                                 for arm, text in (("A", classification(a)), ("D", classification(a)), ("F", f)))
+    return plan, ledger, samples
+
+
+def development_result(plan, ledger, samples, *, support=SUPPORT):
+    panel = replay(plan, ledger)
+    return scoring.score_development(panel, panel_sha256=panel.seal(), samples=samples, support_minima=support)
+
+
 class FactsTest(unittest.TestCase):
     def test_strict_limits_and_utf8(self):
         raw = encoded()
@@ -102,6 +133,8 @@ class FactsTest(unittest.TestCase):
         self.assertEqual(result.trace[0].status, "UNKNOWN_OBSERVED")
         self.assertFalse(evaluate(witness("person_collapsed", state="absent")).hits)
         self.assertEqual(evaluate(witness("person_collapsed")).hits, ("Level01",))
+        unresolved = evaluate(witness("hard_hat_worn", state="unknown"), witness("phone_use", state="unknown"))
+        self.assertEqual({item.status for item in unresolved.trace}, {"UNKNOWN_OBSERVED"})
 
     def test_domain_is_trace_only_and_strict(self):
         domain = dict(domain="power", region="center", cue="a cabinet", visibility="clear")
@@ -281,6 +314,127 @@ class ReplayTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "EXACT_PLANNED_TRUTH"):
             scoring.score_method("P", panel, panel_sha256=panel.seal(), samples=())
 
+    def test_duplicate_image_sha_with_different_case_id_is_rejected(self):
+        plan, ledger, _ = journal(2)
+        changed = json.loads(plan)
+        changed["cases"][1]["image_sha256"] = changed["cases"][0]["image_sha256"]
+        plan = json_bytes(changed)
+        ledger["plan_sha256"] = sha256(plan)
+        with self.assertRaisesRegex(ValueError, "DUPLICATE_IMAGE_SHA"):
+            replay(plan, ledger)
+
+    def test_attempt_wall_cost_rejects_neon_360_hour_counterexample(self):
+        plan, ledger, _ = development_fixture()
+        for record in ledger["records"]:
+            record["cost"]["generate_ms"] = 5_400_000
+        for wall in (0, 5_400_000):
+            ledger["jobs"][0]["wall_ms"] = wall
+            with self.subTest(wall=wall), self.assertRaisesRegex(ValueError, "SERIAL_ATTEMPT_WALL_BUDGET"):
+                replay(plan, ledger)
+
+    def test_serial_attempt_budget_includes_technical_retry_and_qualification_calls(self):
+        plan, ledger, slots = journal(1)
+        a, d, f = (row(slots["s0", arm], classification("Level02") if arm != "F" else encoded().decode())
+                   for arm in ARMS)
+        f = technical_slot({**f, "attempt_id": "retry"})
+        ledger["records"] = [a, d, f]
+        qualification = {"consumed_calls": 2, "measured_calls": 1, "measured_generate_ms": 6}
+        ledger["jobs"] = [
+            {"attempt_id": "synthetic-attempt", "phase": "development", "wall_ms": 8},
+            {"attempt_id": "retry", "phase": "retry", "wall_ms": 4},
+            {"attempt_id": "qualification", "phase": "qualification", "wall_ms": 6,
+             "qualification": qualification},
+            {"attempt_id": "last", "phase": "retry", "wall_ms": 5_400_000},
+        ]
+        cost = ct1_e2.cost_summary(replay(plan, ledger))
+        self.assertEqual(cost["attempt_costs"][1]["measured_generate_ms"], 4)
+        self.assertEqual(cost["attempt_costs"][2]["unmeasured_calls"], 1)
+        self.assertEqual(cost["job_wall_ms"], 5_400_018)
+        for i in range(3):
+            changed = copy.deepcopy(ledger)
+            changed["jobs"][i]["wall_ms"] -= 1
+            with self.subTest(attempt=i), self.assertRaisesRegex(ValueError, "SERIAL_ATTEMPT_WALL_BUDGET"):
+                replay(plan, changed)
+        changed = copy.deepcopy(ledger)
+        changed["records"][2]["cost"] = None
+        changed["jobs"][1]["wall_ms"] = 0
+        with self.assertRaisesRegex(ValueError, "SERIAL_ATTEMPT_WALL_BUDGET"):
+            replay(plan, changed)
+        changed = copy.deepcopy(ledger)
+        del changed["jobs"][2]["qualification"]
+        with self.assertRaises(ValueError):
+            replay(plan, changed)
+        changed = copy.deepcopy(ledger)
+        changed["jobs"].append({"attempt_id": "fifth", "phase": "retry", "wall_ms": 1})
+        with self.assertRaisesRegex(ValueError, "JOB_CAP"):
+            replay(plan, changed)
+
+    def test_secondary_requires_full_d_and_af_guardrails(self):
+        plan, ledger, samples = development_fixture()
+        d_slots = [i for i, row in enumerate(ledger["records"]) if row["identity"]["arm"] == "D"]
+        partial = {**ledger, "records": [row for i, row in enumerate(ledger["records"]) if i not in d_slots[1:]]}
+        result = development_result(plan, partial, samples)
+        self.assertEqual(result["primary"]["status"], "PASS")
+        self.assertEqual(result["secondary"]["status"], "INCONCLUSIVE")
+        self.assertEqual(result["secondary"]["recorded_job_cost"], "UNVERIFIED")
+        self.assertIn("D_NOT_ATTEMPTED_ON_PLANNED_SLOT", result["secondary"]["reasons"])
+        self.assertNotIn("recall01_gain", result["secondary"])
+        self.assertEqual(result["stage_status"]["D"]["acquisition"]["NOT_ATTEMPTED"], 79)
+
+        for i in d_slots[:4]:
+            ledger["records"][i] = technical_slot(ledger["records"][i])
+        result = development_result(plan, ledger, samples)
+        self.assertEqual(result["secondary"]["status"], "PASS")  # 4/80 equals the approved 5% cap.
+        self.assertEqual(result["campaign_authorization"], "BLOCKED_SCIENTIFIC_COVERAGE_NOT_AUTHORIZED")
+        self.assertEqual(result["gate_interpretation"], "DESCRIPTIVE_SYNTHETIC_OR_DEV_ARITHMETIC_ONLY")
+        ledger["records"][d_slots[4]] = technical_slot(ledger["records"][d_slots[4]])
+        result = development_result(plan, ledger, samples)
+        self.assertEqual(result["secondary"]["status"], "INCONCLUSIVE")
+        self.assertEqual(result["secondary"]["recorded_job_cost"], "WITHIN_CAP")
+        self.assertIn("aux_failure", result["secondary"]["af_open_guardrails"])
+
+        plan, ledger, samples = development_fixture()
+        for i in d_slots[-2:]:
+            record = ledger["records"][i]
+            record["raw_text"] = classification("Level01")
+            record["raw_sha256"] = sha256(record["raw_text"].encode())
+        result = development_result(plan, ledger, samples)
+        self.assertEqual(result["primary"]["status"], "PASS")
+        self.assertEqual(result["secondary"]["status"], "INCONCLUSIVE")
+        self.assertIn("fpr_increase", result["secondary"]["af_open_guardrails"])
+
+    def test_missing_time_is_unverified_for_consumed_errors_and_qualification(self):
+        plan, ledger, samples = development_fixture()
+        changed = copy.deepcopy(ledger)
+        changed["records"][1] = technical_slot(changed["records"][1])  # D for the first image.
+        changed["records"][1]["cost"]["generate_ms"] = None
+        result = development_result(plan, changed, samples)
+        self.assertEqual(result["primary"]["status"], "PASS")
+        self.assertEqual(result["secondary"]["status"], "INCONCLUSIVE")
+        self.assertEqual(result["secondary"]["recorded_job_cost"], "UNVERIFIED")
+        self.assertEqual(result["cost"]["attempt_costs"][0]["unmeasured_calls"], 1)
+        ledger["jobs"].append({"attempt_id": "qual", "phase": "qualification", "wall_ms": 10,
+                               "qualification": {"consumed_calls": 1, "measured_calls": 0,
+                                                 "measured_generate_ms": 0}})
+        result = development_result(plan, ledger, samples)
+        self.assertEqual(result["cost"]["attempt_costs"][1]["measured_generate_ms"], None)
+        self.assertEqual(result["secondary"]["recorded_job_cost"], "UNVERIFIED")
+
+    def test_primary_hard_failure_precedes_undefined_with_supported_cohort(self):
+        plan, ledger, samples = development_fixture(omit_a_tp=True, smoke_hits=False)
+        result = development_result(plan, ledger, samples)
+        self.assertEqual(result["primary"]["status"], "FAIL")
+        self.assertIn("recall01_gain", result["primary"]["failed_gates"])
+        self.assertIn("precision01_change", result["primary"]["undefined_gates"])
+        missing_support = development_result(plan, ledger, samples, support=None)
+        self.assertEqual(missing_support["primary"]["status"], "INCONCLUSIVE")
+        self.assertEqual(missing_support["primary"]["failed_gates"], result["primary"]["failed_gates"])
+        plan, ledger, samples = development_fixture(omit_a_tp=True)
+        result = development_result(plan, ledger, samples)
+        self.assertEqual(result["primary"]["status"], "INCONCLUSIVE")
+        self.assertEqual(result["primary"]["failed_gates"], [])
+        self.assertEqual(result["primary"]["undefined_gates"], ["precision01_change"])
+
     def test_development_exact_counts_and_aux_denominator(self):
         plan, ledger, slots = journal(80)
         samples = []
@@ -342,6 +496,66 @@ class PreparationTest(unittest.TestCase):
                        source_sha256={f:sha256((ROOT/f).read_bytes()) for f in prep.SOURCE_FILES},
                        contract={name:CONTRACT[name] for name in prep.CONTRACT_FIELDS})
         return profile, sha256(json_bytes(profile))
+
+    def _child(self, repo, profile, seal, source=PREFLIGHT_CHILD):
+        inputs = [str(repo), profile, seal, prep.SOURCE_FILES, prep.CPU_IMPORT_FILES]
+        return subprocess.run([sys.executable, "-I", "-B", "-c", source],
+                              input=json.dumps(inputs), text=True, capture_output=True, timeout=20)
+
+    def test_fresh_preflight_import_closure_is_executable_and_sealed(self):
+        profile, seal = self._profile()
+        source = PREFLIGHT_CHILD + """
+from safeshift.evaluation import ct1_e2, ct1_e2_scoring
+loaded = {
+    Path(module.__file__).relative_to(repo).as_posix()
+    for name, module in sys.modules.items()
+    if name == "safeshift" or name.startswith("safeshift.")
+}
+print(json.dumps(sorted(loaded)))
+"""
+        result = self._child(ROOT, profile, seal, source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        receipt, loaded = map(json.loads, result.stdout.splitlines())
+        self.assertEqual(receipt["status"], "PREPARED_NOT_RUN")
+        self.assertEqual(set(loaded), set(prep.CPU_IMPORT_FILES))
+        self.assertLessEqual(set(loaded), set(prep.SOURCE_FILES))
+        self.assertIn("safeshift/data/saved_reports.py", loaded)
+        self.assertIn("safeshift/data/__init__.py", loaded)
+        self.assertIn("safeshift/evaluation/qwen_composite.py", loaded)
+        self.assertNotIn("safeshift/fulltrain/ct1_native.py", loaded)
+
+    def test_preflight_refuses_bad_seals_before_any_project_import(self):
+        profile, seal = self._profile()
+        bad_hash = self._child(ROOT, profile, "f" * 64)
+        self.assertNotEqual(bad_hash.returncode, 0)
+        self.assertIn("profile hash mismatch", bad_hash.stderr)
+        self.assertEqual(bad_hash.stdout, "")
+
+        missing_file = copy.deepcopy(profile)
+        helper = "safeshift/data/saved_reports.py"
+        del missing_file["source_sha256"][helper]
+        omitted = self._child(ROOT, missing_file, sha256(json_bytes(missing_file)))
+        self.assertNotEqual(omitted.returncode, 0)
+        self.assertIn("source inventory mismatch", omitted.stderr)
+
+        with TemporaryDirectory(prefix="ct1-e2-source-") as scratch:
+            clone = Path(scratch)
+            for relative in prep.SOURCE_FILES:
+                destination = clone / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes((ROOT / relative).read_bytes())
+            (clone / helper).write_bytes(b"raise RuntimeError('UNVERIFIED_IMPORT_EXECUTED')\n")
+            tampered = self._child(clone, profile, seal)
+            self.assertNotEqual(tampered.returncode, 0)
+            self.assertIn("source mismatch: " + helper, tampered.stderr)
+            self.assertNotIn("UNVERIFIED_IMPORT_EXECUTED", tampered.stderr)
+            self.assertEqual(tampered.stdout, "")
+
+    def test_native_source_is_not_in_the_executable_preflight_inventory(self):
+        profile, seal = self._profile()
+        result = self._child(ROOT, profile, seal, PREFLIGHT_CHILD + "\nimport safeshift.fulltrain.ct1_native\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unsealed project import: safeshift.fulltrain.ct1_native", result.stderr)
 
     def test_notebook_reproducible_and_closed(self):
         profile, seal = self._profile()

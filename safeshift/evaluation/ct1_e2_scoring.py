@@ -150,29 +150,46 @@ def score_development(panel, *, panel_sha256, samples, support_minima=None):
     scores = {method: _summary(values) for method, values in rows.items()}
     aux = {method: _aux(panel, arm) for method, arm in (("P", "F"), ("R01", "F"), ("AF", "D"))}
     gates = _guardrails(scores["P"], scores["A"], aux["P"])
+    af_gates = _guardrails(scores["AF"], scores["A"], aux["AF"])
+    del af_gates["recall01_gain"]
     supported = _support_ready(scores["A"], support_minima)
-    statuses = {gate["status"] for gate in gates.values()}
-    primary = ("INCONCLUSIVE" if not supported or "INCONCLUSIVE" in statuses
-               else "FAIL" if "FAIL" in statuses else "PASS")
+    failed = [name for name, gate in gates.items() if gate["status"] == "FAIL"]
+    undefined = [name for name, gate in gates.items() if gate["status"] == "INCONCLUSIVE"]
+    if not supported:
+        primary = "INCONCLUSIVE"
+    elif failed:
+        primary = "FAIL"
+    else:
+        primary = "INCONCLUSIVE" if undefined else "PASS"
     cost = cost_summary(panel)
-    secondary = {"status": "NOT_EVALUATED_PRIMARY_GATE"}
+    stage_status = _stage_status(panel)
+    comparator_missing = stage_status["D"]["acquisition"]["NOT_ATTEMPTED"]
+    comparator_gates = [name for name, gate in af_gates.items() if gate["status"] != "PASS"]
+    secondary = {"status": "NOT_EVALUATED_PRIMARY_GATE", "recorded_job_cost": cost["panel_cost_status"]}
     if primary == "PASS":
-        delta = _delta(scores["P"]["per_class"]["Level01"]["recall"], scores["AF"]["per_class"]["Level01"]["recall"])
-        added_value = _gate(delta, Fraction(0), operator.gt)
-        observed_cost = bool(cost["jobs"]) and all(
-            arm["consumed"] > 0 and arm["measurements"]["generate_ms"]["measured_calls"] == arm["consumed"]
-            for arm in cost["arms"].values()
-        )
-        secondary = {"status": added_value["status"] if observed_cost else "INCONCLUSIVE",
-                     "recall01_gain": added_value,
-                     "recorded_job_cost": "WITHIN_CAP" if observed_cost else "UNVERIFIED"}
+        reasons = []
+        if comparator_missing:
+            reasons.append("D_NOT_ATTEMPTED_ON_PLANNED_SLOT")
+        if comparator_gates:
+            reasons.append("AF_GUARDRAILS_NOT_MET")
+        if cost["panel_cost_status"] != "WITHIN_CAP":
+            reasons.append("PANEL_COST_UNVERIFIED")
+        if reasons:
+            secondary.update(status="INCONCLUSIVE", reasons=reasons, af_open_guardrails=comparator_gates)
+        else:
+            delta = _delta(scores["P"]["per_class"]["Level01"]["recall"],
+                           scores["AF"]["per_class"]["Level01"]["recall"])
+            added_value = _gate(delta, Fraction(0), operator.gt)
+            secondary.update(status=added_value["status"], recall01_gain=added_value)
     return {
         "scope": "DEVELOPMENT_NOT_CONFIRMATORY", "scientific_coverage": COVERAGE,
-        "scores": scores, "stage_status": _stage_status(panel), "aux": aux,
+        "campaign_authorization": "BLOCKED_SCIENTIFIC_COVERAGE_NOT_AUTHORIZED",
+        "gate_interpretation": "DESCRIPTIVE_SYNTHETIC_OR_DEV_ARITHMETIC_ONLY",
+        "scores": scores, "stage_status": stage_status, "aux": aux,
         "q_operator_status": dict(Counter(case.q.status for case in panel.cases)),
-        "primary": {"status": primary, "custodian_support_met": supported, "gates": gates},
-        "af_guardrails_vs_a": {k: v for k, v in _guardrails(scores["AF"], scores["A"], aux["AF"]).items()
-                               if k != "recall01_gain"},
+        "primary": {"status": primary, "custodian_support_met": supported, "gates": gates,
+                    "failed_gates": failed, "undefined_gates": undefined},
+        "af_guardrails_vs_a": af_gates,
         "secondary": secondary, "cost": cost,
         "paired_recall01": {
             "P-A": _recall_pairs(rows["P"], rows["A"]),

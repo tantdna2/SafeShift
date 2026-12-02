@@ -6,10 +6,17 @@
   cấp triển khai CPU sau SPEC_PASS. Neon xác nhận đúng ba hash R2 trong
   [freeze](../configs/ct1_e2/spec_freeze.json).
 - Ứng viên triển khai parser F, executor subset, replay/anchor A và bộ
-  chấm development. 12 kiểm thử CT1 E2 tổng hợp đạt trên Windows CPU.
+  chấm development. Bản sửa theo audit bổ sung đối soát thời lượng job,
+  điều kiện dùng AF làm đối chứng, thứ tự cổng chính và kiểm hash trước
+  import toàn bộ mã CPU của notebook.
   [Hướng dẫn tái lập và giới hạn](research/THESIS_CT1_E2_CPU.md).
   [Notebook chuẩn bị](../notebooks/SafeShift_CT1_E2_CPU_PREPARATION.ipynb)
   ở trạng thái PREPARED_NOT_RUN. Audit độc lập trên HEAD triển khai còn chờ.
+- Full-suite trên ứng viên trước bản sửa đã chạy một lượt CPU. Phân hoạch
+  1.701 test cấp cha gồm 1.414 PASS, 232 SKIP và 55 có FAIL/ERROR ngoài CT1.
+  Unittest ghi 235 sự kiện SKIP, 20 FAIL và 61 ERROR vì có subtest.
+  Kiểm chứng lệch pin Candidate160 đã có ở nguồn PR #216. Các lỗi còn
+  lại chưa được tái chạy đối chứng baseline.
 - V1 chỉ kích hoạt ba luật phổ quát Level01, nên P và R01 trùng nhãn.
   Chiến dịch đủ mức giữ BLOCKED_SCIENTIFIC_COVERAGE. Q chưa có hợp đồng
   nhãn cho nhánh không có hit. Quyền chạy, cohort, TEST và release vẫn đóng.

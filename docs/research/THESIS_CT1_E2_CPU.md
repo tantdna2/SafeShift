@@ -23,20 +23,33 @@ cổng riêng.
   exact slot identity, job/attempt, intent, chi phí, raw hash và trạng thái
   acquisition. Raw đã khóa được kiểm hash trước parse. Ô chưa có record
   giữ `NOT_ATTEMPTED`. Lưu digest `LockedPanel.seal()` trước khi custodian
-  cung cấp nhãn thật cho scorer. API replay không tạo hoặc chạy cohort.
+  cung cấp nhãn thật cho scorer. Cùng SHA ảnh không được lặp trong plan.
+  Mỗi attempt chạy nối tiếp phải có wall time dương nếu đã tiêu lượt, và
+  tổng generation đã đo không được vượt wall time. Job qualification ghi
+  `qualification` với `consumed_calls`, `measured_calls` và
+  `measured_generate_ms` riêng. Lượt đã tiêu có lỗi kỹ thuật vẫn tính.
+  Panel thiếu slot hoặc thiếu generation time của lượt đã tiêu giữ
+  `UNVERIFIED` cho chi phí. API replay không tạo hoặc chạy cohort.
 - [ct1_e2_scoring.py](../../safeshift/evaluation/ct1_e2_scoring.py) tái dùng
   metric locked với projection planned. `score_method` và `score_development`
   yêu cầu SHA prediction và `SampleRecord` đúng tập ID sau khi khóa. Q dùng
   operator record riêng và scorer từ chối cả phương pháp Q trước join.
   Development dùng phân số chính xác, có báo cáo F/D toàn N, tỷ lệ AUX
   theo A hợp lệ và joint availability theo planned. Nếu chưa có support
-  precondition đã khóa, cổng chính trả INCONCLUSIVE.
+  precondition đã khóa, cổng chính trả `INCONCLUSIVE` và giữ chi tiết
+  các guardrail trượt. Khi support đủ, một guardrail trượt làm cổng chính
+  `FAIL` dù chỉ số khác không xác định. Cổng P−AF cần D đủ trạng thái
+  planned, AF đạt guardrail và chi phí panel được kiểm. Kết quả cổng chỉ
+  mô tả phép tính development và không cấp quyền chạy chiến dịch.
 
 ## Notebook
 
 [Notebook chuẩn bị CPU](../../notebooks/SafeShift_CT1_E2_CPU_PREPARATION.ipynb)
 dùng renderer CT1 hiện có và một profile ghim source commit, file SHA,
-prompt/schema SHA, revision và envelope Pilot48. Chạy preflight chỉ đọc
+prompt/schema SHA, revision và envelope Pilot48. Tiến trình preflight
+độc lập dùng stdlib kiểm profile, các thành phần đường dẫn và hash của
+toàn bộ danh mục trước import. Mã dự án được biên dịch từ bytes đã kiểm.
+Chạy preflight chỉ đọc
 trong checkout đã review trên D. Có thể đặt `SAFESHIFT_CT1_REPO` tới chính
 checkout đó. Dùng commit ghi trong ô profile để đối chiếu lại bytes.
 
@@ -51,6 +64,10 @@ surface source/input/attempt/cap và từ chối native ngay cả khi đưa mộ
 grant cũ hoặc một grant có hình thức hợp lệ. Notebook không gắn Input,
 không gọi bootstrap hay hành động từ xa.
 
+Call trap trong test xác minh đường chuẩn bị hiện tại từ chối yêu cầu
+trước khi gọi backend. Đây là kiểm tra guard đóng. Kiểm thử tích hợp
+loader/generate A/D/F thật còn chờ route native tương ứng.
+
 Phần native còn thiếu một release riêng với plan và luật đã duyệt,
 exact grant/custody, và profile runtime chạy thật cho A/D/F. Runtime
 Pilot48 giữ nguyên, gồm backend lên lịch prompt A/E/S và controller 48 ảnh.
@@ -58,6 +75,12 @@ Chuẩn bị CPU tái dùng các hằng generation 4.800 input/768 output, parse
 A, ràng buộc hồ sơ và renderer. Trước release mới, cần review đường nạp
 prompt A/D/F vào backend, journal/thu hồi và seal/export cho series mới.
 Không có provider submit, native backend giả hoặc đường chạy vượt guard.
+
+`safeshift/fulltrain/ct1_checkpoint.py`,
+`docs/research/THESIS_CT1_NATIVE_RUNBOOK.md` và
+`tests/test_ct1_native.py` xuất hiện trong diff PR #216 do merge lịch sử
+`08b88514` giữ thay đổi đã có ở nhánh local. Các tệp đó giữ nguyên kể từ
+freeze `76a728d8` của CT1 E2.
 
 | Cổng | Bằng chứng trong phase CPU |
 | --- | --- |
