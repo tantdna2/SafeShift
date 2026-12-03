@@ -57,6 +57,15 @@ Không có run/upload hiện tại. Thiếu rights/site/privacy/cloud clearance,
 exact run authority hoặc audit đúng source → BLOCKED trước private Inputs. CPU
 không chứng minh VM FS/ABI/CUDA/RAM/VRAM/EOS/latency hay full240 đủ4×90phút.
 
+Owner bổ sung trực tiếp03/12/2026 qua Root (`msg_3b4bae485b84`) cấp quyền trong
+phạm vi project/custody/private-Kaggle/release cho đúng qualification nêu trên,
+không hỏi lại quyền chung. Không giả GitHub comment hay chữ ký bên thứ ba.
+Sau audit exact-source PASS, Root có thể bind receipt theo quyết định này mà
+không xin lại Owner. Gói hiện tại vẫn pin=null do audit triển khai còn pending;
+đây không phải tuyên bố Owner chưa cho phép. Chỉ hạn chế bên thứ ba cụ thể và
+áp dụng thực sự mới là blocker quyền riêng, không biến bất định chung thành
+yêu cầu mới xin mọi site/cá nhân/học vụ cho phép.
+
 F768 diagnostic tokenizer-only đếm exact raw strings compact và pretty (production
 giữ decoded string, không serializer chuẩn hóa). Validate bằng frozen parser/schema,
 tách schema5117token không nằm trong prompt và prompt539/605/802 khỏi output.
