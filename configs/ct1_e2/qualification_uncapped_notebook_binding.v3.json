@@ -1,0 +1,31 @@
+{
+  "asset_binding": {
+    "envelope_sha256": "a07c16d6065cb770f278172aa121d3b93b564ed23d2528300377f5e18a0b76ae",
+    "plan_sha256": "00c2d1373c827517f7cd2ffd276a5683fc30303d8ad6301c88a96dd54b2199ba",
+    "schema": "ct1-development-release-v2",
+    "source_commit": "188552ae21f8604b33895c24331a7b992c6f8c69"
+  },
+  "attempt_candidate": "ct1-qualification-87b0e8733c35",
+  "history_sha256": "5e0e7c25aa6d6d2564dfc2a24812d29caaca444e40d86974519567222d95ff1b",
+  "model_calls": 0,
+  "notebook": "notebooks/SafeShift_CT1_QualificationUncapped.ipynb",
+  "notebook_sha256": "5e8440743f8c3eb7faaf9cf9223abc47b97ae7d59205f14ae69f427e54ba5bd0",
+  "owner_amendment_sha256": "c5f97a9156c17e5116df9c2ebb8e94c2df02c10af125dd16cfdf81b7adbd5a86",
+  "plan_sha256": "cc31e9261a97e5ef394cd430530944ba0f2d303da95fa332c694f91a7e62c568",
+  "profile_binding_sha256": "55be89e6d478ed25bc13f1a9277aaf3348dcb13b60730461554572c8f1b11951",
+  "profile_sha256": "80fef7e82b17934d518161b8af8f02b092a80f3f96494161b5fa0980be03955e",
+  "provider_budget": {
+    "aggregate_job_count_limit": null,
+    "aggregate_job_count_policy": "OWNER_UNCAPPED",
+    "automatic_retry": false,
+    "new_owner_jobs": 1,
+    "observed_prior_records": 5,
+    "per_job_seconds": 5400,
+    "refund": false
+  },
+  "release": "CONDITIONAL_UNAPPROVED_PENDING_INDEPENDENT_AUDIT",
+  "release_pin": null,
+  "schema": "ct1-qualification-uncapped-notebook-binding-v3",
+  "source_commit": "b9af8625c083f57ed2785e6dbbb433fbdd98cddc",
+  "source_files": 304
+}
