@@ -1,0 +1,16 @@
+"""Qualification-only isolated launcher; default package is BLOCKED."""
+import importlib.util
+from pathlib import Path
+import sys
+
+
+def main():
+    args=sys.argv[1:];bootstrap=Path(__file__).with_name('run_ct1_development.py')
+    spec=importlib.util.spec_from_file_location('qualification_bootstrap',bootstrap)
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    module.sealed_imports(args[args.index('--profile')+1])
+    from safeshift.fulltrain.ct1_qualification_release import main as entry
+    return entry(args)
+
+
+if __name__=='__main__':main()

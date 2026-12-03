@@ -300,7 +300,7 @@ def _phase(phase,cfg,profile,deadline,loaded_fd=None,loaded_by=None):
                 worker_deadline=deadline,expected_input=lookup[slot.case_id,slot.arm],request_root=op/'requests'):break
 
 
-def _supervise(cfg,profile,cell_started):
+def _supervise(cfg,profile,cell_started,*,launcher='scripts/run_ct1_development.py'):
     from safeshift.fulltrain import provision, supervision
     repo=Path(cfg['repo']);scratch=Path(cfg['scratch'])
     if scratch.exists():
@@ -318,7 +318,7 @@ def _supervise(cfg,profile,cell_started):
         current={**cfg,'operation':str(op)};config=op/(phase+'-config.json');publish_slot(config,current)
         python=sys.executable if phase=='setup' else str(scratch/'qwen-software/venv/bin/python')
         if phase!='setup':env.update(SAFESHIFT_WORKER_PYTHON=python,SAFESHIFT_RUNTIME_ROOT=str(Path(python).parent.parent))
-        command=[python,'-I','-B',str(repo/'scripts/run_ct1_development.py'),'--mode',phase,'--config',str(config),
+        command=[python,'-I','-B',str(repo/launcher),'--mode',phase,'--config',str(config),
                  '--profile',cfg['profile'],'--deadline',str(cutoff)]
         r=w=None;watch={}
         try:
@@ -367,13 +367,13 @@ def checkpoint_input(input_root,repo):
     return snapshot
 
 
-def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',working='/kaggle/working',scratch_root='/tmp'):
+def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',working='/kaggle/working',scratch_root='/tmp',attempt_id=None,input_binding=None,plan_raw=None):
     from uuid import uuid4
     from safeshift.evaluation.ct1_development_release import unique_marker,input_preflight,IMAGE_MARKER
     from safeshift.fulltrain import qwen
     from safeshift import ct1_prebuilt
     repo=Path(profile_path).parent
-    input_preflight(input_root,profile)
+    input_preflight(input_root,profile if input_binding is None else input_binding)
     data=unique_marker(input_root,IMAGE_MARKER).parent
     software=unique_marker(input_root,'fresh_qwen_software.json')
     # Historical wheelhouse exact identity, not an invented current mount/version.
@@ -382,7 +382,9 @@ def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',workin
     runtime=unique_marker(input_root,'ct1_cpu_runtime.json',sibling=ct1_prebuilt.TRANSPORT).parent
     ct1_prebuilt.read_input(runtime,repo)
     checkpoint=checkpoint_input(input_root,repo)
-    attempt='ct1-dev80-'+uuid4().hex[:12]
+    attempt='ct1-dev80-'+uuid4().hex[:12] if attempt_id is None else attempt_id
+    if not __import__('re').fullmatch(r'ct1-qualification-[a-f0-9]{12}|ct1-dev80-[a-f0-9]{12}',attempt):
+        raise ValueError('DEVELOPMENT_ATTEMPT_ID')
     job=Path(working)/attempt;job.mkdir(exist_ok=False)
     journal=job/'journal'
     if mode in ('development','continuation'):
@@ -412,7 +414,7 @@ def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',workin
         for slot in control.pending_slots(journal_state(journal,profile),journal/'calls'):remaining[slot.arm]+=1
         admit_budget(strict_json(read_regular(budget_marker,65536)),jobs,measured,
             collection_sha256=sha256(collection.read_bytes()),profile_sha256=sha256(json_bytes(profile)),remaining_slots=remaining)
-    else:initialize(journal,profile,(data/'plan.json').read_bytes())
+    else:initialize(journal,profile,(data/'plan.json').read_bytes() if plan_raw is None else plan_raw)
     import tempfile
     scratch_root=Path(scratch_root).absolute();safe(scratch_root.parent,scratch_root.name)
     if scratch_root.is_relative_to(Path(working).absolute()) or Path(working).absolute().is_relative_to(scratch_root):

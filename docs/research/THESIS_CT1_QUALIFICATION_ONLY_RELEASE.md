@@ -1,0 +1,65 @@
+# Qualification-only release v1 · điều kiện, chưa runnable
+
+Scope duy nhất: một job≤5400s từ code cell đầu, ảnh đầu manifest đã khóa,
+ba call A/D/F khi thành công; failure giữ partial và không retry. Bốn job của
+campaign gồm qualification/lỗi không đổi. Không mở development/continuation.
+Không sửa policy19/C1/GT/metrics/schema/prompts/revision/FP16/SDPA/caps.
+
+`run_ct1_qualification.py` dùng sealed importer R2 rồi validation receipt trước
+config/private image/scratch. Notebook chứa profile byte-pinned; profile chỉ có
+`qualification_release_sha256` sau khi Root xác minh quyền thực và audit đúng
+source. Receipt niêm phong source/plan/envelope/implementation/ảnh đầu/arms/
+attempt cố định/1job/3calls/5400s/4job campaign và chứng từ rights, exact audit,
+Owner authority, lịch sử không consumed/unknown. Không dùng bool/env/old grant.
+Hash ràng buộc bytes, không tự xác thực quyền pháp lý: Root phải kiểm chứng
+references và SHA của chứng từ ngoài trước khi gọi builder với receipt đã duyệt.
+Builder không ký hay tạo receipt phê duyệt. Gói hiện tại pin=null, BLOCKED.
+
+Receipt không tồn tại là blocker thực. Test chỉ tạo `SYNTHETIC_CPU_FIXTURE_NOT_EXTERNAL_EVIDENCE`,
+không đóng gói fixture ấy vào source/Inputs thật. Một receipt mới phải được audit
+cùng notebook/profile mới trước dùng. Không Owner sửa cell/path/hash hoặc tắt guard.
+Không phân tán claim qua VM: attempt cố định/exclusive Output chặn rerun trên VM
+hiện tại; Operator phải kiểm provider/history/Stop Session, không suy từ local pin
+sang exactly-once trên VM khác. Consumed hoặc unknown không có retry authority.
+
+Reuse setup/runtime/wheelhouse/direct VerifiedCheckpoint/Backend/instance ADF,
+supervisor/journal/export R2. Child chỉ setup/probe/worker. Probe trong **cùng job**
+kiểm RAM/storage/ABI/driver/CUDA/processor một ảnh ADF và atomic no-replace trên
+working+scratch trước load. Không standalone GPU preflight job. Scratch dưới/tmp,
+output chỉ bounded journal/operations/status, không runtime/venv/checkpoint copy.
+Worker cần probe process closure + FS proof, giữ watchdog600/ready900/export125.
+Mỗi call raw tokens→raw durable→cleanup→bounded VRAM memory như R2.
+Final status phân biệt đủ3 measured và incomplete; collection vẫn PENDING cho tới
+Operator xác minh terminal và Stop Session receipt. Không biến CPU mock thành native.
+
+Builder `scripts/build_ct1_qualification_release.py` dùng source commit riêng và
+notebook binding commit sau; không copy80 ảnh. Hai Dataset conditional: source
+mới (code/profile/qualification-plan), opaque assets R2 nguyên83 file. Plan mới
+chỉ đổi source commit; asset_binding giữ source/plan/envelope R2 và bắt cases/
+order/runtime/generation giống hệt. Ba Input nặng reuse lịch sử checkpoint/1,
+software/1,cpu-runtime/1; availability hiện tại UNKNOWN. GT private không attach.
+
+Owner chỉ thao tác sau rights+exact-source audit+release:
+
+1. Upload: kiểm release receipt; upload private source mới và opaque assets đúng
+   folder đã niêm phong; giữ Dataset versions/SHA. Không upload GT/master/TEST.
+2. Qualification: import notebook bound+attach2new/3reused Inputs, Internet off,
+   T4×2 theo release; Save & Run All **một lần**; Stop Session và giữ toàn Output.
+3. Handoff: giữ journal+operations+status/sidecar; ghi provider version/terminal
+   status+Stop Session receipt; Operator kiểm hash và thu về D trước bước nào khác.
+
+Không có run/upload hiện tại. Thiếu rights/site/privacy/cloud clearance, Owner
+exact run authority hoặc audit đúng source → BLOCKED trước private Inputs. CPU
+không chứng minh VM FS/ABI/CUDA/RAM/VRAM/EOS/latency hay full240 đủ4×90phút.
+
+F768 diagnostic tokenizer-only đếm exact raw strings compact và pretty (production
+giữ decoded string, không serializer chuẩn hóa). Validate bằng frozen parser/schema,
+tách schema5117token không nằm trong prompt và prompt539/605/802 khỏi output.
+Ví dụ hợp lệ entity-heavy có thể vượt768; không tune/đổi cap/schema/prompt và
+không gọi đây là tỷ lệ AUXfail hoặc kết quả model. E1/E2 ghép cặp80 vẫn future;
+E3 diagnostic tổng hợp giữ giới hạn, E5 khóa bytes/provenance; không confirmation.
+
+Skills: experimental-design giữ một ảnh/3call và estimand kỹ thuật; critical-thinking
+tách metadata/license và rights, count và behavior; peer-review dùng deny/tamper,
+phase/FS-before-load/public subprocess counterexamples; ml-paper-writing ghi
+measured tokenizer/CPU synthetic/inherited audit/unknown VM riêng. Không chọn phương pháp.
