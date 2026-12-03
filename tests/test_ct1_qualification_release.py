@@ -110,7 +110,7 @@ main(['--mode','qualification','--profile',sys.argv[2],'--cell-started','0'])
         args=['--mode','setup','--profile',str(profile_path),'--config',str(config),'--deadline',str(time.monotonic()+100)]
         with patch.object(release,'unique_marker',side_effect=lambda base,name:self.root/name),patch.object(qual,'_phase') as phase:
             qual.main(args);self.assertEqual(phase.call_count,1)
-            with self.assertRaises(FileExistsError):qual.main(args)
+            with self.assertRaisesRegex(ValueError,'ALREADY_PUBLISHED'):qual.main(args)
             self.assertEqual(phase.call_count,1)
             config.write_bytes(json_bytes({**cfg,'operation':str(self.root/'different-op')}))
             with self.assertRaisesRegex(PermissionError,'PATH_BINDING'):qual.main(args)
