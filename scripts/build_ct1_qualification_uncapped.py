@@ -15,12 +15,14 @@ NAME='SafeShift_CT1_QualificationUncapped.ipynb'
 
 def render(profile):
     state='CONDITIONAL / BLOCKED / UNAPPROVED: release pin absent; do not run or upload.'
+    source_state='Source Dataset /3 is conditional on publication; /2 and notebook v7 are historical and must not be rerun. '
     if profile['qualification_release_sha256'] is not None:
-        state='BOUND ONE OWNER QUALIFICATION: verify exact independent audit and release binding before use.'
+        state='BOUND ONE OWNER-RUN QUALIFICATION AUTHORIZED by the bound exact-source independent audit and release receipt. Owner runs once, then Stop Session.'
+        source_state='Source Dataset /3 is required; /2 and notebook v7 are historical and must not be rerun. '
     intro=('# CT1 qualification V3\n'+state+'\nOWNER_UNCAPPED aggregate technical job count (limit=null); '
            'this packet binds ONE new Owner job only, <=5400s inclusive, first locked image, up to3 A/D/F calls. '
            'No automatic retry/development/continuation/TEST. Prior versions2/3/5/6/7 remain preserved, canceled calls/allocation/billing UNKNOWN. '
-           'Source Dataset /3 is conditional on publication; old /2 and notebook v7 are historical and must not be rerun. '
+           +source_state+
            'Reuse assets/checkpoint/software/cpu-runtime /1. Same-job filesystem/ABI/GPU/RAM/load gates remain unverified. '
            'Owner runs once then Stop Session; no claim of live qualification.\n')
     binding=f'import time\ncell_started=time.monotonic()\nprofile={pformat(profile)}\nseal={sha256(json_bytes(profile))!r}\n'

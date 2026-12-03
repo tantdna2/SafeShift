@@ -133,6 +133,9 @@ class UncappedQualification(unittest.TestCase):
         self.assertIsNone(blocked['qualification_release_sha256'])
         self.assertFalse((self.base/'conditional/source'/q.MARKER).exists())
         self.assertIn('UNAPPROVED',''.join(strict_json(builder.render(blocked))['cells'][0]['source']))
+        conditional_intro=''.join(strict_json(builder.render(blocked))['cells'][0]['source'])
+        self.assertIn('Source Dataset /3 is conditional on publication',conditional_intro)
+        self.assertNotIn('Source Dataset /3 is required',conditional_intro)
         # Synthetic binding artifact, explicitly a schema test, not independent evidence.
         attempt='ct1-qualification-010203040506'
         report=dict(schema='ct1-qualification-independent-audit-report-v3',verdict='CPU_PREPARATION_PASS_NOT_RELEASED',source_commit=p['source_commit'],profile_binding_sha256=q.profile_binding(blocked),plan_sha256=blocked['plan_sha256'],history_sha256=blocked['qualification_history_sha256'],attempt_id=attempt,auditor_session='12345678-abcd-abcd-abcd-123456789012',blocking_findings=[],release_granted=False)
@@ -144,6 +147,12 @@ class UncappedQualification(unittest.TestCase):
         with patch.object(builder,'profile_for',side_effect=lambda *a:deepcopy(p)),patch.object(builder,'git',side_effect=source):
             bound=builder.build(p['source_commit'],asset,plan,h,self.base/'bound',release_raw=json_bytes(value),audit_raw=audit_raw,report_raw=report_raw)
         self.assertEqual(q.profile_binding(blocked),q.profile_binding(bound))
+        bound_intro=''.join(strict_json(builder.render(bound))['cells'][0]['source'])
+        self.assertIn('BOUND ONE OWNER-RUN QUALIFICATION AUTHORIZED by the bound exact-source independent audit and release receipt',bound_intro)
+        self.assertIn('Source Dataset /3 is required; /2 and notebook v7 are historical and must not be rerun',bound_intro)
+        self.assertNotIn('conditional on publication',bound_intro)
+        self.assertNotIn('UNAPPROVED',bound_intro)
+        self.assertIn('Same-job filesystem/ABI/GPU/RAM/load gates remain unverified',bound_intro)
         for name in blocked['source_sha256']:
             self.assertEqual((self.base/'conditional/source'/name).read_bytes(),(self.base/'bound/source'/name).read_bytes())
         self.assertEqual(strict_json(builder.render(blocked))['cells'][3],strict_json(builder.render(bound))['cells'][3])
