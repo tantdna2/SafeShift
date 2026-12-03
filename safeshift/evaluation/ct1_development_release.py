@@ -9,15 +9,17 @@ from safeshift.fulltrain.ct1_successor_run import admit, require_native_release
 SOURCE_MARKER='ct1-development-source.v1.json'
 IMAGE_MARKER='ct1-development-images.v1.json'
 
-def unique_marker(base, name):
+def unique_marker(base, name, *, sibling=None):
     """Bounded Kaggle flat/nested layout discovery. Never follow aliases."""
-    base=Path(base);found=[];pending=[(base,0)]
+    base=Path(base);found=[];pending=[(base,0)];visited=0
     while pending:
         path,depth=pending.pop()
+        visited+=1
+        if visited>4096:raise ValueError('INPUT_DISCOVERY_BOUND')
         if path.is_symlink():raise ValueError('INPUT_ALIAS')
         marker=path/name
-        if marker.is_file():
-            if marker.is_symlink():raise ValueError('INPUT_ALIAS')
+        if marker.is_file() and (sibling is None or (path/sibling).is_file()):
+            if marker.is_symlink() or marker.stat().st_nlink!=1:raise ValueError('INPUT_ALIAS')
             found.append(marker)
         if depth<4:
             children=list(path.iterdir())
@@ -28,7 +30,7 @@ def unique_marker(base, name):
 
 def preflight(repo,profile,profile_sha256):
     checked(json_bytes(profile),profile_sha256)
-    if (profile['schema']!='ct1-development-release-v1' or profile['release']!='NOT_GRANTED'
+    if (profile['schema'] not in ('ct1-development-release-v1','ct1-development-release-v2') or profile['release']!='NOT_GRANTED'
             or profile['images']!=80 or profile['slots']!=240
             or profile['job_cap']!=4 or profile['job_wall_seconds']!=5400):
         raise ValueError('DEVELOPMENT_RELEASE_PROFILE')
@@ -45,6 +47,9 @@ def input_preflight(input_root,profile):
     plan_raw=checked((root/'plan.json').read_bytes(),profile['plan_sha256'])
     slots=admit(plan_raw,plan_sha256=profile['plan_sha256'],source_commit=profile['source_commit'])
     expected={'plan.json',IMAGE_MARKER}|{'images/'+s.case_id+'.png' for s in slots}
+    if profile.get('schema')=='ct1-development-release-v2':
+        checked((root/'offline-envelope.json').read_bytes(),profile['envelope_sha256'])
+        expected.add('offline-envelope.json')
     actual={p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     if expected!=actual:raise ValueError('OPAQUE_INPUT_ALLOWLIST_NO_GT')
     for path in root.rglob('*'):
@@ -53,11 +58,9 @@ def input_preflight(input_root,profile):
     return dict(status='INPUT_HASH_PASS',images=80,slots=240,model_calls=0,plan_sha256=sha256(plan_raw))
 
 def native_entrypoint(mode,profile,**future_inputs):
-    """Executable closed adapter, never authorizes a legacy or caller-made grant.
-
-    A later independently audited source must replace the authority contract and
-    compose the existing setup/probe/Backend/execute/export supervisor. This
-    release intentionally exposes that missing live composition as a blocker.
-    """
+    """Closed adapter to v2 composition; legacy/caller-made grants cannot open it."""
     if mode not in ('qualification','development','continuation'):raise ValueError('RELEASE_MODE')
     require_native_release()
+    from safeshift.fulltrain.ct1_development_live import main
+    return main(['--mode',mode,'--profile',str(unique_marker('/kaggle/input',SOURCE_MARKER)),
+                 '--cell-started',str(future_inputs['cell_started'])])

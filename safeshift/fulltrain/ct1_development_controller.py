@@ -156,7 +156,7 @@ def supervised_phase(command,*,repo,env,cutoff,output,phase,readiness=None,pass_
     return report
 
 
-def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input):
+def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input,request_root=None):
     """Durable raw before parse, per-call watchdog, unchanged native Backend.
 
     This is an internal future-adapter hook. Callers must already be in the
@@ -183,7 +183,9 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
         from safeshift.fulltrain.ct1_run import read_sealed,IMAGE_BYTES
         payload=read_sealed(safe(image_dir,slot.case_id+'.png'),slot.image_sha256,IMAGE_BYTES)
         def begin(detail):
-            publish_slot(sample/'native-request.json',detail)
+            target=sample if request_root is None else safe(request_root,f'{slot.ordinal:03}')
+            target.mkdir(parents=True,exist_ok=True)
+            publish_slot(target/'native-request.json',detail)
         def record_tokens(detail):
             _tokens(detail);publish_slot(sample/'tokens.json',detail)
         raw=backend.generate(payload,slot.arm,begin,record_tokens)
