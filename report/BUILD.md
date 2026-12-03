@@ -57,6 +57,8 @@ Mỗi lượt chạy tạo hộp cát mới dưới `<output-dir>/_miktex/` trê
 ### 2.3. Lưu trọn log và quét vi phạm
 Mỗi bước ghi stdout và stderr trực tiếp xuống đĩa, kể cả khi timeout. Trước bước kế, runner lưu bản chụp log ứng dụng MiKTeX và log TeX của format/pass, quét dấu hiệu installer, downloader và maintenance. Các mẫu URL chỉ áp dụng cho stdio, log ứng dụng và BibTeX vì banner gói trong TeX log có thể chứa URL. Khi phát hiện vi phạm hoặc ignored error ở format/pass, runner dừng chuỗi lệnh và ghi receipt. Cảnh báo cite/ref hoặc yêu cầu chạy lại trong các pass trung gian có thể tự hết. Pass cuối còn cite/ref chưa giải quyết hay yêu cầu rerun sẽ chặn PASS. Phép quét chỉ quan sát các nhật ký thu được. Chính sách mạng và quyền ghi toàn hệ thống nằm ngoài phép đo này.
 
+Lưu ý không chặn từ audit `42206624` (NEW-01): trường `child_log_audit` cấp cao nhất là lượt quét cuối; để kiểm cả snapshot format/pass phải đọc thêm từng `steps[].audit` và `steps[].ignored_error_files`. Khi dừng do ignored error, `technical_build_reasons` được rút gọn về lý do dừng; các lỗi khác vẫn ở `log_analysis`, `automated_qa_failures` và log từng bước. Không suy `child_log_audit.violation_count=0` đơn lẻ thành toàn bộ run PASS. Cơ chế chặn từng bước vẫn có hiệu lực. Chưa đổi cấu trúc receipt trong task này; giữ ghi chú để tránh đọc thiếu chứng cứ.
+
 
 ## 3. Sổ gói thiếu và trạng thái `BLOCKED_IGNORED_TEX_ERROR` của `longtable` v4.24
 
