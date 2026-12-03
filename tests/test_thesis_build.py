@@ -104,6 +104,52 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
     def setUp(self) -> None:
         self.mod = load_build_module()
 
+    def test_hcmus_core_payload_matches_upstream_lock(self):
+        pins = json.loads((REPORT_DIR / "hcmus.lock.json").read_text(encoding="utf8"))
+        for name in ("thesis.cls", "style.tex", "cover.tex", "commands.tex", "frontmatter/title-page.tex"):
+            self.assertEqual(self.mod.sha256_file(REPORT_DIR / name), pins["template_sha256"][name])
+        self.assertEqual(self.mod.sha256_file(REPORT_DIR / "HCMUS-LICENSE"), pins["template_sha256"]["LICENSE"])
+        self.assertFalse((REPORT_DIR / "logo/logo_maths.png").exists())
+
+    def test_hcmus_entrypoints_use_intended_template_and_fixture(self):
+        main = (REPORT_DIR / "main.tex").read_text(encoding="utf8")
+        fixture = (REPORT_DIR / "fixtures/synthetic_thesis_fixture.tex").read_text(encoding="utf8")
+        self.assertIn(r"\documentclass{thesis}", main)
+        self.assertIn(r"\input{frontmatter/abstract-en}", main.split(r"\begin{document}")[1].splitlines())
+        self.assertIn("KHOA TOÁN - TIN", main)
+        self.assertIn("NGÀNH KHOA HỌC DỮ LIỆU", main)
+        self.assertNotIn("=v4.13", fixture)
+        self.assertIn("longtable.sty", json.loads((REPORT_DIR / "hcmus.lock.json").read_text())["overlay_sha256"])
+        self.assertEqual(re.findall(r"SYN-CASE-(\d{3})", fixture), [f"{i:03}" for i in range(1, 47)])
+        self.assertIn(r"\endhead", fixture)
+        self.assertIn(r"\endfoot", fixture)
+
+    def test_staging_rejects_tampered_upstream_before_launch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            checkout = root / "upstream/template"
+            checkout.mkdir(parents=True)
+            (checkout / "main.tex").write_text("substituted")
+            stage = root / "run"
+            stage.mkdir()
+            # Use one known bad SHA to exercise the actual pre-build copy.
+            (root / "hcmus.lock.json").write_text(json.dumps({
+                "template_sha256": {"main.tex": "0" * 64}, "overlay_sha256": {}}))
+            with self.assertRaisesRegex(ValueError, "digest mismatch"), patch.object(subprocess, "run") as child:
+                self.mod.stage_hcmus_inputs(root, root, stage, root / "main.tex", True)
+            child.assert_not_called()
+
+    def test_staging_rejects_parent_path_in_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            stage = root / "run"
+            stage.mkdir()
+            (root / "hcmus.lock.json").write_text(json.dumps({
+                "template_sha256": {"../escaped.tex": "0" * 64}, "overlay_sha256": {}}))
+            with self.assertRaisesRegex(ValueError, "Unsafe manifest path"):
+                self.mod.stage_hcmus_inputs(root, root, stage, root / "main.tex", True)
+            self.assertFalse((stage / "escaped.tex").exists())
+
     def test_guard_source_commit_is_pinned_40_char_hex(self) -> None:
         self.assertRegex(self.mod.MIKTEX_GUARD_SOURCE_COMMIT, r"^[0-9a-f]{40}$")
         self.assertIn(self.mod.MIKTEX_GUARD_SOURCE_COMMIT, self.mod.MIKTEX_GUARD_SOURCE_REF)

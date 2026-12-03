@@ -10,6 +10,14 @@ Mọi tài liệu tham khảo đưa vào `report/references.bib` và trích dẫ
 
 ## 1. Hạt giống nguồn hiện có trong tài liệu SafeShift (cần xác minh độc lập trước khi vào `references.bib`)
 
+### Nguồn kỹ thuật của mẫu trình bày
+
+| Khóa trong `template-source.bib` | Đối tượng và ngày kiểm | METADATA | CLAIM_SUPPORT | BIB_READY |
+| --- | --- | --- | --- | --- |
+| `hcmusTemplate` | HCMUS Thesis Template, kho của toduckhanh (chủ sở hữu bản quyền ghi ở LICENSE), commit `0782f49171c7952fdfe425361a0eca5d76ff7968` ngày 28/07/2026, Git ghi YneNuh là tác giả commit. Đối chiếu ngày 04/12/2026. | VERIFIED theo README, LICENSE và Git tại revision này | VERIFIED cho câu ghi nguồn mẫu ở “Ghi chú bản nháp”; quyền dùng logo khi phát hành và việc trường duyệt mẫu cho sinh viên còn chờ xác nhận | READY cho nguồn kỹ thuật |
+
+[README tại revision đã kiểm](https://github.com/toduckhanh/HCMUS_Thesis_Template/tree/0782f49171c7952fdfe425361a0eca5d76ff7968). Owner dùng `references.bib` cho tài liệu khoa học sau khi kiểm chứng từng dòng bên dưới.
+
 Các mục dưới đây được ghi nhận từ liên kết có sẵn trong `docs/research/FULL_TRAIN_BENCHMARK_V1.md` và `docs/research/THESIS_CT123_PREPARATION.md`. Do chưa chạy đợt truy xuất và đọc toàn văn riêng cho Chương 2, cột `METADATA` và `CLAIM_SUPPORT` được giữ ở trạng thái `UNRESOLVED` (ngoại trừ định danh nội bộ đã lưu trong repo).
 
 | BibKey dự kiến | Chủ đề trong SafeShift | Định danh đã lưu trong tài liệu repo | Trạng thái `METADATA` | Trạng thái `CLAIM_SUPPORT` | Mục đích trích dẫn dự kiến | Ghi chú xác minh còn thiếu | BIB_READY |

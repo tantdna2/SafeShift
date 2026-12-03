@@ -1,5 +1,11 @@
 # Chuẩn bị viết Khóa luận — kiểm thử và phạm vi tích hợp
 
+## Tích hợp mẫu HCMUS công khai
+
+Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Mẫu công khai HCMUS được ghim ở 0782f49171c7952fdfe425361a0eca5d76ff7968. Ba tệp lõi và hai biểu trưng dùng đúng bytes upstream; hai biểu trưng chỉ materialize cục bộ trên D. Mẫu áp dụng cho cá nhân, quyền phân phối biểu trưng, bậc/chương trình, chuyên ngành và thông tin cá nhân còn chờ xác nhận. Mục 8.3 của cẩm nang dành việc viết lập luận, kiểm nguồn và khai báo AI cho Owner. Các chương là placeholder. Hướng dẫn biên dịch và bằng chứng kỹ thuật nằm ở [BUILD.md](../../report/BUILD.md); các bản thử mẫu nháp trung lập ở mục trước đây là hồ sơ lịch sử.
+
+Lượt triển khai A02/B02/C02 dùng overlay longtable v4.25 đã ghim. Mẫu gốc A02 (19 trang) đạt biên dịch, QA font thất bại do Helvetica chưa nhúng trong hình minh họa upstream ở trang PDF 15. B02 (27 trang) và C02 (11 trang) đạt cả biên dịch và QA. Bảng hư cấu C02 có 43 hàng ở trang PDF 9 và 3 hàng cuối ở trang 10 với đầu cột lặp. Biên bản, manifest và sổ xem toàn bộ 57 trang nằm dưới vùng dữ liệu dẫn xuất thesis-writing-setup/hcmus-finalization. Đây là kết quả trên snapshot nguồn của worker trước audit commit cuối.
+
 Owner cấp task SAFESHIFT-THESIS-WRITING-SETUP ngày 03/12/2026. Tái sử dụng nghiên cứu đã đóng băng, PDF 34 trang SHA256 `d79bdcc76af461a74b082762ea60084d0baf5917c023de6dcf09c02cc89e3292` và main nền `c6f30ca87264176384fbc51a42619f14d886dd86`. Không khảo sát lại 17 repository, không đổi khoa học, pipeline hay session CT1–CT3/E2. Mẫu trường và chính sách AI trường chưa được cung cấp.
 
 ## Bộ skill được chọn
@@ -42,10 +48,10 @@ A1 bỏ maintenance flag, B1 gọi wrapper không guard đã gây tải ngoài q
 
 [report/README.md](../../report/README.md) định tuyến quy chuẩn Việt, glossary, outline7 chương cấp3 (~67 trang linh hoạt), claim/citation/number/AI-use ledgers, checklist và build. Các chương TeX chỉ là placeholder, không văn xuôi khoa học nộp thay Owner. Nguồn khoa học/GT/split/M1/M2/R1–R5/CT1–CT3/E1–E5 giữ nguyên; TEST1.250 đóng. Số dẫn từ hồ sơ provisional/exposed chưa được nâng trạng thái; SHA artifact được phân biệt reported với rehashed tracked doc.
 
-Kiểm kỹ thuật: `python -B scripts/verify_research_skills.py`; `python -B -m unittest discover -s tests -p test_verify_research_skills.py -v`; `python -B -m unittest discover -s tests -p test_thesis_build.py -v`. Test symlink có thể SKIP do quyền Windows. BUILD.md ghi điều kiện và trạng thái build thực; ignored TeX error không được biến PASS. Không cài distribution/gói; thiếu dependency nếu mẫu trường yêu cầu phải xử lý bằng task quyền riêng.
+Kiểm kỹ thuật: `python -B scripts/verify_research_skills.py`; `python -B -m unittest discover -s tests -p test_verify_research_skills.py -v`; `python -B -m unittest discover -s tests -p test_thesis_build.py -v`. Test symlink có thể SKIP do quyền Windows. BUILD.md ghi điều kiện và trạng thái build thực; ignored TeX error không được biến PASS. Trong đợt chọn skill ban đầu chưa cấp quyền bổ sung phụ thuộc. Đợt tích hợp HCMUS đã được duyệt hai archive, bốn tệp runtime và phép thử rollback cục bộ. Sau đó Coordinator duyệt riêng longtable v4.25 tại commit sửa chính thức, sinh thêm một tệp runtime từ nguồn đã ghim.
 
 Hồ sơ đầy đủ, raw outputs tổng hợp, page renders, receipt Orca và báo cáo bàn giao chỉ lưu Git-ignored trên D dưới `data/processed/thesis-writing-setup/`. Không commit PDF giảng viên, dataset, raw nghiên cứu hay thông tin tài khoản. Tóm tắt cuối có HEAD/PR và kết quả audit; commit/PR không tự cấp quyền merge hoặc nghiệm thu học vụ.
 
-**NEXT TASK duy nhất:** Owner/GVHD duyệt đề cương, cung cấp mẫu/quy định AI; sau đó Owner cung cấp bản nháp đầu tiên của một mục có bằng chứng để agent biên tập và truy nguồn theo workflow đã kiểm. Không tự chuyển sang viết toàn văn hoặc mở thực nghiệm.
+**Phần học vụ còn mở:** Owner/GVHD duyệt đề cương, xác nhận bản mẫu áp dụng và chính sách AI; sau đó Owner cung cấp bản nháp đầu tiên của một mục có bằng chứng để agent biên tập và truy nguồn theo workflow đã kiểm. Không tự chuyển sang viết toàn văn hoặc mở thực nghiệm.
 
 Fresh-session smoke: Codex Sol Medium và Antigravity Neon Medium đều tự nhận safeshift-latex-writing trong runtime catalog trước khi đọc file, thấy sentinel cuối AGENTS và kiểm payload11/22 PASS. Receipt trên D trong hồ sơ setup; không coi metadata UI là serving proof hoặc suy không truncation trên mọi phiên. Antigravity retry ctx_888c1042b182 sau quota, giữ attempt cũ.

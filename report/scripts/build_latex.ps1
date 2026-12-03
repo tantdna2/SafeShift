@@ -9,6 +9,7 @@ param(
     [string]$ScratchDir = "",
     [int]$Dpi = 150,
     [switch]$Qa,
+    [switch]$UpstreamTemplate,
     [switch]$AllowOverfull
 )
 
@@ -36,6 +37,9 @@ $pyArgs = @(
 
 if ($TexBin -ne "") {
     $pyArgs += @("--tex-bin", $TexBin)
+}
+if ($UpstreamTemplate) {
+    $pyArgs += "--upstream-template"
 }
 if ($Qa) {
     $pyArgs += "--qa"

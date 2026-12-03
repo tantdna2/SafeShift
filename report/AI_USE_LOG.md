@@ -34,3 +34,13 @@ Ghi bổ sung một dòng cho mỗi phiên hỗ trợ có tác động tới c�
 | `SETUP-DISCOVERY` | `2026-12-04` | Skill catalog và tình huống tổng hợp | Phiên mới Codex Sol Medium / Antigravity Neon Medium | Kiểm discovery/manual load, sentinel và payload | Codex PASS; Antigravity retry phiên mới PASS ngày04/12, catalog11/22 và tình huống đã kiểm; receipt trong hồ sơ setup |
 
 Khi bắt đầu hiệu đính bản thảo thật, bổ sung phiên/ngày, mục được xử lý, công cụ/profile có bằng chứng, loại sửa và quyết định Owner. Không ghi đã được Owner xác minh nếu mới chỉ có kiểm tra của agent. Công cụ AI không được ghi thành đồng tác giả.
+
+## 4. Tích hợp template HCMUS — 04/12/2026
+
+| Vai trò | Công cụ/profile yêu cầu | Phạm vi hỗ trợ | Kiểm chứng và trạng thái |
+|---|---|---|---|
+| Coordinator | Orca/Codex Sol High | Đối chiếu quyền, duyệt đúng danh sách dependency D-only, metadata Khoa Toán–Tin/ngành Khoa học dữ liệu do Owner cung cấp, tích hợp PR218 | Không viết lập luận khoa học; ghi receipt và giới hạn template/logo; Owner chưa duyệt bản nộp |
+| Worker triển khai | Codex Astra High | Giữ lõi HCMUS ghim, chuyển bảy chương placeholder, bootstrap overlay, build/render A/B/C tổng hợp | Profile dispatch, serving/effort thực chưa kiểm độc lập; snapshot/hash/log, audit đúng commit riêng |
+| Auditor độc lập | Antigravity Neon High | Tiền kiểm nguồn/license/dependency, đối chiếu source và PDF cuối | Chỉ đọc; không tự sửa hay duyệt học vụ; mọi finding và receipt lưu trong báo cáo finalization |
+
+Không dùng AI để tạo luận điểm, số liệu, kết quả CT1–CT3 hoặc trích dẫn khoa học chưa kiểm. Hai tóm tắt chỉ là placeholder. Task này không xác nhận chính sách AI riêng của trường.

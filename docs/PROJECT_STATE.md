@@ -1,5 +1,11 @@
 # SafeShift — PROJECT STATE
 
+## Tích hợp mẫu HCMUS công khai
+
+Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Mẫu công khai HCMUS được ghim ở 0782f49171c7952fdfe425361a0eca5d76ff7968. Ba tệp lõi và hai biểu trưng dùng đúng bytes upstream; hai biểu trưng chỉ materialize cục bộ trên D. Mẫu áp dụng cho cá nhân, quyền phân phối biểu trưng, bậc/chương trình, chuyên ngành và thông tin cá nhân còn chờ xác nhận. Mục 8.3 của cẩm nang dành việc viết lập luận, kiểm nguồn và khai báo AI cho Owner. Các chương là placeholder. Hướng dẫn biên dịch và bằng chứng kỹ thuật nằm ở [BUILD.md](../report/BUILD.md); các bản thử mẫu nháp trung lập ở mục trước đây là hồ sơ lịch sử.
+
+Lượt triển khai A02/B02/C02 dùng overlay longtable v4.25 đã ghim. Mẫu gốc A02 (19 trang) đạt biên dịch, QA font thất bại do Helvetica chưa nhúng trong hình minh họa upstream ở trang PDF 15. B02 (27 trang) và C02 (11 trang) đạt cả biên dịch và QA. Bảng hư cấu C02 có 43 hàng ở trang PDF 9 và 3 hàng cuối ở trang 10 với đầu cột lặp. Biên bản, manifest và sổ xem toàn bộ 57 trang nằm dưới vùng dữ liệu dẫn xuất thesis-writing-setup/hcmus-finalization. Đây là kết quả trên snapshot nguồn của worker trước audit commit cuối.
+
 ## Chuẩn bị viết Khóa luận — 04/12/2026
 
 Owner cấp SAFESHIFT-THESIS-WRITING-SETUP: [hạ tầng report](../report/README.md),

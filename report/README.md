@@ -1,13 +1,10 @@
 # SafeShift — Khu vực quản trị viết Khóa luận (`report/`)
 
-> **Cảnh báo phạm vi:** Thư mục `report/` là hạ tầng quản trị viết, sổ truy nguồn và khung LaTeX **nháp trung lập** phục vụ giai đoạn chuẩn bị Khóa luận SafeShift (CT1–CT3).
-> - **KHÔNG PHẢI** mẫu định dạng chính thức của nhà trường (mẫu trường và chính sách AI hiện ở trạng thái `UNRESOLVED`).
-> - **KHÔNG CHỨA** văn xuôi khoa học hay lập luận hoàn chỉnh của Khóa luận; mọi tệp trong `report/chapters/` chỉ là placeholder cấu trúc để Owner làm chủ nội dung.
-> - **KHÔNG CHỨA** dữ liệu riêng tư, ảnh thật, raw output hay tệp PDF nhị phân (PDF sinh ra chỉ lưu dưới `data/processed/` đã Git-ignored trên ổ D).
+Bản nháp dùng mẫu công khai HCMUS đã ghim, gồm bìa, phụ bìa, hai tóm tắt, bảy chương placeholder, tài liệu tham khảo và phụ lục. Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Bậc/chương trình, chuyên ngành và các metadata cá nhân còn thiếu được ghi trên trang in. Quyền phân phối logo, chấp thuận mẫu cho khóa luận cụ thể và chính sách AI của trường đang chờ xác nhận. Xem [hướng dẫn chuẩn bị tài nguyên và build](BUILD.md).
 
 ## 1. Cấu trúc tách lớp của `report/`
 
-Thư mục được tách rõ ba lớp để khi nhận mẫu định dạng chính thức từ nhà trường chỉ cần thay lớp trình bày mà không làm xáo trộn cấu trúc chương hoặc sổ bằng chứng:
+Các tệp class, style, commands và cover ở gốc report. Frontmatter chứa phụ bìa và các mục đầu quyển. Bảng dưới đây định vị nội dung và sổ quản trị còn lại.
 
 ```text
 report/
@@ -21,10 +18,10 @@ report/
 ├── AI_USE_LOG.md               # Quy trình làm chủ nội dung Mục 8.3 và mẫu nhật ký sử dụng công cụ AI
 ├── BUILD.md                    # Hướng dẫn biên dịch LaTeX tái lập trên ổ D và QA PDF
 ├── REVIEW_CHECKLIST.md         # Checklist kiểm định hai vòng (Vĩ mô và Vi mô)
-├── main.tex                    # Tệp chủ tối thiểu nạp preamble nháp và 7 chương placeholder
+├── main.tex                    # Tệp chủ HCMUS và 7 chương placeholder
 ├── references.bib              # Tệp BibTeX trống có hướng dẫn (chỉ nạp mục đã qua CITATION_LEDGER)
 ├── format/
-│   └── preamble.tex            # Cấu hình trình bày XeLaTeX nháp trung lập (chỉ dùng gói có sẵn)
+│   └── preamble.tex            # Macro cho mã trạng thái và đoạn placeholder
 ├── chapters/
 │   ├── ch01.tex                # Placeholder Chương 1 — Giới thiệu
 │   ├── ch02.tex                # Placeholder Chương 2 — Cơ sở và nghiên cứu liên quan
@@ -73,10 +70,11 @@ Xem chi tiết điều kiện môi trường, cách ly ổ D và bước QA PDF 
 ```powershell
 python -B report/scripts/build_latex.py `
   --source report/fixtures/synthetic_thesis_fixture.tex `
+  --tex-bin $env:SAFESHIFT_TEX_BIN `
   --output-dir data/processed/thesis-build/synthetic-check `
   --qa
 ```
 
 Kết quả PASS của lệnh trên chỉ xác nhận **chuỗi biên dịch LaTeX/font/tiếng Việt trên máy hiện tại hoạt động**, hoàn toàn không thay thế nghiệm thu mẫu định dạng của nhà trường.
 
-Nếu công cụ không nằm trên PATH, truyền `--tex-bin` trỏ bản cài đã có (ví dụ quản trị máy trong BUILD.md). Runner chỉ hỗ trợ MiKTeX đã xác minh, dùng common triple flags và QA PyMuPDF; không probe thủ công không guard.
+Luôn truyền `--tex-bin` trỏ bản cài đã có (ví dụ quản trị máy trong BUILD.md). Runner chỉ hỗ trợ MiKTeX đã xác minh, dùng common triple flags và QA PyMuPDF; không probe thủ công không guard.

@@ -1,45 +1,56 @@
-% =============================================================================
-% SafeShift — Tep chu khung khoa luan toi thieu (main.tex)
-% CANH BAO:
-%   1) KHONG PHAI mau dinh dang chinh thuc cua nha truong (UNRESOLVED).
-%   2) KHONG CHUA van xuoi khoa hoc; cac tep trong chapters/ chi la placeholder.
-% =============================================================================
-\documentclass[12pt,a4paper,oneside]{report}
+\documentclass{thesis}
+
+\input{style}
+\input{commands}
 
 \input{format/preamble}
 
+\ThesisSetup{
+  university={Đại học Quốc gia Thành phố Hồ Chí Minh},
+  school={Trường Đại học Khoa học tự nhiên},
+  faculty={KHOA TOÁN - TIN},
+  degree={[Bậc và chương trình chờ xác nhận]},
+  program={NGÀNH KHOA HỌC DỮ LIỆU \\ {[Chuyên ngành chờ xác nhận]}},
+  title={[Tên đề tài chờ xác nhận]},
+  english-title={[Title pending confirmation]},
+  author={[Họ tên chờ xác nhận]},
+  students={[Họ tên chờ xác nhận] -- [MSSV chờ xác nhận]},
+  student-id={[MSSV chờ xác nhận]},
+  supervisor={[Chờ xác nhận]},
+  city={Thành phố Hồ Chí Minh},
+  year={[Năm chờ xác nhận]},
+  keywords={[Chờ xác nhận]}
+}
+
+\let\cleardoublepage\clearpage
+
 \begin{document}
 
-\begin{titlepage}
-  \centering
-  \vspace*{2cm}
-  {\large\bfseries KHUNG KHÓA LUẬN NHÁP TRUNG LẬP (CHỈ PLACEHOLDER CẤU TRÚC)\par}
-  \vspace{0.5cm}
-  {\small\color{red!70!black}
-    Cảnh báo: Không phải mẫu định dạng chính thức của nhà trường (trạng thái \texttt{UNRESOLVED}).\\
-    Không chứa văn xuôi khoa học hay kết quả xác nhận; mọi nội dung thuộc quyền làm chủ của Owner.
-  \par}
-  \vspace{2.5cm}
-  {\LARGE\bfseries SafeShift: Đánh giá và nâng cao độ tin cậy phân mức nguy cơ công nghiệp bằng mô hình thị giác--ngôn ngữ\par}
-  \vspace{1cm}
-  {\normalsize [Tiêu đề chính thức chờ Owner và GVHD chốt]\par}
-  \vfill
-  {\normalsize
-    Tác giả: [Owner] \\
-    Giảng viên hướng dẫn: [GVHD] \\
-    Trạng thái dữ liệu nguồn: \texttt{PROVISIONAL\us PRE\us FINAL\us ADMISSION}, \texttt{EXPLORATORY\us EXPOSED\us TRAIN}, \texttt{TEST\us 1250\us CLOSED}
-  \par}
-\end{titlepage}
+\frontmatter
+\input{cover}
+\input{frontmatter/title-page}
+\ThesisFrontMatterChapter{Ghi chú bản nháp}
+Bản thử bố cục SafeShift dùng mẫu công khai HCMUS~\citep{hcmusTemplate}. Hai biểu trưng kế thừa từ mẫu công khai. Owner đã xác nhận Khoa Toán - Tin và ngành Khoa học dữ liệu. Quyền phân phối biểu trưng và mẫu áp dụng cho sinh viên còn chờ xác nhận. Owner viết nội dung học thuật và kiểm nguồn theo mục 8.3 của cẩm nang.
+\input{frontmatter/declaration}
+\input{frontmatter/acknowledgements}
 
-\pagenumbering{roman}
 \tableofcontents
-\clearpage
-\listoftables
-\clearpage
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\listfigurename}
 \listoffigures
-\clearpage
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\listtablename}
+\listoftables
 
-\pagenumbering{arabic}
+\input{frontmatter/abbreviations}
+\input{frontmatter/abstract-vi}
+\input{frontmatter/abstract-en}
+
+
+%% thêm hoặc thay thế các tên file sao cho phù hợp với cấu trúc của bài làm
+\mainmatter
 \input{chapters/ch01}
 \input{chapters/ch02}
 \input{chapters/ch03}
@@ -48,8 +59,24 @@
 \input{chapters/ch06}
 \input{chapters/ch07}
 
-% Chi kich hoat bibliography khi report/references.bib co muc da xac minh trong CITATION_LEDGER.md
-% \bibliographystyle{ieeetr}
-% \bibliography{references}
+\backmatter
+%==================================================
+% Tài liệu tham khảo
+%==================================================
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\bibname}
+\bibliography{template-source}
+%% thêm danh mục các tài liệu tham khảo vào file references.bib
+
+%==================================================
+% Phụ lục
+%==================================================
+\cleardoublepage
+\appendix
+\renewcommand{\chaptername}{Phụ lục}
+\chapter{Phụ lục}
+[Owner chọn tài liệu bổ sung đã được phép công bố.]
+
 
 \end{document}

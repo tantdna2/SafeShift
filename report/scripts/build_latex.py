@@ -725,7 +725,44 @@ def source_manifest(report_dir: Path) -> dict[str, str | None]:
     # Hash the complete local report input set, including both build entrypoints.
     return {p.relative_to(report_dir).as_posix(): sha256_file(p)
             for p in sorted(report_dir.rglob("*"))
-            if p.is_file() and p.suffix.lower() in {".tex", ".bib", ".py", ".ps1", ".sty", ".cls", ".bst"}}
+            if p.is_file() and p.suffix.lower() in {".tex", ".bib", ".py", ".ps1", ".sty", ".cls", ".bst", ".json", ".png", ".pdf", ".def"}}
+
+
+def stage_hcmus_inputs(report, resources, output, source, upstream):
+    """Copy only locked external inputs into the fresh run; never search the checkout."""
+    lock = json.loads((report / "hcmus.lock.json").read_text(encoding="utf-8"))
+    stage = output / "source"
+    overlay = output / "overlay"
+    stage.mkdir()
+    overlay.mkdir()
+
+    def copy_verified(root, rel, destination, digest):
+        path = Path(rel)
+        if path.anchor or ".." in path.parts:
+            raise ValueError(f"Unsafe manifest path: {rel}")
+        origin = root / rel
+        if origin.resolve() != origin or not origin.is_file():
+            raise ValueError(f"Missing or redirected input: {origin}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(origin, destination)
+        if sha256_file(destination) != digest:
+            raise ValueError(f"Input digest mismatch: {origin}")
+
+    for rel, digest in lock["template_sha256"].items():
+        if Path(rel).suffix in {".tex", ".cls", ".bib", ".png"} or rel == "figures/MOA_anova.pdf":
+            if upstream or rel.startswith("logo/"):
+                copy_verified(resources / "upstream/template", rel, stage / rel, digest)
+    for rel, digest in lock["overlay_sha256"].items():
+        copy_verified(resources / "dependencies/overlay-4.25", rel, overlay / rel, digest)
+    if upstream:
+        entry = stage / "main.tex"
+    else:
+        for candidate in report.rglob("*"):
+            if candidate.is_file() and candidate.suffix in {".tex", ".cls", ".bib"}:
+                rel = candidate.relative_to(report)
+                copy_verified(report, rel, stage / rel, sha256_file(candidate))
+        entry = stage / source.relative_to(report)
+    return entry, stage, overlay
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -742,6 +779,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--qa", action="store_true", help="Run automated PyMuPDF font, text extraction and full-page PNG QA (gates final status).")
     parser.add_argument("--require-full-vi-probes", action="store_true", help="Require full synthetic Vietnamese diacritic + bibliography probes in QA.")
     parser.add_argument("--allow-overfull", action="store_true", help="Do not fail build on Overfull \\hbox warnings (default: strict 0 overfull).")
+    parser.add_argument("--upstream-template", action="store_true", help="Build the locked, unmodified HCMUS example.")
     args = parser.parse_args(argv)
 
     source_tex = resolve_path(args.source, REPO_ROOT)
@@ -793,8 +831,32 @@ def main(argv: list[str] | None = None) -> int:
     logs_dir.mkdir(parents=True, exist_ok=True)
     sandbox_paths = prepare_miktex_d_sandbox(output_dir, scratch_tmp, miktex_install_root)
 
-    env = make_isolated_env(sandbox_paths, miktex_install_root, source_tex.parent, report_dir, tex_bin)
-    source_before = source_manifest(report_dir)
+    original_entry = source_tex
+    input_root = report_dir
+    overlay = None
+    if args.upstream_template or source_tex in (report_dir / "main.tex", report_dir / "fixtures/synthetic_thesis_fixture.tex"):
+        resources = allowed_roots[-1] / "thesis-writing-setup/hcmus-finalization"
+        try:
+            source_tex, input_root, overlay = stage_hcmus_inputs(
+                report_dir, resources, output_dir, source_tex, args.upstream_template)
+        except (OSError, ValueError) as exc:
+            (output_dir / "build_receipt.json").write_text(
+                json.dumps({"status": "BUILD_FAIL", "stage_error": str(exc)}, indent=2), encoding="utf-8")
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+    env = make_isolated_env(sandbox_paths, miktex_install_root, source_tex.parent, input_root, tex_bin)
+    if overlay:
+        env["TEXINPUTS"] = str(overlay) + os.pathsep + env["TEXINPUTS"]
+        env["BSTINPUTS"] = str(overlay) + os.pathsep
+
+    def inputs():
+        manifest = source_manifest(report_dir)
+        if overlay:
+            for prefix, directory in (("staged", input_root), ("overlay", overlay)):
+                manifest.update({f"{prefix}/{name}": digest for name, digest in source_manifest(directory).items()})
+        return manifest
+
+    source_before = inputs()
     steps: list[dict[str, Any]] = []
     job_name = source_tex.stem
     aux_file = aux_dir / f"{job_name}.aux"
@@ -893,8 +955,8 @@ def main(argv: list[str] | None = None) -> int:
     if any(step["ignored_error_files"] for step in steps) and not any(
             step["returncode"] or step["audit"]["violation_count"] for step in steps) and c_watch_all_unchanged:
         tech_status = "BLOCKED_IGNORED_TEX_ERROR"
-        tech_reasons = ["Stopped on ignored error; see step log paths"]
-    source_after = source_manifest(report_dir)
+        tech_reasons.append("Stopped on ignored error; see step log paths")
+    source_after = inputs()
     if source_after != source_before:
         tech_status = "TECH_BUILD_FAIL"
         tech_reasons.append("project source manifest changed during run")
@@ -918,6 +980,8 @@ def main(argv: list[str] | None = None) -> int:
         "guard_source_commit": MIKTEX_GUARD_SOURCE_COMMIT,
         "guard_source_reference": MIKTEX_GUARD_SOURCE_REF,
         "source_tex": str(source_tex),
+        "source_mode": "upstream" if args.upstream_template else "project",
+        "project_entry": None if args.upstream_template else str(original_entry),
         "source_manifest_before": source_before,
         "source_manifest_after": source_after,
         "format_sha256": sha256_file(fmt_dir / "xelatex.fmt"),
@@ -959,6 +1023,7 @@ def main(argv: list[str] | None = None) -> int:
             "FONTCONFIG_PATH": env["FONTCONFIG_PATH"],
             "XDG_CACHE_HOME": env["XDG_CACHE_HOME"],
             "BIBINPUTS": env["BIBINPUTS"],
+            "BSTINPUTS": env.get("BSTINPUTS"),
             "TEXINPUTS": env["TEXINPUTS"],
         },
         "tool_versions": {

@@ -1,0 +1,69 @@
+{
+  "repository": "https://github.com/toduckhanh/HCMUS_Thesis_Template",
+  "revision": "0782f49171c7952fdfe425361a0eca5d76ff7968",
+  "template_sha256": {
+    ".gitattributes": "d8fb0de4792538f93822b2c0d235604921299d5e54a3d6ec7a6cb34536e8bf1e",
+    ".gitignore": "0de30d1304cb1417275fd96018bfe8b1210357bd8ed1e2a80dffdf30ddc4eaef",
+    "LICENSE": "8f0fe6603fb276eeb499b26050ddd159d6ef126beb0a9e4492bca6647b8c59d3",
+    "README.md": "2720e61fe2b2fa8f2f99b4d8e7d44f6d7b0c92f6d02ecab2fbf9c7e5418356ce",
+    "bibliography/references.bib": "5fbee699b563b18c645cc5a0ddf6ad78b52ef5c2751b71d1047486a182601c2c",
+    "chapters/appendix.tex": "d7a3312b4e676c3a14f3a250ef816f44cafe6a2937b6f2d7e471d1cbccff7ba7",
+    "chapters/background.tex": "b44da8115eace8577d56ff16cbc14fb446b358cf9d62526a7cf8bb2451a17cea",
+    "chapters/conclusion.tex": "49aea04e665bed5d6b00bfbbdb0fbdf760f22acaed432413ec7c7336da210401",
+    "chapters/introduction.tex": "ece5c85846aabd98edc4af558546727ae520cdd818b131dcec29f69924410fa9",
+    "chapters/methodology.tex": "b22b2ab2e6b926409bac900fe428b03c61646f872db7beac777605c7077fbf29",
+    "chapters/results.tex": "6b2c600bba1cc90d812ff39bded556d1175ef2d444741bca20632861e8d52284",
+    "commands.tex": "645ad0bcc7507c7662598e816d82f3d5643d9157df22f1aae3200739eb02db56",
+    "cover.tex": "44687aad3d43ee8b6a7d2ac6e0b99c86f180ad3cd0f835bb9e4864a26fc28488",
+    "figures/MOA_anova.pdf": "a0ddb8b137295c20e1b5350f5b7744763b6aa66b97738b44ae99765840ae7af3",
+    "frontmatter/abbreviations.tex": "72675305376af0cf53118c13b6454268ca199b24e1034fc58f98616fb47f8c42",
+    "frontmatter/abstract-en.tex": "7414f3b2ed6d73731213a768dfd072abdc984b2dc55917e16ebe43735a647a67",
+    "frontmatter/abstract-vi.tex": "4cdd8840c92230a89bdc7c37bf6c9c830969cb5f245aa104929db45d66e61658",
+    "frontmatter/acknowledgements.tex": "5fefe4f9dea92c7a7cb596d52b30812a68b09d118427e83c9efe9c12e628ee76",
+    "frontmatter/declaration.tex": "456e0c24bb397c2be7e3390ba77739c80f561892fa8d19e09cac5be9ad2ac6b8",
+    "frontmatter/title-page.tex": "b7cef08de4e9370de2884dccdca672cbb36942c6499ec13896127554fd2b6cc4",
+    "logo/logo_hcmus.png": "41fa89bc200c09a1a6483a29b9d828cd8e795b70980d8523158685cefe85d245",
+    "logo/logo_maths.png": "ba71077e774a22a10dcb93c92c4a7a17709906f3b3af82562110cdeaa977dfd1",
+    "main.pdf": "61699d3db0bcbb0d28d20212d132f765834557d23bc0774a28b06e335129b814",
+    "main.tex": "adccba62f458077b5ff3e60ecc556bf38ab79e8b546d08898753907b870e3f26",
+    "style.tex": "cc3a8a133c3b291fb0f40c223c466b9d28e53edfb3fe7de2d68cb96b9c63f9d8",
+    "thesis.cls": "63e89c416c433b2d20efcdf8643f40948fe8aec372ac8ae71975dd06304ce878"
+  },
+  "overlay_sha256": {
+    "unsrtnat.bst": "2b257bc5d35c5716691f67615b3b29cc718d05b6b998f87473c924dec0a652e9",
+    "natbib.sty": "d9b0f6ed58f5c260d2df9435b97da23ca326e3596db8ef0681bbff7a14343603",
+    "bkm-dvipdfm.def": "7a6dbf7216e3abb4a37189b1372a6231fb10ac835d92772fc5b780339249194d",
+    "bookmark.sty": "81cb5aeb52520a14445b3bdd6ee4cd6b4c32404cda6ba3106a9049b9672e7203",
+    "longtable.sty": "2b095549d5702b1bbbacb9a1e78bf79a3ccbf3e055957093473980962a6f5f29"
+  },
+  "archives": {
+    "base": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2025/tlnet-final/",
+    "metadata_digest": "56df038e9070a3d587eeceb5def3f154b2cacccef36d4295bb49e0618977c34a",
+    "packages": {
+      "bookmark": {
+        "revision": "77677",
+        "containersize": "8036",
+        "containerchecksum": "4fc2080a53725707ffeed9d6bae7f7585fe1543925a479fc261be46901e9abf580001cb4ffdbd4c4dd7ff5f6bede1cfc81a900880f9426d165a72f5bb36664ad",
+        "catalogue-license": "lppl1.3c",
+        "catalogue-version": "1.31"
+      },
+      "natbib": {
+        "revision": "77677",
+        "containersize": "16604",
+        "containerchecksum": "c8704de4bbf6981070c9a8cf15aa2d95f6a3571673864e75740079de5dedf6afa87a6eef7ee4704fadb3f6edfabdc765bcd2fd58466dd4a5f86665fa231a1100",
+        "catalogue-license": "lppl",
+        "catalogue-version": "8.31b"
+      }
+    }
+  },
+  "longtable": {
+    "repository": "https://github.com/latex3/latex2e",
+    "revision": "aa504b624100863ec5809a8a0e037521a4cbec11",
+    "version": "2025-12-23 v4.25",
+    "source_sha256": {
+      "longtable.dtx": "fe713463d98bbc421136aabc2ce1d5e5c958dac05638083720a9e98de0a3b583",
+      "tools.ins": "c14189c2c22dc835e8feb229459efb188784057a65958ceb1a3943516ac3b204"
+    },
+    "docstrip_option": "package"
+  }
+}

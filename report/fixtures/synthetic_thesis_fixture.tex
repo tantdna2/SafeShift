@@ -5,12 +5,17 @@
 %   - KHONG PHAI KET QUA NGHIEN CUU SAFESHIFT.
 %   - KHONG PHAI MAU DINH DANG CHINH THUC CUA NHA TRUONG.
 % =============================================================================
-\documentclass[12pt,a4paper,oneside]{report}
-
-\input{../format/preamble}
-
-% Ghi de tieu de dau trang de nhan manh day la fixture tong hop hu cau
-\fancyhead[R]{\footnotesize\color{red!70!black}\textbf{FIXTURE TỔNG HỢP — DỮ LIỆU HƯ CẤU — KHÔNG PHẢI KẾT QUẢ SAFESHIFT}}
+\documentclass{thesis}
+% style.tex loads the pinned upstream longtable v4.25 via the private run overlay.
+\input{style}
+\ThesisSetup{title={Kiểm thử tổng hợp},author={Fixture},degree={Kiểm thử},keywords={synthetic}}
+\setmonofont{Consolas}
+\usepackage{multicol,pgfplots,algorithm,algpseudocode}
+\pgfplotsset{compat=1.18}
+\floatname{algorithm}{Thuật toán}
+\renewcommand{\algorithmicrequire}{\textbf{Đầu vào:}}
+\renewcommand{\algorithmicensure}{\textbf{Đầu ra:}}
+\let\cleardoublepage\clearpage
 
 \begin{document}
 
@@ -115,8 +120,7 @@ Chương này kiểm tra ba thành phần phức tạp thường gặp trong kh�
       ytick={0,20,40,60,80,100},
       grid=both,
       grid style={dashed,gray!35},
-      legend pos=south east,
-      legend style={font=\footnotesize},
+      legend style={at={(0.5,-0.42)},anchor=north,font=\footnotesize},
       label style={font=\small},
       tick label style={font=\footnotesize}
     ]
@@ -133,6 +137,23 @@ Chương này kiểm tra ba thành phần phức tạp thường gặp trong kh�
   \end{tikzpicture}
   \caption{Biểu đồ đường tổng hợp bằng \texttt{pgfplots} minh họa đường cong giả lập theo ngân sách $K_{\text{syn}}$ (toàn bộ điểm dữ liệu là hư cấu, không phải kết quả SafeShift).}
   \label{fig:syn-curve}
+\end{figure}
+
+\section{Sơ đồ thứ tự xử lý tổng hợp}
+Hình~\ref{fig:syn-flow} tách thời điểm chọn hàng đợi và thời điểm chấm.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={draw,align=center,font=\small}]
+\node (buy) at (0,0) {Mua tín hiệu};
+\node (lock) at (3.3,0) {Khóa hàng đợi};
+\node (score) at (6.8,0) {Chấm sau khóa};
+\node (gt) at (6.8,1.3) {GT hư cấu};
+\draw[->] (buy) -- (lock);
+\draw[->] (lock) -- (score);
+\draw[->] (gt) -- (score);
+\end{tikzpicture}
+\caption{Luồng kiểm thử bằng dữ liệu hư cấu. GT chỉ được dùng tại bước chấm.}
+\label{fig:syn-flow}
 \end{figure}
 
 \section{Mã giả tổng hợp bằng \texttt{algorithmicx}}
@@ -240,7 +261,6 @@ Bảng~\ref{tab:syn-long} chứa 46 dòng dữ liệu hoàn toàn hư cấu đư
 \end{longtable}
 \endgroup
 
-\bibliographystyle{ieeetr}
 \bibliography{synthetic_refs}
 
 \end{document}
