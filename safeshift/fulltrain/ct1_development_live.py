@@ -224,7 +224,7 @@ def _phase(phase,cfg,profile,deadline,loaded_fd=None,loaded_by=None):
     common.require_closed_phase(op,'probe')
     if type(loaded_fd) is not int or loaded_fd<3 or loaded_by is None or not time.monotonic()<loaded_by<=deadline:
         raise ValueError('DEVELOPMENT_READY_PIPE')
-    checkpoint=Path(cfg['checkpoint']);driver=gpu_driver.bind(op)
+    checkpoint=Path(cfg['checkpoint']);driver=gpu_driver.bind(op/'worker-driver')
     def before_load():
         common.admit_model_load(op,scratch,loaded_by,limits,driver,source_archives=False)
         memory.check_deadline(loaded_by)

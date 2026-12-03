@@ -188,6 +188,9 @@ class SyntheticComposition(unittest.TestCase):
         receipt=json.loads((Path(cfg['operation'])/'runtime-probe.json').read_bytes())
         self.assertEqual(receipt['images'],1);self.assertEqual(set(receipt['counts']),{'A','D','F'})
         self.assertEqual(receipt['model_calls'],0)
+        # Probe and worker must not publish the same exclusive driver receipt.
+        import inspect
+        self.assertIn("gpu_driver.bind(op/'worker-driver')",inspect.getsource(live._phase))
 
     def test_production_supervisor_composes_commands_ready_pipe_and_export(self):
         from contextlib import nullcontext
