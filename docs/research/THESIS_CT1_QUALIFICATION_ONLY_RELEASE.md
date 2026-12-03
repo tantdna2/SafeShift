@@ -24,6 +24,22 @@ Không phân tán claim qua VM: attempt cố định/exclusive Output chặn rer
 hiện tại; Operator phải kiểm provider/history/Stop Session, không suy từ local pin
 sang exactly-once trên VM khác. Consumed hoặc unknown không có retry authority.
 
+Final-binding R2 dùng rights status đúng đối soát:
+`OWNER_SCOPE_GRANTED_NO_CONCRETE_EXTERNAL_PROHIBITION_ESTABLISHED`, không tự nhận
+legal clearance phổ quát. Operator history chỉ là quan sát cục bộ tin cậy của
+Root: `LOCAL_NEW_RELEASE_NO_PRIOR_CONSUMED_PROVIDER_UNQUERIED`. Trước khi bind,
+Root gắn source/attempt mới cụ thể và xác minh không có local release đã finalized
+hoặc consumption trước đó cho release này; Owner chỉ chạy một lần và Stop Session
+trước collection. Đây không phải kết quả tìm mọi job Kaggle hay distributed lock.
+Receipt metadata chính thức của Root ngày03/12/2026 07:43:44UTC xác minh owner/private
+identity và availability của đúng3 Input `/1` tại thời điểm đó. Không suy từ list
+metadata sang content hashes/VM mount/fit hoặc lịch sử job provider; content vẫn
+phải qua pinned VM gate. Writer không gọi API.
+
+Markdown notebook rẽ nhánh theo pin: absent giữ BLOCKED; bound hiển thị đúng
+qualification-only Owner-run cùng pin, prerequisite exact audit/source binding,
+one-time/Stop Session và VM gates pending. Không mở scope hay bỏ cổng thực thi.
+
 Reuse setup/runtime/wheelhouse/direct VerifiedCheckpoint/Backend/instance ADF,
 supervisor/journal/export R2. Child chỉ setup/probe/worker. Probe trong **cùng job**
 kiểm RAM/storage/ABI/driver/CUDA/processor một ảnh ADF và atomic no-replace trên

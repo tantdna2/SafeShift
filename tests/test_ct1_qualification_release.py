@@ -21,8 +21,8 @@ def synthetic_authority():
         image_sha256=first.image_sha256,case_id=first.case_id,arms=['A','D','F'],jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification',no_retry=True,
         platform='PRIVATE_KAGGLE_OWNER_UI',asset_plan_sha256=sha256(plan),uploaded_asset_images=80)
     evidence={k:dict(status=v,reference='SYNTHETIC_CPU_FIXTURE_NOT_EXTERNAL_EVIDENCE',receipt_sha256='e'*64)
-              for k,v in dict(rights='CLEARED_FOR_PRIVATE_KAGGLE_QUALIFICATION',exact_source_audit='PASS',
-                  owner_run_authority='ONE_JOB_THREE_ADF_CALLS',operator_history='NO_PRIOR_CONSUMED_OR_UNKNOWN').items()}
+              for k,v in dict(rights='OWNER_SCOPE_GRANTED_NO_CONCRETE_EXTERNAL_PROHIBITION_ESTABLISHED',exact_source_audit='PASS',
+                  owner_run_authority='ONE_JOB_THREE_ADF_CALLS',operator_history='LOCAL_NEW_RELEASE_NO_PRIOR_CONSUMED_PROVIDER_UNQUERIED').items()}
     receipt=json_bytes(dict(schema='ct1-qualification-release-v1',attempt_id='ct1-qualification-0123456789ab',scope=scope,evidence=evidence,prior_attempts=[]))
     profile['qualification_release_sha256']=sha256(receipt)
     profile['qualification_scope']='ONE_JOB_FIRST_IMAGE_THREE_ADF_ONLY'
@@ -147,6 +147,37 @@ main(['--mode','qualification','--profile',sys.argv[2],'--cell-started','0'])
                 self.assertEqual(cell['outputs'],[]);self.assertIsNone(cell['execution_count']);compile(''.join(cell['source']),'<qualification>','exec')
         self.assertEqual(raw.count(b"'--mode','qualification'"),1)
         self.assertNotIn(b"'--mode','development'",raw)
+
+    def test_active_and_blocked_build_render_and_unchanged_execution_scope(self):
+        from scripts import build_ct1_qualification_release as builder
+        profile,plan,receipt=synthetic_authority()
+        source_raw=b'# SYNTHETIC SOURCE ONLY\n'
+        profile['source_sha256']={'synthetic.py':sha256(source_raw)}
+        asset=dict(schema='ct1-development-release-v2',source_commit=SOURCE,plan_sha256=sha256(plan),envelope_sha256=profile['envelope_sha256'])
+        with patch.object(builder,'profile_for',side_effect=lambda *a:deepcopy(profile)),patch.object(builder,'git',return_value=source_raw):
+            active=builder.build(SOURCE,asset,plan,self.root/'active',release_raw=receipt)
+            blocked=builder.build(SOURCE,asset,plan,self.root/'blocked')
+        a=json.loads((self.root/'active/SafeShift_CT1_QualificationOnly.ipynb').read_bytes())
+        b=json.loads((self.root/'blocked/SafeShift_CT1_QualificationOnly.ipynb').read_bytes())
+        active_scope=''.join(a['cells'][0]['source']);blocked_scope=''.join(b['cells'][0]['source'])
+        self.assertIn('BOUND_QUALIFICATION_ONLY_RELEASE',active_scope);self.assertIn(sha256(receipt)[:16],active_scope)
+        for text in ('Owner runs once','Stop Session','One job≤5400s','exactly3 A/D/F','exact-source audit','VM gates are pending','No development/retry/continuation/TEST'):
+            self.assertIn(text,active_scope)
+        self.assertNotIn('BLOCKED',active_scope);self.assertNotIn('pin absent',active_scope)
+        self.assertIn('BLOCKED',blocked_scope);self.assertIn('pin absent: do not run/upload',blocked_scope)
+        self.assertEqual(active['plan_sha256'],blocked['plan_sha256'])
+        self.assertEqual((self.root/'active/source/qualification-plan.json').read_bytes(),(self.root/'blocked/source/qualification-plan.json').read_bytes())
+        for index in (2,3):self.assertEqual(a['cells'][index]['source'],b['cells'][index]['source'])
+        self.assertEqual(json.loads(receipt)['scope']['max_calls'],3)
+
+    def test_reconciled_rights_and_local_history_reject_old_overbroad_statuses(self):
+        profile,plan,raw=synthetic_authority();value,_=qual.authority(profile,plan,raw)
+        self.assertEqual(value['evidence']['rights']['status'],'OWNER_SCOPE_GRANTED_NO_CONCRETE_EXTERNAL_PROHIBITION_ESTABLISHED')
+        self.assertEqual(value['evidence']['operator_history']['status'],'LOCAL_NEW_RELEASE_NO_PRIOR_CONSUMED_PROVIDER_UNQUERIED')
+        for key,old in [('rights','CLEARED_FOR_PRIVATE_KAGGLE_QUALIFICATION'),('operator_history','NO_PRIOR_CONSUMED_OR_UNKNOWN')]:
+            altered=json.loads(raw);altered['evidence'][key]['status']=old;new=json_bytes(altered)
+            with self.assertRaisesRegex(PermissionError,'MISSING_EVIDENCE:'+key):
+                qual.authority({**profile,'qualification_release_sha256':sha256(new)},plan,new)
 
     def test_public_main_in_subprocess_composes_supervisor_without_model_calls(self):
         code="""import sys,json,time,os

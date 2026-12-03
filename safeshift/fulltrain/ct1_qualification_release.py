@@ -40,8 +40,8 @@ def authority(profile,plan_raw,receipt_raw):
     evidence=value['evidence']
     if set(evidence)!={'rights','exact_source_audit','owner_run_authority','operator_history'}:
         raise PermissionError('QUALIFICATION_EVIDENCE_SET')
-    for name,status in dict(rights='CLEARED_FOR_PRIVATE_KAGGLE_QUALIFICATION',exact_source_audit='PASS',
-                            owner_run_authority='ONE_JOB_THREE_ADF_CALLS',operator_history='NO_PRIOR_CONSUMED_OR_UNKNOWN').items():
+    for name,status in dict(rights='OWNER_SCOPE_GRANTED_NO_CONCRETE_EXTERNAL_PROHIBITION_ESTABLISHED',exact_source_audit='PASS',
+                            owner_run_authority='ONE_JOB_THREE_ADF_CALLS',operator_history='LOCAL_NEW_RELEASE_NO_PRIOR_CONSUMED_PROVIDER_UNQUERIED').items():
         row=evidence[name]
         if (set(row)!={'status','reference','receipt_sha256'} or row['status']!=status
                 or type(row['reference']) is not str or not row['reference'].strip()

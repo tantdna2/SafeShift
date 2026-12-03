@@ -1,6 +1,7 @@
 """Qualification-only packet; reuses existing opaque assets without image copy."""
 from argparse import ArgumentParser
 import json
+import re
 from pathlib import Path
 from pprint import pformat
 from safeshift.data.saved_reports import json_bytes,sha256,git
@@ -34,7 +35,14 @@ subprocess.run([sys.executable,'-I','-B','-c',child],input=json.dumps([str(repo)
 # Same qualification job: setup/probe (ABI/CUDA/resources/FS) precede load.
 subprocess.run([sys.executable,'-I','-B',str(repo/'scripts/run_ct1_qualification.py'),'--mode','qualification','--profile',str(marker),'--cell-started',str(cell_started)],check=True,timeout=max(.001,cell_started+5400-time.monotonic()))
 """
-    return notebook([('scope','markdown','# CT1 · Qualification only\nPREPARED_CONDITIONAL / BLOCKED. One job≤5400s, first locked image, exactly3 A/D/F calls if gates pass. No development/retry/continuation authority. VM preflight in this same job. Current release pin absent: do not run/upload. GT never attached.\n'),
+    pin=profile.get('qualification_release_sha256')
+    if pin is None:
+        scope='PREPARED_CONDITIONAL / BLOCKED. Current release pin absent: do not run/upload.'
+    else:
+        if type(pin) is not str or not re.fullmatch('[a-f0-9]{64}',pin):raise ValueError('QUALIFICATION_RELEASE_PIN')
+        scope=f'BOUND_QUALIFICATION_ONLY_RELEASE · pin {pin[:16]}. Owner-run qualification-only authorized under the bound exact-source audit and release receipt; verify this exact notebook/source binding before use. Owner runs once, then Stop Session before collection.'
+    scope+=" One job≤5400s inclusive, first locked image, exactly3 A/D/F calls if gates pass. No development/retry/continuation/TEST authority. Same-job VM gates are pending and fail-closed before weights/calls. GT never attached.\n"
+    return notebook([('scope','markdown','# CT1 · Qualification only\n'+scope),
                      ('binding','code',binding),('discovery','code',discovery),('sealed-launch','code',run)])
 
 
