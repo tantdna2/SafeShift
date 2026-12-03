@@ -93,3 +93,26 @@ Skills: experimental-design giữ một ảnh/3call và estimand kỹ thuật; c
 tách metadata/license và rights, count và behavior; peer-review dùng deny/tamper,
 phase/FS-before-load/public subprocess counterexamples; ml-paper-writing ghi
 measured tokenizer/CPU synthetic/inherited audit/unknown VM riêng. Không chọn phương pháp.
+
+## CPU repair sau lỗi Owner version3 — 03/12/2026
+
+Log version3 cho thấy source check PASS rồi discovery checkpoint dừng trước
+job journal/setup/probe/load: Input checkpoint `/1` có đúng16 tệp dưới revision
+`0c351dd01ed87e9c1b53cbc748cba10e6187ff3b/`, không có sidecar local
+`checkpoint-receipt.json`. Không cần tạo receipt giả hoặc upload lại weights.
+`ct1_development_live.checkpoint_input` nay dùng enumeration mount có giới hạn
+và kiểm alias để nhận một snapshot exact-revision duy nhất ở flat hoặc
+`datasets/<account>/<slug>/`. Metadata được kiểm đủ inventory/size/hash bằng
+`qwen.verify_snapshot(weights=False, permit_unread_weights=True)`; nếu receipt
+lịch sử có mặt thì vẫn phải khớp đầy đủ và đúng parent của snapshot.
+Discovery không xác nhận bytes của weights: cổng `VerifiedCheckpoint` tại loader
+vẫn hash các shard và giữ descriptor/custody trước materialization, không đổi.
+
+Tests `test_ct1_checkpoint_input.py` chỉ dùng snapshot16-file tổng hợp nhỏ,
+bao gồm layout thật, ambiguity, alias/junction/hardlink, sai revision/metadata,
+receipt mismatch, shard corruption và marker của các Input khác ở namespace nested.
+Đây là CPU candidate, chưa phải live/VM/model PASS. Source thay đổi cần audit và
+binding kỹ thuật mới; không sửa packet/receipt/notebook đã phát hành hoặc cấp quyền
+rerun từ bản sửa. Version3 thất bại trước model không hoàn lại provider job;
+version2 CANCEL_ACKNOWLEDGED, ai hủy và VM call count ngoài evidence vẫn UNKNOWN.
+Giữ mọi lịch sử và quota, không tự dùng attempt cũ hay chạy job tiếp theo.

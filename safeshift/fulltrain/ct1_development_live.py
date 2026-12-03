@@ -363,18 +363,37 @@ def _supervise(cfg,profile,cell_started,*,launcher='scripts/run_ct1_development.
 
 
 def checkpoint_input(input_root,repo):
-    """Validate the reused checkpoint receipt; weight hashing stays at load."""
-    from safeshift.evaluation.ct1_development_release import unique_marker
+    """Find one pinned snapshot in flat/account-qualified Inputs, without a local sidecar.
+
+    A historical receipt is checked if present, but is never manufactured or used
+    as proof of current shard bytes. Full weight hashing stays at native load.
+    """
+    from safeshift.candidates.train_inputs import mounts
+    from safeshift.candidates.source import snapshot_stat
     from safeshift.fulltrain import qwen
     from safeshift.ct1_pilot import read_regular
-    marker=unique_marker(input_root,'checkpoint-receipt.json')
-    safe(marker.parent,marker.name)
-    receipt=strict_json(read_regular(marker,16384));pin=qwen.reference(repo)
-    expected={r['path']:r.get('sha256',r['expected_hash']) for r in pin['snapshot_files']}
-    if receipt!={'deserialized_weights':False,'files':expected,'model':pin['model'],'weight_bytes_verified':True}:
-        raise ValueError('DEVELOPMENT_CHECKPOINT_RECEIPT')
-    snapshot=safe(marker.parent,pin['model']['revision'])
-    if not snapshot.is_dir():raise ValueError('DEVELOPMENT_CHECKPOINT_DIRECTORY')
+    base=Path(input_root).absolute();pin=qwen.reference(repo)
+    candidates=[];markers=[]
+    # Reuse existing bounded mount enumeration with the older direct reader's
+    # layout: input/<slug> or input/datasets/<account>/<slug>.
+    for parent in (base,*base.parents):snapshot_stat(parent,directory=True)
+    for folder in (base,*mounts(base)):
+        for parent in (folder,*folder.parents):snapshot_stat(parent,directory=True)
+        snapshot=safe(folder,pin['model']['revision'])
+        if snapshot.exists():candidates.append(snapshot)
+        marker=safe(folder,'checkpoint-receipt.json')
+        if marker.exists():markers.append(marker)
+    if len(markers)>1:raise ValueError('DUPLICATE_CHECKPOINT_RECEIPT')
+    if markers:
+        marker=markers[0];receipt=strict_json(read_regular(marker,16384))
+        expected={r['path']:r.get('sha256',r['expected_hash']) for r in pin['snapshot_files']}
+        if receipt!={'deserialized_weights':False,'files':expected,'model':pin['model'],'weight_bytes_verified':True}:
+            raise ValueError('DEVELOPMENT_CHECKPOINT_RECEIPT')
+        if not (marker.parent/pin['model']['revision']).is_dir():
+            raise ValueError('DEVELOPMENT_CHECKPOINT_DIRECTORY')
+    if len(candidates)!=1:raise ValueError('MISSING_OR_DUPLICATE_CHECKPOINT_SNAPSHOT')
+    snapshot=candidates[0]
+    if markers and snapshot.parent!=markers[0].parent:raise ValueError('DEVELOPMENT_CHECKPOINT_RECEIPT')
     qwen.verify_snapshot(snapshot,repo=repo,weights=False,permit_unread_weights=True)
     return snapshot
 
