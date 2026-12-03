@@ -1,0 +1,29 @@
+{
+  "cpu_preflight": "PASS_HASH_IMPORT_CLOSURE_ONLY",
+  "envelope_sha256": "a07c16d6065cb770f278172aa121d3b93b564ed23d2528300377f5e18a0b76ae",
+  "native_calls": 0,
+  "notebooks": [
+    {
+      "path": "notebooks/SafeShift_CT1_Development80_continuation.ipynb",
+      "sha256": "bfc8030c335722c956eceaf43594b5680062bf7caa5556787cd1fdb4fc8cabf3"
+    },
+    {
+      "path": "notebooks/SafeShift_CT1_Development80_development.ipynb",
+      "sha256": "81a7a1b42283d7f982ecb2da1c9dbe98d1fa77bb7db3295596799cbe5e052426"
+    },
+    {
+      "path": "notebooks/SafeShift_CT1_Development80_preflight.ipynb",
+      "sha256": "32a6c7b9f01f3e333c46488df29985406db7940042cbaab37dc199f3dd799b81"
+    },
+    {
+      "path": "notebooks/SafeShift_CT1_Development80_qualification.ipynb",
+      "sha256": "67abd993df68557c70f189d7feefadc650352e8b21405d182ba06e03257437c1"
+    }
+  ],
+  "plan_sha256": "495940b3adae86e4f8f37938b634004393b7172ac83985d9f7600dc1fb06d6d7",
+  "profile_sha256": "2afb903a1e03dc1eb5966eaa3384e3544f7dfe25441be3384455fa552655f976",
+  "release": "NOT_GRANTED",
+  "schema": "ct1-development-notebook-binding-v2",
+  "source_commit": "239ae746b695678c8e00f5d41251713d6068ed0d",
+  "source_file_count": 290
+}
