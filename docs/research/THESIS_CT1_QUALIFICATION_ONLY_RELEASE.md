@@ -10,7 +10,9 @@ config/private image/scratch. Notebook chứa profile byte-pinned; profile chỉ
 `qualification_release_sha256` sau khi Root xác minh quyền thực và audit đúng
 source. Receipt niêm phong source/plan/envelope/implementation/ảnh đầu/arms/
 attempt cố định/1job/3calls/5400s/4job campaign và chứng từ rights, exact audit,
-Owner authority, lịch sử không consumed/unknown. Không dùng bool/env/old grant.
+Owner authority, lịch sử không consumed/unknown. Rights phải bao phủ80 assets
+được upload theo asset-plan, private Kaggle Owner UI; inference vẫn chỉ một ảnh.
+Không dùng bool/env/old grant.
 Hash ràng buộc bytes, không tự xác thực quyền pháp lý: Root phải kiểm chứng
 references và SHA của chứng từ ngoài trước khi gọi builder với receipt đã duyệt.
 Builder không ký hay tạo receipt phê duyệt. Gói hiện tại pin=null, BLOCKED.

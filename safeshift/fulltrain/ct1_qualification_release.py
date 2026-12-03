@@ -29,7 +29,8 @@ def authority(profile,plan_raw,receipt_raw):
     scope=dict(source_commit=profile['source_commit'],plan_sha256=profile['plan_sha256'],
         implementation_sha256=profile['implementation_sha256'],envelope_sha256=profile['envelope_sha256'],
         image_sha256=slots[0].image_sha256,case_id=slots[0].case_id,arms=['A','D','F'],
-        jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification')
+        jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification',
+        platform='PRIVATE_KAGGLE_OWNER_UI',asset_plan_sha256=profile['asset_binding']['plan_sha256'],uploaded_asset_images=80)
     if (set(value)!={'schema','attempt_id','scope','evidence','prior_attempts'}
             or value['schema']!='ct1-qualification-release-v1' or value['scope']!=scope
             or not re.fullmatch(r'ct1-qualification-[a-f0-9]{12}',value['attempt_id'])

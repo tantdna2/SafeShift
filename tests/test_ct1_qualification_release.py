@@ -14,10 +14,12 @@ from tests.test_ct1_successor import panel_fixture,SOURCE,ROOT
 
 
 def synthetic_authority():
-    plan,_=panel_fixture();profile=dict(source_commit=SOURCE,plan_sha256=sha256(plan),implementation_sha256='c'*64,envelope_sha256='d'*64)
+    plan,_=panel_fixture();profile=dict(source_commit=SOURCE,plan_sha256=sha256(plan),implementation_sha256='c'*64,envelope_sha256='d'*64,
+                                      asset_binding={'plan_sha256':sha256(plan)})
     first=live.admit(plan,plan_sha256=sha256(plan),source_commit=SOURCE)[0]
     scope=dict(source_commit=SOURCE,plan_sha256=sha256(plan),implementation_sha256='c'*64,envelope_sha256='d'*64,
-        image_sha256=first.image_sha256,case_id=first.case_id,arms=['A','D','F'],jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification')
+        image_sha256=first.image_sha256,case_id=first.case_id,arms=['A','D','F'],jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification',
+        platform='PRIVATE_KAGGLE_OWNER_UI',asset_plan_sha256=sha256(plan),uploaded_asset_images=80)
     evidence={k:dict(status=v,reference='SYNTHETIC_CPU_FIXTURE_NOT_EXTERNAL_EVIDENCE',receipt_sha256='e'*64)
               for k,v in dict(rights='CLEARED_FOR_PRIVATE_KAGGLE_QUALIFICATION',exact_source_audit='PASS',
                   owner_run_authority='ONE_JOB_THREE_ADF_CALLS',operator_history='NO_PRIOR_CONSUMED_OR_UNKNOWN').items()}
