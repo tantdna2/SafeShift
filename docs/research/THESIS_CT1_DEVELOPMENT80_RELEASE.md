@@ -52,6 +52,19 @@ four-job admission remain required before these notebooks can run models. The
 closed entry is tested, not represented as an implemented live launcher. Old
 Pilot48 grants and synthetic journal bindings cannot authorize this route.
 
+Recovery adds prospective controls in `fulltrain/ct1_development_controller.py`:
+inclusive notebook-start deadlines, create-only four-job reservations with
+separate measured closure, unknown-producer fencing, one-based pending-only
+selection, conservative pre-prepare call intents, existing process-group
+supervision, CPU processor parity and an internal per-call watchdog/raw writer.
+These are building blocks only. They are not wired to a complete native
+setup/probe/load/worker/export/restore adapter, and no current grant is accepted.
+The existing packet remains bound to its original source commit; this added
+module is not silently represented as present in that packet. Synthetic CPU
+tests of controls do not close the nine live-composition gaps or independently
+audit the new source. A later packet must explicitly bind completed code and
+an unchanged cohort before any release-readiness claim.
+
 Offline qualification reuses `qwen.native_setup`, frozen A/D/F prompts and the
 same `apply_chat_template` arguments as `ct1_native.prepare`, recording CPU tensor
 shapes, visual/text tokens, context and768 output cap, metadata/source SHA and
