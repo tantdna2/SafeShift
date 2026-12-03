@@ -1,0 +1,22 @@
+{
+  "attempt_candidate": "ct1-qualification-29f057ed9260",
+  "dataset_sources": [
+    "nguynanhtn/ct1-qualification-source-20261203/4",
+    "nguynanhtn/ct1-development80-assets-20261203/1",
+    "nguynanhtn/ct1-qwen-checkpoint/1",
+    "nguynanhtn/ct1-qwen-software/1",
+    "nguynanhtn/ct1-qwen-cpu-runtime/1"
+  ],
+  "history_sha256": "f247f08c90a9ae9ef51553a6fb0667156f936826bc4d2222f1a1db0f7f139aa1",
+  "notebook": "notebooks/SafeShift_CT1_QualificationDeadlineRepairV4.ipynb",
+  "notebook_sha256": "ee0083d1a78113b167f008e63e10a6255911c268e8dcf65c3ba7874565c21f06",
+  "plan_sha256": "4926842ce0183fbb03a66ddd4e7e62894251dd36b29e9bda543805114f79eec6",
+  "profile_binding_sha256": "d535a30244295bdfcbd0d59638caf9f8733aae23d7aaad13ba4c5c4afcc09a52",
+  "profile_sha256": "5d872bdac675c1083887e8d12f10fc4461a4bc6b3a1f0233095b7bc704246eb0",
+  "release": "CONDITIONAL_UNAPPROVED_PENDING_INDEPENDENT_AUDIT",
+  "release_pin": null,
+  "schema": "ct1-qualification-conditional-notebook-binding-v4",
+  "source_commit": "47b9448498299722e05d62096fc9f34006c7865c",
+  "source_files": 307,
+  "writer_session": "1cf91154-82f6-4584-b546-e22db03b8610"
+}
