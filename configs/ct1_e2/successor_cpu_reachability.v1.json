@@ -3,8 +3,8 @@
   "status": "SYNTHETIC_REACHABILITY_VERIFIED_NOT_REAL_IMAGE_EFFICACY",
   "fixture_sha256": "412748ec4036924e9d18e168b7b893308978e043c7b85d95610be4b60b205b0a",
   "code_hashes": {
-    "safeshift/evaluation/ct1_successor.py": "ade671d0670288df0f0435a9363d2a7e5a9ece3f530949935b7c1aa736168864",
-    "safeshift/evaluation/ct1_successor_contract.py": "43960d38024a7ce1255f48a5c7c8da93b9bd3bb09d2aaaf99482b381222cee04"
+    "safeshift/evaluation/ct1_successor.py": "1b8e22ed55e33ac4f632eb66b63f25b3512faf53b74eac6c6ae644d1c92c14e3",
+    "safeshift/evaluation/ct1_successor_contract.py": "67c0c90934cfdc7df9f5f5c35ccd9dad0c7469fd3638550e7c63e12386864e1a"
   },
   "valid_packets": 137,
   "rule_paths": 19,

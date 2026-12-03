@@ -31,6 +31,18 @@ gọi lại; reconstruct đọc raw, không tin kết quả parse đã lưu. Reh
 CPU synthetic có tên rõ, không production predictor. Continuation kiểm archive/
 source/plan/hash và destination exclusive; không chuyển grant Pilot48.
 
+Revision sau audit Neon R1 sửa partial0/1-slot restore qua staging (32 MiB,
+regular ZIP, binding sáu trường trước extract), tái tạo đúng240 thư mục trống
+và chỉ công bố sau reconstruct. Jobs là chuỗi `jobs/001.json`…`004.json`
+append-only có prefix hash; không khai trước job tương lai. Orphan pending đúng
+regex giữ bytes, consumed/TECHNICAL_ERROR, không retry. `identity`, `slot_state`
+là API đọc; result/memory thiếu raw và raw cùng call-failure bị từ chối.
+Telemetry tùy chọn ghi diagnostic riêng; cleanup lỗi dừng controller, giữ raw.
+CPU producer có begin/end và snapshot chunks; producer bận/unknown chặn export/
+continuation. Đây là closure của callback synchronous, không biên bản process
+live; `supervised_stability` kiểm receipt supervisor thật, gắn binding và dùng
+primitive `stability` cũ, không tạo receipt hoặc grant.
+
 `ct1_successor_native` giữ nguyên Backend/checkpoint/load/generate, thay duy
 nhất instance prompts ADF sau kiểm hash. A là C1 nguyên byte; D có checklist,
 F chỉ pixels/schema hữu hạn. Probe ADF riêng kiểm token envelope80 cases khi
@@ -43,8 +55,9 @@ Tái lập từ repo root, process TEMP/TMP/TMPDIR/cache ghim D theo AGENTS:
 
 ```console
 python -B -m unittest tests.test_ct1_successor tests.test_ct1_successor_preparation -v
+python -B -m unittest tests.test_ct1_successor_revision -v
 python -B -m unittest tests.test_ct1_e2 tests.test_ct1_coverage -v
-python -B -m scripts.build_ct1_successor_notebook --commit aa3ad8b3fc1ea9c11984dfe136fc08a341ecf99f --check
+python -B -m scripts.build_ct1_successor_notebook --commit <profile.source_commit> --check
 python -B -m scripts.replay_ct1_successor --plan <synthetic_plan> --ledger <synthetic_ledger> --plan-sha256 <sha> --ledger-sha256 <sha> --source-commit <source_commit>
 ```
 
@@ -56,10 +69,12 @@ project import, rồi dùng sealed in-memory source loader, chặn module chưa 
 Notebook tự tìm checkout từ cwd/parents, không cần sửa cell/path hoặc private
 artifact. Đây là preflight chỉ đọc, không launcher Kaggle hay READY_FOR_GPU.
 
-Notebook bàn giao khóa source `aa3ad8b3fc1ea9c11984dfe136fc08a341ecf99f`
-(251 file); commit notebook tiếp theo chỉ thêm notebook, test custody và hướng
-dẫn, không đổi source runtime. CPU đã kiểm reproducible `--check`, compile/
-outputs rỗng và child isolated từ profile thật. Replay public đủ80/240 chứng
+Notebook R1 gắn source `aa3ad8b` đã được thay bằng notebook R2 ở commit riêng;
+source mới nằm trong `profile.source_commit`. Inventory253 file bắt buộc được
+khóa trong implementation freeze, gồm config Qwen3 và relative import closure;
+public preflight từ chối khóa thừa, thiếu inventory, path alias và sai kiểu/hash.
+Reproducible `--check`, compile/outputs rỗng và child isolated được ghi trong
+receipt đúng source; PREPARED_NOT_RUN không là native compatibility. Replay public đủ80/240 chứng
 minh P02/P03 khác R01, cùng PPE/hành vi01; 137 packet hợp lệ,13 INVALID,
 8 replay và6 guardrail là nghĩa vụ synthetic, không là cỡ mẫu thực nghiệm.
 

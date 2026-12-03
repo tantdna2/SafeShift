@@ -11,7 +11,9 @@
     "configs/pilot/classification_c1.txt": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3",
     "configs/ct1_e2/successor_spec_freeze.v2.json": "be8f4f67b2c7c49cf295ecb1634031d00c6c8dc300742d9e27891161d8ea5363",
     "configs/ct1_e2/successor_direct.v2.txt": "c8996335d5094be3bbedea64026b6c65cdfbc8126dbf3fd394e3c051eae84d70",
-    "configs/ct1_e2/successor_facts_prompt.v2.txt": "0eb98dc6619050da63817165449093b4435e8389b6109edaa357a4b71293eae1"
+    "configs/ct1_e2/successor_facts_prompt.v2.txt": "0eb98dc6619050da63817165449093b4435e8389b6109edaa357a4b71293eae1",
+    "configs/ct1_e2/successor_source_inventory.v2.json": "dfc350928428e303903e43caad0b7a46cb9aeb027156cbe017f9ecf670271a06",
+    "configs/fulltrain/qwen3.json": "b8b53365f11771300e6f4e39fc46a4f374a527ae40f81e15e16d8f2fc16c0d53"
   },
   "prompts": {
     "A": {

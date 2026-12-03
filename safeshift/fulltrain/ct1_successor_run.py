@@ -6,18 +6,28 @@ job-owned, single-writer, and must be quiescent before reconstruction/export.
 
 from dataclasses import asdict
 from pathlib import Path
+import re
+import tempfile
 import time
+from uuid import uuid4
 from zipfile import ZipFile
 
 from safeshift.data.saved_reports import checked, json_bytes, sha256
 from safeshift.evaluation.ct1_successor import _plan_slots, _replay_slot, lock_panel
 from safeshift.evaluation.ct1_successor_contract import checked_contract
 from safeshift.evaluation.ct1_e2 import _jobs
-from safeshift.fulltrain.ct1_run import publish_slot, publish_optional_memory, read_controller_record, read_sealed, stability
+from safeshift.fulltrain.ct1_run import publish_slot, publish_optional_memory, read_controller_record, read_sealed, stability, IMAGE_BYTES
+from safeshift.ct1_pilot import read_regular
 from safeshift.fulltrain.qwen_semantics import strict_json, fields
-from safeshift.pilot.artifacts import safe, write_bytes, export as archive_export, verify_archive, import_archive
+from safeshift.pilot.artifacts import safe, write_bytes, export as archive_export, verify_archive
 
 RECORDS = {"intent.json", "tokens.json", "raw.json", "result.json", "failure.json", "memory.json"}
+PENDING = re.compile(r'\.(intent|tokens|raw|result|failure|memory)\.json\.[a-f0-9]{32}\.pending')
+HEX = re.compile(r'[a-f0-9]{64}')
+
+
+class OptionalTelemetryError(RuntimeError):
+    """Completed generation survives optional telemetry failure."""
 
 
 def require_native_release():
@@ -47,12 +57,110 @@ def initialize(root, plan_raw, *, plan_sha256, source_commit):
 
 def _binding(root):
     value = strict_json(read_controller_record(root, "binding.json"))
+    _validate_binding(value)
+    plan = read_sealed(safe(root, "plan.json"), value["plan_sha256"], 65536)
+    return value, plan, admit(plan, plan_sha256=value["plan_sha256"], source_commit=value["source_commit"])
+
+
+def _validate_binding(value):
     fields(value, {"schema", "source_commit", "plan_sha256", "implementation_sha256", "route", "native"})
     if (value["schema"] != "ct1-successor-80-adf-v1" or value["implementation_sha256"] != checked_contract().implementation_sha256
             or value["route"] != "SYNTHETIC_CPU_REHEARSAL" or value["native"] != "NOT_GRANTED"):
         raise ValueError("SUCCESSOR_JOURNAL_BINDING")
-    plan = read_sealed(safe(root, "plan.json"), value["plan_sha256"], 65536)
-    return value, plan, admit(plan, plan_sha256=value["plan_sha256"], source_commit=value["source_commit"])
+    if (type(value['plan_sha256']) is not str or not HEX.fullmatch(value['plan_sha256'])
+            or type(value['source_commit']) is not str or not re.fullmatch('[a-f0-9]{40}',value['source_commit'])):
+        raise ValueError('SUCCESSOR_BINDING_LOCKS')
+
+
+def identity(root):
+    return dict(_binding(Path(root))[0])
+
+
+def _job_rows(root):
+    directory=safe(root,'jobs')
+    if not directory.exists():return []
+    names=sorted(p.name for p in directory.iterdir())
+    if names != [f'{i:03}.json' for i in range(1,len(names)+1)] or len(names)>4:
+        raise ValueError('SUCCESSOR_JOBS_PARTIAL_OR_NONPREFIX')
+    rows=[];previous=None
+    for name in names:
+        raw=read_controller_record(directory,name);record=strict_json(raw)
+        fields(record,{'previous_sha256','job'})
+        if record['previous_sha256']!=previous:raise ValueError('SUCCESSOR_JOB_CHAIN')
+        rows.append(record['job']);previous=sha256(raw)
+    _jobs(rows)
+    return rows
+
+
+def append_jobs(root, rows):
+    """Commit only a measured/current attempt; future jobs are never predeclared.
+
+    Atomic publication leaves a pending file on a crash. Such a partial job is
+    unknown cost and blocks continuation, rather than disappearing from totals.
+    """
+    root=Path(root);producer_stability(root)
+    if (root/'checksums.json').exists():raise ValueError('SUCCESSOR_SEALED_JOURNAL_RESTORE_REQUIRED')
+    old=_job_rows(root);_jobs(rows)
+    if rows[:len(old)]!=old or len(rows) not in (len(old),len(old)+1):
+        raise ValueError('SUCCESSOR_JOBS_IMMUTABLE_PREFIX')
+    if len(rows)==len(old):return
+    if old:
+        for slot in _binding(root)[2]:
+            sample=safe(root,f'calls/{slot.ordinal:03}')
+            if any(PENDING.fullmatch(p.name) for p in sample.iterdir()) and not (sample/'intent.json').exists():
+                claim=safe(root,f'claims/{slot.ordinal:03}.json')
+                if not claim.exists():publish_slot(claim,{'attempt_id':old[-1]['attempt_id'],'identity':asdict(slot)})
+    directory=safe(root,'jobs');directory.mkdir(exist_ok=True)
+    previous=sha256(read_controller_record(directory,f'{len(old):03}.json')) if old else None
+    publish_slot(directory/f'{len(rows):03}.json',{'previous_sha256':previous,'job':rows[-1]})
+
+
+def _snapshot(root):
+    return {p.relative_to(root).as_posix():sha256(read_controller_record(p.parent,p.name))
+            for folder in ('calls','jobs','claims','diagnostics') if (root/folder).exists()
+            for p in (root/folder).rglob('*') if p.is_file()}
+
+
+def producer_stability(root):
+    """CPU callbacks close synchronously; this is never a native process receipt.
+
+    A missing end (busy callback or crashed/unknown producer) blocks export and
+    continuation. Finalized records commit an immutable prefix of actual files.
+    """
+    root=Path(root);binding=sha256(read_controller_record(root,'binding.json'))
+    directory=safe(root,'producers')
+    if not directory.exists():return {'route':'SYNTHETIC_CPU_REHEARSAL','status':'QUIESCENT_NO_PRODUCER'}
+    for run in directory.iterdir():
+        if not re.fullmatch('[0-9a-f]{32}',run.name) or not run.is_dir():raise ValueError('SUCCESSOR_PRODUCER_MEMBERSHIP')
+        if {p.name for p in run.iterdir()}!={'begin.json','end.json','snapshot'}:raise ValueError('SUCCESSOR_PRODUCER_BUSY_OR_UNKNOWN')
+        begin=strict_json(read_controller_record(run,'begin.json'));end=strict_json(read_controller_record(run,'end.json'))
+        fields(begin,{'binding_sha256','attempt_id','route'});fields(end,{'begin_sha256','status','snapshot_chunks'})
+        if (begin['binding_sha256']!=binding or begin['route']!='SYNTHETIC_CPU_REHEARSAL'
+                or end['begin_sha256']!=sha256(read_controller_record(run,'begin.json'))
+                or end['status']!='SYNCHRONOUS_CALLBACK_RETURNED'):
+            raise ValueError('SUCCESSOR_PRODUCER_CLOSURE')
+        if {p.name for p in (run/'snapshot').iterdir()}!={Path(p).name for p in end['snapshot_chunks']}:
+            raise ValueError('SUCCESSOR_SNAPSHOT_MEMBERSHIP')
+        for chunk,digest in end['snapshot_chunks'].items():
+            raw=checked(read_controller_record(run,chunk),digest)
+            for name,file_digest in strict_json(raw).items():
+                checked(read_controller_record(safe(root,name).parent,Path(name).name),file_digest)
+    return {'route':'SYNTHETIC_CPU_REHEARSAL','status':'SYNCHRONOUS_CALLBACKS_CLOSED'}
+
+
+def supervised_stability(root, read_receipt):
+    """Validate actual supervisor evidence, separately from CPU callback closure.
+
+    The supervisor must bind its receipt set to this journal identity. This
+    function does not create receipts or grant a live route.
+    """
+    binding=read_controller_record(Path(root),'binding.json')
+    lock=strict_json(read_receipt('successor-identity.json'))
+    fields(lock,{'binding_sha256','receipt_sha256'})
+    if lock['binding_sha256']!=sha256(binding):raise ValueError('SUCCESSOR_SUPERVISOR_IDENTITY')
+    result=stability(read_receipt)
+    if result['process_receipts_sha256']!=lock['receipt_sha256']:raise ValueError('SUCCESSOR_SUPERVISOR_RECEIPTS')
+    return result
 
 
 def _tokens(tokens):
@@ -68,13 +176,27 @@ def _tokens(tokens):
 
 def _row(root, slot, jobs):
     sample = safe(root, f"calls/{slot.ordinal:03}")
+    for member in sample.iterdir():
+        read_controller_record(sample,member.name)  # Includes forensic partials; never follow aliases/directories.
     names = {p.name for p in sample.iterdir()}
     # Orphan .pending names remain forensic evidence and permanently consume this slot.
-    if any(name not in RECORDS and not (name.startswith('.') and name.endswith('.pending')) for name in names):
+    if any(name not in RECORDS and not PENDING.fullmatch(name) for name in names):
         raise ValueError("SUCCESSOR_SLOT_MEMBERSHIP")
     if not names:return None
+    if {'result.json','memory.json'} & names and 'raw.json' not in names:raise ValueError('SUCCESSOR_RESULT_OR_MEMORY_WITHOUT_RAW')
+    if 'failure.json' in names and 'raw.json' in names:raise ValueError('SUCCESSOR_FAILURE_WITH_RAW')
     if "intent.json" not in names:
-        raise ValueError("SUCCESSOR_ORPHAN_PENDING_UNCERTAIN_NO_RETRY")
+        if any(name in RECORDS for name in names) or not jobs:raise ValueError('SUCCESSOR_UNBOUND_RECORD')
+        claim=safe(root,f'claims/{slot.ordinal:03}.json')
+        attempt=next(reversed(jobs))
+        if claim.exists():
+            bound=strict_json(read_controller_record(claim.parent,claim.name));fields(bound,{'identity','attempt_id'})
+            if bound['identity']!=asdict(slot):raise ValueError('SUCCESSOR_ORPHAN_IDENTITY')
+            attempt=bound['attempt_id']
+        row=dict(identity=asdict(slot),attempt_id=attempt,acquisition='TECHNICAL_ERROR',intent=True,consumed=True,
+                 raw_text=None,raw_sha256=None,error='UNCERTAIN_ORPHAN_PENDING_NO_RETRY',cost=None)
+        _replay_slot(slot,row,jobs,checked_contract())
+        return row
     intent = strict_json(read_controller_record(sample, "intent.json"))
     fields(intent, {"identity", "attempt_id", "detail"})
     if json_bytes(intent["identity"]) != json_bytes(asdict(slot)) or intent["attempt_id"] not in jobs:
@@ -107,12 +229,18 @@ def _row(root, slot, jobs):
 
 def reconstruct(root):
     root = Path(root);binding, plan, slots = _binding(root)
-    rows = strict_json(read_controller_record(root, "jobs.json"));jobs = _jobs(rows)
+    rows = _job_rows(root);jobs = _jobs(rows)
     expected = {f"{s.ordinal:03}" for s in slots}
     if {p.name for p in safe(root, 'calls').iterdir()} != expected:raise ValueError("SUCCESSOR_240_SLOT_DIRECTORIES")
     records = [r for s in slots if (r := _row(root,s,jobs)) is not None]
     ledger = json_bytes({"plan_sha256": binding["plan_sha256"], "jobs": rows, "records": records})
     return lock_panel(plan, ledger, plan_sha256=binding["plan_sha256"], ledger_sha256=sha256(ledger), source_commit=binding["source_commit"])
+
+
+def slot_state(root, ordinal):
+    if type(ordinal) is not int or not 1<=ordinal<=240:raise ValueError('SUCCESSOR_SLOT_ORDINAL')
+    root=Path(root);slot=_binding(root)[2][ordinal-1]
+    return _replay_slot(slot,_row(root,slot,_jobs(_job_rows(root))),_jobs(_job_rows(root)),checked_contract())[0]
 
 
 def rehearse(root, synthetic_call, *, attempt_id, jobs, deadline):
@@ -125,12 +253,29 @@ def rehearse(root, synthetic_call, *, attempt_id, jobs, deadline):
 
 
 def _drive(root, call, *, attempt_id, jobs, deadline, after_slot=None):
+    root=Path(root);producer_stability(root)
+    jobmap=_jobs(jobs)
+    if (attempt_id not in jobmap or attempt_id != jobs[-1]['attempt_id']
+            or jobmap[attempt_id].phase=='qualification'):raise ValueError('SUCCESSOR_ATTEMPT')
+    if (root/'checksums.json').exists():raise ValueError('SUCCESSOR_SEALED_JOURNAL_RESTORE_REQUIRED')
+    append_jobs(root,jobs)
+    run=safe(root,'producers/'+uuid4().hex);run.mkdir(parents=True)
+    publish_slot(run/'begin.json',{'binding_sha256':sha256(read_controller_record(root,'binding.json')),
+                                 'attempt_id':attempt_id,'route':'SYNTHETIC_CPU_REHEARSAL'})
+    try:
+        return _drive_slots(root,call,attempt_id=attempt_id,jobs=jobs,deadline=deadline,after_slot=after_slot)
+    finally:
+        snapshot=sorted(_snapshot(root).items());chunks={};(run/'snapshot').mkdir()
+        for offset in range(0,len(snapshot),128):
+            name=f'snapshot/{offset//128:03}.json';publish_slot(run/name,dict(snapshot[offset:offset+128]))
+            chunks[name]=sha256(read_controller_record(run,name))
+        publish_slot(run/'end.json',{'begin_sha256':sha256(read_controller_record(run,'begin.json')),
+                                    'status':'SYNCHRONOUS_CALLBACK_RETURNED','snapshot_chunks':chunks})
+
+
+def _drive_slots(root, call, *, attempt_id, jobs, deadline, after_slot=None):
     root = Path(root);_, _, slots = _binding(root);jobmap=_jobs(jobs)
     if attempt_id not in jobmap or jobmap[attempt_id].phase == "qualification":raise ValueError("SUCCESSOR_ATTEMPT")
-    jobs_raw=json_bytes(jobs)
-    if (root/'jobs.json').exists():
-        checked(read_controller_record(root,'jobs.json'),sha256(jobs_raw))
-    else:publish_slot(root/'jobs.json',jobs)
     for slot in slots:
         sample=safe(root,f'calls/{slot.ordinal:03}')
         if list(sample.iterdir()):
@@ -143,6 +288,8 @@ def _drive(root, call, *, attempt_id, jobs, deadline, after_slot=None):
             if not (sample/'intent.json').exists():raise ValueError('SUCCESSOR_INTENT_REQUIRED')
             _tokens(detail);publish_slot(sample/'tokens.json',detail)
         try:
+            claim=safe(root,f'claims/{slot.ordinal:03}.json')
+            if not claim.exists():publish_slot(claim,{'attempt_id':attempt_id,'identity':asdict(slot)})
             raw=call(slot,begin,record_tokens)
             if not (sample/'intent.json').exists() or not (sample/'tokens.json').exists():raise ValueError('SUCCESSOR_RAW_PRECONDITIONS')
             fields(raw,{'raw_text','cost'})
@@ -151,38 +298,80 @@ def _drive(root, call, *, attempt_id, jobs, deadline, after_slot=None):
             row=_row(root,slot,jobmap)
             stage,_=_replay_slot(slot,row,jobmap,checked_contract())
             publish_slot(sample/'result.json',{'status':stage.status,'raw_sha256':stage.raw_sha256})
-            if after_slot is not None:after_slot(sample)
         except Exception as error:
             # Before-intent failure is also fenced, not silently reattempted.
             if not (sample/'intent.json').exists():begin({'pre_call_failure':True})
-            publish_slot(sample/'failure.json',{'type':type(error).__name__,'message':str(error)[:1000],'automatic_retry':False})
+            if not (sample/'raw.json').exists():
+                publish_slot(sample/'failure.json',{'type':type(error).__name__,'message':str(error)[:1000],'automatic_retry':False})
+            else:
+                _diagnostic(root,slot,attempt_id,'POST_RAW_FAILURE',error)
             raise
+        if after_slot is not None:
+            try:after_slot(sample)
+            except OptionalTelemetryError as error:
+                _diagnostic(root,slot,attempt_id,'OPTIONAL_TELEMETRY',error)
+            except Exception as error:
+                _diagnostic(root,slot,attempt_id,'CLEANUP_STOP',error)
+                raise
     return reconstruct(root)
 
 
+def _diagnostic(root,slot,attempt,kind,error):
+    publish_slot(safe(root,'diagnostics/'+uuid4().hex+'.json'),dict(identity=asdict(slot),attempt_id=attempt,
+        kind=kind,error_type=type(error).__name__,message=str(error)[:1000],supervisor='NOT_RUN_CPU_SYNCHRONOUS'))
+
+
 def _inventory(root):
-    allowed={'plan.json','binding.json','jobs.json','checksums.json'}
+    allowed={'plan.json','binding.json','checksums.json'}
     for path in Path(root).rglob('*'):
         relative=path.relative_to(root).as_posix();safe(root,relative)
         if path.is_dir():continue
         parts=relative.split('/')
-        if relative not in allowed and not (len(parts)==3 and parts[0]=='calls' and parts[1].isdigit() and 1<=int(parts[1])<=240 and (parts[2] in RECORDS or parts[2].startswith('.') and parts[2].endswith('.pending'))):
+        legal=(len(parts)==3 and parts[0]=='calls' and re.fullmatch(r'(?:00[1-9]|0[1-9][0-9]|1[0-9]{2}|2[0-3][0-9]|240)',parts[1]) and (parts[2] in RECORDS or PENDING.fullmatch(parts[2])))
+        legal=legal or bool(re.fullmatch(r'(jobs/[0-9]{3}|claims/[0-9]{3}|diagnostics/[a-f0-9]{32})\.json',relative))
+        legal=legal or bool(re.fullmatch(r'producers/[a-f0-9]{32}/(?:begin|end)\.json',relative))
+        legal=legal or bool(re.fullmatch(r'producers/[a-f0-9]{32}/snapshot/[0-9]{3}\.json',relative))
+        legal=legal or bool(re.fullmatch(r'history/[a-f0-9]{64}/checksums\.json',relative))
+        if relative not in allowed and not legal:
             raise ValueError('SUCCESSOR_EXPORT_MEMBERSHIP')
 
 
 def export(root, archive):
-    _inventory(root);reconstruct(root)
+    root=Path(root);_inventory(root);producer_stability(root);reconstruct(root)
     return archive_export(root,archive)
 
 
 def restore(archive, *, archive_sha256, destination, plan_sha256, source_commit):
-    checked(Path(archive).read_bytes(),archive_sha256);verify_archive(archive)
-    with ZipFile(archive) as z:
+    payload=checked(read_regular(Path(archive),32*2**20),archive_sha256)
+    destination=Path(destination);safe(destination.parent,destination.name)
+    if destination.exists():raise FileExistsError(destination)
+    # Validate from the exact bounded bytes, not a path that can be replaced.
+    from io import BytesIO
+    buffer=BytesIO(payload)
+    # Bound expanded bytes before the generic verifier decompresses any member.
+    with ZipFile(buffer) as z:
+        if sum(i.file_size for i in z.infolist())>32*2**20:raise ValueError('SUCCESSOR_ARCHIVE_BOUND')
+    buffer.seek(0);verify_archive(buffer);buffer.seek(0)
+    with ZipFile(buffer) as z:
+        if sum(i.file_size for i in z.infolist())>32*2**20:raise ValueError('SUCCESSOR_ARCHIVE_BOUND')
         binding=strict_json(z.read('binding.json'))
+        _validate_binding(binding)
         if binding['plan_sha256']!=plan_sha256 or binding['source_commit']!=source_commit:raise ValueError('SUCCESSOR_CONTINUATION_BINDING')
-    # import_archive is exclusive; source archive retained on any admission failure.
-    import_archive(archive,destination);_inventory(destination)
-    return reconstruct(destination)
+        with tempfile.TemporaryDirectory(prefix='successor-restore-',dir=destination.parent) as tmp:
+            staging=Path(tmp)/'journal';staging.mkdir()
+            for name in z.namelist():
+                if name!='checksums.json':write_bytes(safe(staging,name),z.read(name))
+            _inventory(staging);_binding(staging)
+            calls=safe(staging,'calls');calls.mkdir(exist_ok=True)
+            expected={f'{i:03}' for i in range(1,241)}
+            if any(not p.is_dir() or p.name not in expected for p in calls.iterdir()):raise ValueError('SUCCESSOR_CALL_DIRECTORY')
+            for name in expected:(calls/name).mkdir(exist_ok=True)
+            producer_stability(staging);panel=reconstruct(staging)
+            write_bytes(safe(staging,f'history/{archive_sha256}/checksums.json'),z.read('checksums.json'))
+            # Windows rename is exclusive. Never overwrite a destination created concurrently.
+            if destination.exists():raise FileExistsError(destination)
+            staging.rename(destination)
+            return panel
 
 
 def execute(root=None, image_dir=None, backend=None, *, attempt_id=None, jobs=None, deadline=None, **kwargs):
@@ -199,7 +388,7 @@ def execute(root=None, image_dir=None, backend=None, *, attempt_id=None, jobs=No
     if type(deadline) not in (int,float) or deadline-time.monotonic()>5400:
         raise ValueError('SUCCESSOR_NATIVE_SERIAL_WALL_CAP')
     def call(slot,begin,record_tokens):
-        payload=read_sealed(safe(image_dir,slot.case_id+'.png'),slot.image_sha256,64*2**20)
+        payload=read_sealed(safe(image_dir,slot.case_id+'.png'),slot.image_sha256,IMAGE_BYTES)
         observed={}
         def tokens(value):
             record_tokens(value);observed.update(value)
@@ -213,6 +402,9 @@ def execute(root=None, image_dir=None, backend=None, *, attempt_id=None, jobs=No
             eos=raw['eos'],at_cap=raw['at_cap']))
     def after_slot(sample):
         backend.finish_call()
-        publish_optional_memory(sample,backend.record_memory(),deadline)
         if backend.cleanup_error:raise RuntimeError('SUCCESSOR_CALL_CLEANUP_UNHEALTHY')
+        try:publish_optional_memory(sample,backend.record_memory(),deadline)
+        except Exception as error:
+            # Optional telemetry cannot change a completed generation outcome.
+            raise OptionalTelemetryError(str(error)) from error
     return _drive(root,call,attempt_id=attempt_id,jobs=jobs,deadline=deadline,after_slot=after_slot)

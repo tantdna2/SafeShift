@@ -7,7 +7,7 @@ from pprint import pformat
 
 from safeshift.data.saved_reports import git,json_bytes,sha256
 from safeshift.evaluation.ct1_successor_contract import ROOT,IMPLEMENTATION_SHA
-from safeshift.evaluation.ct1_successor_preparation import PROFILE,STATUS,preflight
+from safeshift.evaluation.ct1_successor_preparation import PROFILE,STATUS,preflight,source_inventory
 from safeshift.evaluation.ct1_e2_preparation import CPU_IMPORT_FILES
 from scripts.build_ct1_e2_notebook import PREFLIGHT_CHILD as V1_PREFLIGHT_CHILD
 from scripts.build_ct1_evidence_notebooks import notebook
@@ -32,6 +32,7 @@ def source_files(repo,commit):
     files={p for p in tree if p.startswith(('safeshift/','scripts/')) and p.endswith('.py')}
     files.update(p for p in tree if p.startswith('configs/ct1_e2/') and (p.endswith('.json') or p.endswith('.txt')))
     files.update({'configs/pilot/classification_c1.txt','docs/research/DECISIONS.md',
+                  'configs/fulltrain/qwen3.json',
                   'docs/research/THESIS_CT1_E2_SPEC.md','docs/research/THESIS_CT1_E2_SUCCESSOR_SPEC.v2.md',
                   'scripts/build_ct1_e2_notebook.py','scripts/build_ct1_evidence_notebooks.py',
                   'scripts/build_ct1_successor_notebook.py'})
@@ -41,13 +42,22 @@ def source_files(repo,commit):
         if not p.endswith('.py'):continue
         for node in ast.walk(ast.parse(git(repo,'show',f'{commit}:{p}'))):
             if isinstance(node,ast.Import):names=[n.name for n in node.names]
-            elif isinstance(node,ast.ImportFrom) and not node.level:names=[node.module or '']
+            elif isinstance(node,ast.ImportFrom):
+                if node.level:
+                    package=p.removesuffix('.py').split('/')[:-1]
+                    base='.'.join(package[:len(package)-node.level+1])
+                    module='.'.join(filter(None,(base,node.module)))
+                else:module=node.module or ''
+                names=[module]
+                # `from . import child` must bind every referenced local module.
+                if not node.module:names.extend(module+'.'+a.name for a in node.names if a.name!='*')
             else:continue
             for name in names:
                 if name.startswith(('safeshift.','scripts.')):
                     base=name.replace('.','/')
                     if base+'.py' not in files and base+'/__init__.py' not in files and not any(p.startswith(base+'/') for p in files):
                         raise ValueError('SUCCESSOR_PROJECT_IMPORT_CLOSURE:'+name)
+    if tuple(sorted(files))!=source_inventory():raise ValueError('SUCCESSOR_CANONICAL_SOURCE_CLOSURE')
     return tuple(sorted(files))
 
 

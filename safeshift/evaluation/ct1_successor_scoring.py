@@ -8,7 +8,7 @@ from safeshift.ct1_pilot import read_regular
 from safeshift.fulltrain.qwen_semantics import strict_json
 
 REACHABILITY_PATH='configs/ct1_e2/successor_cpu_reachability.v1.json'
-REACHABILITY_SHA='8a0148715a58e45ce065cab727ca856dce8595f69e90d6a8b1a07c5c21f5ff42'
+REACHABILITY_SHA='ecc4cbdc752f5f004a4358367e2bb21549c8a4b96e93f6bea3462e889220d374'
 
 
 def _check(panel, seal):

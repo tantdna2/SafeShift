@@ -9,9 +9,11 @@
   registry joins19 scoped paths01/02/03, public ADF80/240 replay, exactA,
   scorer v1 projection, journal/raw-before-parse và instance composition.
   Ba generic PPE/foreign/small vẫn chặn; Q full scoring vẫn bị từ chối.
-- Notebook successor chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
-  khóa source `aa3ad8b3fc1ea9c11984dfe136fc08a341ecf99f` với251 file;
-  reproducible check và isolated CPU preflight PASS,0 model calls.
+- Audit triển khai R1 đúng `0b2e245` là NEEDS_REVISION; candidate R2 sửa sáu
+  blocker về partial restore/job-prefix/parser/pending/preflight/raw custody,
+  bổ sung closure CPU và API đọc, vẫn chờ Neon re-audit đúng HEAD.
+- Notebook successor R2 chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
+  inventory253 file và config Qwen3; commit notebook tách source.
   Kiểm toàn import closure trước project import. Code/native composition/
   notebook còn chờ audit độc lập đúng HEAD. Không chạy model/ảnh/GT/TEST,
   GPU/Kaggle/upload hay cấp execution grant; CPU reachability là synthetic.

@@ -10,15 +10,13 @@ import unittest
 
 from safeshift.data.saved_reports import json_bytes,sha256
 from safeshift.evaluation.ct1_successor_contract import ROOT,IMPLEMENTATION_SHA
-from safeshift.evaluation.ct1_successor_preparation import PROFILE,STATUS
+from safeshift.evaluation.ct1_successor_preparation import PROFILE,STATUS,source_inventory
 from scripts.build_ct1_successor_notebook import PREFLIGHT_CHILD,SUCCESSOR_CPU_IMPORT_FILES,render,source_files
 
 
 def working_profile():
     # Test-only current source inventory; release builder instead binds a commit.
-    files=set(SUCCESSOR_CPU_IMPORT_FILES)
-    files.update(p.relative_to(ROOT).as_posix() for p in (ROOT/'configs/ct1_e2').iterdir() if p.suffix in ('.json','.txt'))
-    files.update(('configs/pilot/classification_c1.txt','docs/research/THESIS_CT1_E2_SUCCESSOR_SPEC.v2.md'))
+    files=set(source_inventory())
     profile=dict(schema=PROFILE,status=STATUS,release='NOT_GRANTED',source_commit='a'*40,arms=['A','D','F'],planned_images=80,planned_slots=240,
                  implementation_sha256=IMPLEMENTATION_SHA,source_sha256={p:sha256((ROOT/p).read_bytes()) for p in sorted(files)})
     return profile,sha256(json_bytes(profile)),tuple(sorted(files))

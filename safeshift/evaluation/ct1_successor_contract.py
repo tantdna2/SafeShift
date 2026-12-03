@@ -20,7 +20,7 @@ SPEC_FILES = {
 }
 IMPLEMENTATION_FREEZE = "configs/ct1_e2/successor_implementation_freeze.v1.json"
 # Generated from the separate prompt/science freeze, never a self-hash of source.
-IMPLEMENTATION_SHA = '1d9afc159f2849e81738c50c342fb53a41539bc2d6f46a1359abe7b4c5756d64'
+IMPLEMENTATION_SHA = 'c76d980defe77f7fd3fbdfec69db242dbebe6dd628c575ed9adf72bca3841523'
 
 
 @dataclass(frozen=True)

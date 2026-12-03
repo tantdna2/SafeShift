@@ -18,6 +18,21 @@ from safeshift.fulltrain.qwen_semantics import fields, parse_classification, str
 
 def _schema(value, spec):
     """The finite JSON Schema vocabulary in the sealed schema, using stdlib."""
+    supported = {'$schema', '$id', '$comment', 'title', 'description', 'type', 'const', 'enum',
+                 'required', 'additionalProperties', 'properties', 'minItems', 'maxItems',
+                 'uniqueItems', 'items', 'minLength', 'maxLength', 'pattern', 'minimum',
+                 'maximum', 'allOf', 'anyOf', 'if', 'then', 'else'}
+    if set(spec) - supported:
+        raise ValueError('SCHEMA_UNSUPPORTED_KEYWORD')
+    if 'anyOf' in spec:
+        for branch in spec['anyOf']:
+            try:
+                _schema(value, branch)
+                break
+            except ValueError:
+                pass
+        else:
+            raise ValueError('SCHEMA_ANYOF')
     if "const" in spec and (type(value) is not type(spec["const"]) or value != spec["const"]):
         raise ValueError("SCHEMA_CONST")
     if "enum" in spec and not any(type(value) is type(x) and value == x for x in spec["enum"]):
@@ -114,6 +129,8 @@ def _parse(raw, contract):
             pc = reg["predicate_contracts"][o["predicate"]]
             if entities.get(o["subject"]) != pc["kind"]:
                 raise ValueError("SUBJECT_KIND_OR_REFERENCE")
+            if o['target'] is not None and (type(o['target']) is not int or not 1 <= o['target'] <= 12):
+                raise ValueError('TARGET_TYPE_OR_RANGE')
             if o["target"] is not None and entities.get(o["target"]) != pc["target_kind"]:
                 raise ValueError("TARGET_KIND_OR_REFERENCE")
             if not o["cue"].strip():
@@ -151,6 +168,8 @@ def _key(o):
 
 
 def _evaluate(raw, contract):
+    if type(raw) is not bytes:
+        raise ValueError('FACTS_BYTES_REQUIRED')
     parsed = _parse(raw, contract)
     runtime = contract.runtime()
     base = dict(raw_sha256=sha256(raw), policy_sha256=runtime["policy_sha256"], schema_sha256=runtime["facts_schema_sha256"])
@@ -200,11 +219,12 @@ def _evaluate(raw, contract):
             states = following
         if states:
             # One trace per rule/binding/cell. Keep independent witnesses in evidence.
-            unique = set()
+            unique = {}
             for bound, witnesses, _ in states:
                 key = tuple(sorted(bound.items()))
-                if key not in unique:
-                    unique.add(key); trace.append(Trace(rule["id"], "HIT", "CLEAR_BOUND_PREMISES", level, witnesses, column))
+                unique.setdefault(key, set()).update(witnesses)
+            for witnesses in unique.values():
+                trace.append(Trace(rule['id'], 'HIT', 'CLEAR_BOUND_PREMISES', level, tuple(sorted(witnesses)), column))
         else:
             trace.append(Trace(rule["id"], "UNRESOLVED", "OBSERVATION_CONFLICT_OR_MISSING_PREMISE" if conflicted or oil & water else "NO_CLEAR_BOUND_PREMISES", column=column))
     return Evaluation("SUCCESS", **base, domain_status="ACCEPTED" if domain else "DOMAIN_NOT_ACCEPTED",
