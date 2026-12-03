@@ -108,6 +108,77 @@ class DirectCheckpointTests(unittest.TestCase):
             with self.checkpoint(timeout=-1):
                 self.fail("admitted expired verification")
 
+    def lifecycle(self, verify=172, finish=379, absolute=900, failure=None, start=1.0):
+        clock = [start]
+        real_verify = qwen.verify_snapshot
+        def verify_snapshot(*args, **kwargs):
+            result = real_verify(*args, **kwargs)
+            clock[0] += verify
+            return result
+        session = ct1_direct.VerifiedCheckpoint(self.root, self.root,
+                    deadline=absolute, phase_seconds=360)
+        try:
+            with (patch.object(os, 'O_DIRECT', 0, create=True),
+                  patch.object(os, 'preadv', self.preadv, create=True),
+                  patch.object(time, 'monotonic', side_effect=lambda: clock[0]),
+                  patch.object(qwen, 'verify_snapshot', side_effect=verify_snapshot),
+                  patch.dict(sys.modules, {'torch':SimpleNamespace(bfloat16=object(),
+                    frombuffer=lambda payload, **_: SimpleNamespace(reshape=lambda shape:bytes(payload)))})):
+                with session:
+                    handle = session.open(self.shard)
+                    self.assertTrue(session.receipt['weight_bytes_verified'])
+                    self.assertEqual(session._shards[self.shard].identity,
+                                     ct1_direct.memory.identity(self.shard.stat()))
+                    clock[0] = finish
+                    if failure:
+                        def secondary(): raise ValueError('SECONDARY_CLEANUP')
+                        session._stack.callback(secondary)
+                        raise failure
+                    # Actual same-FD read after the obsolete verification deadline.
+                    with session._span(session._shards[self.shard].fd,
+                            self.shard.name, len(self.src), 0, len(self.src)) as data:
+                        self.assertEqual(bytes(data), self.src)
+                    for key,payload in self.values.items():
+                        self.assertEqual(handle.get_tensor(key),payload)
+                    session.require_complete_trace()
+        finally:
+            self.assertTrue(session._buffer.closed)
+            self.assertFalse(session._handles)
+            self.assertFalse(session._live)
+            for shard in session._shards.values():
+                with self.assertRaises(OSError): os.fstat(shard.fd)
+
+    def test_actual_checkpoint_two_phases_can_total_over_360(self):
+        self.lifecycle()
+
+    def test_actual_checkpoint_each_phase_and_absolute_still_expire(self):
+        for verify, finish, absolute in [(361, 379, 900), (172, 534, 900), (172, 401, 400)]:
+            with self.subTest(verify=verify, finish=finish, absolute=absolute):
+                with self.assertRaisesRegex(ValueError, 'DEADLINE'):
+                    self.lifecycle(verify, finish, absolute)
+        with self.assertRaisesRegex(ValueError,'DEADLINE'):
+            self.lifecycle(start=600,verify=200,finish=901,absolute=900)
+
+    def test_actual_checkpoint_primary_failure_survives_cleanup(self):
+        original = RuntimeError('ORIGINAL_HF_FAILURE')
+        with self.assertRaises(RuntimeError) as raised:
+            self.lifecycle(finish=950, failure=original)
+        self.assertIs(raised.exception, original)
+        self.assertIn('SECONDARY_CLEANUP', ' '.join(original.__notes__))
+
+    def test_per_read_30_seconds_without_outer_timer_still_rejects(self):
+        clock = [1.0]
+        def slow(*args):
+            result = self.preadv(*args)
+            clock[0] += 31
+            return result
+        with (patch.object(os, 'O_DIRECT', 0, create=True),
+              patch.object(os, 'preadv', slow, create=True),
+              patch.object(time, 'monotonic', side_effect=lambda: clock[0]),
+              self.assertRaisesRegex(ValueError, 'DEADLINE')):
+            with ct1_direct.VerifiedCheckpoint(self.root, self.root, deadline=900):
+                self.fail('slow read admitted')
+
     def test_candidate_uses_the_sealed_index_without_a_second_open(self):
         original = qwen.read
 

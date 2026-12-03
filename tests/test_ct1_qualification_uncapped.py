@@ -12,29 +12,33 @@ from safeshift.pilot.artifacts import write
 from tests.test_ct1_qualification_release import synthetic_authority
 from tests.test_ct1_process_receipt_composition import record
 
-def fixture(base):
+def fixture(base,version=3):
+    route=q.route(version=version)
     profile,plan,_=synthetic_authority()
-    snapshot=(ROOT/q.SNAPSHOT).read_bytes()
-    blobs={q.SNAPSHOT:snapshot,q.AMENDMENT:(ROOT/q.AMENDMENT).read_bytes()}
+    snapshot=(ROOT/route['snapshot']).read_bytes()
+    blobs={route['snapshot']:snapshot,q.AMENDMENT:(ROOT/q.AMENDMENT).read_bytes()}
+    if version==4:
+        blobs[q.REPAIR]=(ROOT/q.REPAIR).read_bytes()
+        profile['qualification_writer_session']=strict_json(snapshot)['writer_session']
     for name,raw in blobs.items():
         path=base/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
     profile.update(schema='ct1-development-release-v2',release='NOT_GRANTED',images=80,slots=240,
         implementation_sha256=checked_contract().implementation_sha256,source_sha256={n:sha256(b) for n,b in blobs.items()},
         job_cap=None,job_wall_seconds=5400,aggregate_job_count_policy='OWNER_UNCAPPED',
-        qualification_release_kind=q.KIND,qualification_release_sha256=None,qualification_scope=q.SCOPE,
-        qualification_dataset_sources=deepcopy(q.INPUTS),qualification_history_sha256=sha256(snapshot),
+        qualification_release_kind=route['kind'],qualification_release_sha256=None,qualification_scope=q.SCOPE,
+        qualification_dataset_sources=deepcopy(route['inputs']),qualification_history_sha256=sha256(snapshot),
         qualification_owner_amendment_sha256=sha256(blobs[q.AMENDMENT]))
     attempt='ct1-qualification-010203040506'
-    audit=dict(schema='ct1-qualification-independent-audit-binding-v3',verdict='PASS_FOR_ONE_OWNER_QUALIFICATION_PREPARATION',
+    audit=dict(schema=f'ct1-qualification-independent-audit-binding-v{version}',verdict='PASS_FOR_ONE_OWNER_QUALIFICATION_PREPARATION',
         source_commit=profile['source_commit'],profile_binding_sha256=q.profile_binding(profile),plan_sha256=profile['plan_sha256'],
         history_sha256=sha256(snapshot),attempt_id=attempt,auditor_session='12345678-abcd-abcd-abcd-123456789012',
-        report_reference=q.REPORT,report_sha256=None)
+        report_reference=route['report'],report_sha256=None)
     report={k:v for k,v in audit.items() if k not in ('report_reference','report_sha256')}
-    report.update(schema='ct1-qualification-independent-audit-report-v3',verdict='CPU_PREPARATION_PASS_NOT_RELEASED',blocking_findings=[],release_granted=False)
+    report.update(schema=f'ct1-qualification-independent-audit-report-v{version}',verdict='CPU_PREPARATION_PASS_NOT_RELEASED',blocking_findings=[],release_granted=False)
     report_raw=json_bytes(report);audit['report_sha256']=sha256(report_raw)
     (base/audit['report_reference']).write_bytes(report_raw)
     raw_audit=json_bytes(audit);slots=live.admit(plan,plan_sha256=profile['plan_sha256'],source_commit=profile['source_commit'])
-    release=dict(schema=q.SCHEMA,attempt_id=attempt,scope=q.scope(profile,slots,strict_json(snapshot)),audit_sha256=sha256(raw_audit),prior_history_sha256=sha256(snapshot),owner_amendment_sha256=profile['qualification_owner_amendment_sha256'])
+    release=dict(schema=route['schema'],attempt_id=attempt,scope=q.scope(profile,slots,strict_json(snapshot)),audit_sha256=sha256(raw_audit),prior_history_sha256=sha256(snapshot),owner_amendment_sha256=profile['qualification_owner_amendment_sha256'])
     raw=json_bytes(release);profile['qualification_release_sha256']=sha256(raw)
     return profile,plan,raw,snapshot,raw_audit
 
@@ -43,6 +47,21 @@ class UncappedQualification(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory(dir=ROOT/'data/processed/tmp');self.addCleanup(self.temp.cleanup);self.base=Path(self.temp.name)
         self.data=fixture(self.base)
     def admit(self,data=None):return q.authority(*(data or self.data),repo=self.base)
+    def test_v4_six_records_source4_and_actual_writer_rejected(self):
+        directory=self.base/'v4';directory.mkdir()
+        data=fixture(directory,version=4)
+        p,plan,raw,h,a=data
+        q.authority(*data,repo=directory)
+        hist=strict_json(h);old=strict_json((ROOT/q.SNAPSHOT).read_bytes())
+        self.assertEqual(hist['records'][:-1],old['records'])
+        self.assertEqual(hist['quick_save_no_run_versions'],[1,4,8])
+        self.assertEqual(hist['records'][-1]['model_calls'],0)
+        self.assertFalse(hist['records'][-1]['qualification_complete'])
+        self.assertEqual(q.route(p)['inputs'][0].split('/')[-1],'4')
+        audit=strict_json(a);audit['auditor_session']=p['qualification_writer_session'];a=json_bytes(audit)
+        value=strict_json(raw);value['audit_sha256']=sha256(a);raw=json_bytes(value)
+        with self.assertRaisesRegex(PermissionError,'INDEPENDENT_AUDITOR'):
+            q.authority({**p,'qualification_release_sha256':sha256(raw)},plan,raw,h,a,repo=directory)
     def test_full_five_history_is_not_four_cap_and_old_routes_stay_historical(self):
         release,slots=self.admit();self.assertEqual(len(slots),240)
         self.assertIsNone(release['scope']['provider_budget']['aggregate_job_count_limit'])
@@ -116,11 +135,28 @@ class UncappedQualification(unittest.TestCase):
                 return actual([sys.executable,'-I','-B','-c',program],**kw)
             write(kw['receipt'],record());return {'status':'EXITED','returncode':0}
         with patch('safeshift.evaluation.ct1_development_release.unique_marker',side_effect=lambda base,name:self.base/name),patch.object(live,'_discover_config',return_value=cfg),patch.object(supervision,'run',side_effect=child),patch.object(supervision,'parent_deadline',wraps=supervision.parent_deadline if real else lambda *a:nullcontext()),patch.object(os,'set_blocking',create=True,wraps=getattr(os,'set_blocking',lambda *a:None)):
-            q.main(['--mode','qualification','--profile',str(self.base/'profile.json'),'--cell-started',str(time.monotonic())])
+            with self.assertRaisesRegex(RuntimeError,'QUALIFICATION_INCOMPLETE_AFTER_EXPORT'):
+                q.main(['--mode','qualification','--profile',str(self.base/'profile.json'),'--cell-started',str(time.monotonic())])
         self.assertEqual(seen,['setup','probe','worker'])
         status=strict_json((self.base/'qualification-status.json').read_bytes())
         self.assertIsNone(status['provider_budget']['aggregate_job_count_limit']);self.assertEqual(status['provider_budget']['observed_prior_records'],5)
         self.assertFalse(status['complete']);self.assertEqual(status['development'],'NOT_GRANTED')
+        self.assertEqual(status['status'],'FAIL')
+        self.assertTrue(list(self.base.glob('*-journal.zip')))
+        self.assertTrue(list(self.base.glob('*-operations.zip')))
+
+    def test_finish_good_and_failed_qualification_preserves_cause(self):
+        for measured,cause in [(3,None),(3,'PHASE_FAILED_worker'),(0,'RuntimeError:SUPERVISED_CHILD_FAILURE')]:
+            root=self.base/str(measured)/str(cause).replace(':','_');journal=root/'journal';journal.mkdir(parents=True)
+            op=root/'operations'/'attempt';op.mkdir(parents=True)
+            write(op/'phase-status.json',dict(failure=cause,phases=['worker'],automatic_retry=False))
+            cfg=dict(journal=str(journal),attempt_id='attempt')
+            jobs=[dict(qualification=dict(consumed_calls=measured,measured_calls=measured))]
+            if cause:
+                with self.assertRaisesRegex(RuntimeError,cause):q.finish_qualification(cfg,jobs,{'records':[]},'good')
+            else:self.assertEqual(q.finish_qualification(cfg,jobs,{'records':[]},'good'),'good')
+            status=strict_json((root/'qualification-status.json').read_bytes())
+            self.assertEqual(status['failure'],cause);self.assertEqual(status['complete'],cause is None)
     def test_public_parent_composition_new_launcher_and_budget(self):self.composition()
     def test_builder_conditional_and_binding_without_source_cycle(self):
         from scripts import build_ct1_qualification_uncapped as builder

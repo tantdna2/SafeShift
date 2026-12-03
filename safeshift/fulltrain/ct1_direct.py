@@ -76,7 +76,8 @@ class VerifiedCheckpoint:
     """Own the same open weight descriptors from hashing through materialization."""
 
     def __init__(self, snapshot, repo, *, deadline, boundary=None, phase_seconds=None):
-        require(math.isfinite(deadline), "CT1_DIRECT_DEADLINE_REQUIRED")
+        require(type(deadline) in (int, float) and math.isfinite(deadline) and deadline > 0,
+                "CT1_DIRECT_DEADLINE_REQUIRED")
         self.snapshot = Path(snapshot).absolute()
         self.repo = Path(repo)
         self.deadline = deadline
@@ -125,15 +126,36 @@ class VerifiedCheckpoint:
                 self.deadline = min(self._absolute_deadline, time.monotonic() + self._phase_seconds)
             self._live = True
             return self
-        except BaseException:
-            self._stack.close()
+        except BaseException as error:
+            self.__exit__(type(error), error, error.__traceback__)
             raise
 
-    def __exit__(self, *exc):
+    def __exit__(self, exc_type, error, traceback):
         for handle in tuple(self._handles):
             handle.close()
         self._live = False
-        return self._stack.__exit__(*exc)
+        # The phase also covers HF work between reads and normal cleanup. FD
+        # custody spans BOTH phases, and therefore owns the stable absolute cap.
+        # Always unwind all resources; secondary cleanup failures must not hide
+        # the original load/read/timeout failure.
+        failure = error
+        try:
+            if failure is None:
+                memory.check_deadline(self.deadline)
+        except BaseException as secondary:
+            failure = secondary
+        try:
+            self._stack.__exit__(type(failure) if failure else None, failure,
+                                 failure.__traceback__ if failure else None)
+        except BaseException as secondary:
+            if failure is None:
+                raise
+            failure.add_note('CT1 cleanup: ' + type(secondary).__name__ + ': ' + str(secondary))
+        if error is None and failure is not None:
+            raise failure
+        if error is None:
+            memory.check_deadline(self.deadline)
+        return False
 
     def _stats(self, file):
         return self._io.setdefault((self._phase, file), {
@@ -172,7 +194,7 @@ class VerifiedCheckpoint:
                     continue
                 finally:
                     stats["io_seconds"] += time.monotonic() - began
-                memory.check_deadline(self.deadline)
+                memory.check_deadline(min(self.deadline, began + READ_SECONDS))
                 require(0 < count <= min(need, size - start - filled), "CT1_DIRECT_EOF_OR_SHORT_READ")
                 stats["returned"] += count
                 if count < need:
@@ -198,7 +220,7 @@ class VerifiedCheckpoint:
 
         require(size >= 8, "CT1_DIRECT_SHARD_SIZE")
         fd, _, _ = self._stack.enter_context(memory.readonly_fd(
-            path, size, self.deadline, expected_identity=before, direct=True, advise_whole_file=False))
+            path, size, self._absolute_deadline, expected_identity=before, direct=True, advise_whole_file=False))
         digest = sha256()
         for offset in range(0, size, CHUNK):
             with self._span(fd, path.name, size, offset, min(size - offset, CHUNK)) as block:
