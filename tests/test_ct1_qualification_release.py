@@ -95,6 +95,26 @@ main(['--mode','qualification','--profile',sys.argv[2],'--cell-started','0'])
             with self.assertRaises(OSError):qual._phase('probe',dict(mode='qualification',journal=str(self.root/'j'),scratch=str(self.root/'s'),operation=str(self.root/'op')),{},123)
             phase.assert_not_called()
 
+    def test_child_public_entry_single_reservation_no_repeat_or_path_swap(self):
+        from safeshift.evaluation import ct1_development_release as release
+        profile,plan,raw=synthetic_authority();profile['asset_binding']={'plan_sha256':profile['plan_sha256']}
+        profile_path=self.root/'profile.json';profile_path.write_bytes(json_bytes(profile))
+        (self.root/'qualification-plan.json').write_bytes(plan);(self.root/'plan.json').write_bytes(plan)
+        (self.root/qual.RELEASE_MARKER).write_bytes(raw)
+        journal=self.root/'journal';live.initialize(journal,profile,plan)
+        attempt=json.loads(raw)['attempt_id'];op=self.root/'operations'/attempt;op.mkdir(parents=True)
+        live.control.reserve_job(journal,attempt_id=attempt,mode='qualification',binding_sha256=sha256(json_bytes(live.binding(profile))),
+            cell_started=time.monotonic(),now=time.monotonic())
+        cfg=dict(attempt_id=attempt,mode='qualification',operation=str(op),repo=str(self.root),images=str(self.root/'images'),journal=str(journal))
+        config=self.root/'config.json';config.write_bytes(json_bytes(cfg))
+        args=['--mode','setup','--profile',str(profile_path),'--config',str(config),'--deadline',str(time.monotonic()+100)]
+        with patch.object(release,'unique_marker',side_effect=lambda base,name:self.root/name),patch.object(qual,'_phase') as phase:
+            qual.main(args);self.assertEqual(phase.call_count,1)
+            with self.assertRaises(FileExistsError):qual.main(args)
+            self.assertEqual(phase.call_count,1)
+            config.write_bytes(json_bytes({**cfg,'operation':str(self.root/'different-op')}))
+            with self.assertRaisesRegex(PermissionError,'PATH_BINDING'):qual.main(args)
+
     def test_notebook_single_job_no_development_and_empty_outputs(self):
         from scripts.build_ct1_qualification_release import render
         profile,_,_=synthetic_authority();profile['source_sha256']={};raw=render(profile)
