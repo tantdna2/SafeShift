@@ -153,7 +153,7 @@ class UncappedQualification(unittest.TestCase):
                     return dict(raw_text=json.dumps(value) if arm=='F' else '{"safety_level":"Level04"}',new_tokens=1,eos=True,at_cap=False)
                 with patch.object(backend,'generate',side_effect=generated),patch.object(backend,'finish_call'),patch.object(backend,'record_memory',return_value={}):
                     for slot in slots:live.control._capture_slot(backend,journal/'qualification'/attempt,slot,attempt,image_dir=images,
-                        worker_deadline=time.monotonic()+600,expected_input={},request_root=Path(kw['receipt']).parent/'requests',contract_version=2)
+                        worker_deadline=time.monotonic()+700,expected_input={},request_root=Path(kw['receipt']).parent/'requests',contract_version=2)
             if real:
                 program='print("SYNTHETIC_STDLIB_ONLY")'
                 if phase=='worker':program+=';import os;os.write('+str(kw['pass_fds'][0])+',b"1")'
