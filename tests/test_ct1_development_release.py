@@ -87,6 +87,10 @@ class ReleasePreparation(unittest.TestCase):
                 self.assertEqual(len(list((out/'local-input/images').iterdir())),80)
                 self.assertEqual(json.loads((out/'selection-result.json').read_bytes())['support']['Level01'],20)
                 for image in (out/'local-input/images').iterdir():self.assertTrue(image.name.startswith('p-'))
+                with patch.object(module,'git',return_value=('a'*40).encode()):
+                    digest=module.bind_plan(out,'a'*40)
+                    self.assertEqual(input_preflight(out/'local-input',dict(source_commit='a'*40,plan_sha256=digest))['slots'],240)
+                    self.assertTrue((out/'private/plan-binding.json').is_file())
                 first=train/rows[0]['image_locator'];first.write_bytes(b'corrupt')
                 with self.assertRaises(ValueError):prepare(train,pilot,excluded,root/'bad')
 

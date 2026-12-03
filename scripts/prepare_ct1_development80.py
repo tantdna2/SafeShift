@@ -135,9 +135,35 @@ def prepare(train,pilot,audit_exclusions,output):
     write(output/'private/train-eligibility.json',inventory)
     write(output/'selection-result.json',dict(images=80,slots=240,support=support,eligible=len(eligible),excluded=len(rejects),test_reads=0,annotation_reads=0,model_calls=0,cloud_upload='BLOCKED_RIGHTS',source_master_sha256=sha256(master)))
 
+def bind_plan(output,source_commit):
+    from safeshift.evaluation.ct1_successor_contract import checked_contract
+    from safeshift.fulltrain.ct1_successor_run import admit
+    from safeshift.evaluation.ct1_development_release import IMAGE_MARKER
+    root=Path(__file__).resolve().parents[1]
+    if git(root,'rev-parse',source_commit).decode().strip()!=source_commit or len(source_commit)!=40:raise ValueError('EXACT_SOURCE_COMMIT')
+    custody=json.loads((output/'private/custody.json').read_bytes())
+    runtime=checked_contract().runtime()
+    plan=dict(source_commit=source_commit,runtime_sha256=sha256(json_bytes(runtime)),
+        model_id=runtime['model_id'],revision=runtime['revision'],series_id='ct1-development80-20261203-v1',generation=runtime['generation'],
+        cases=[dict(case_id=r['case_id'],image_sha256=r['png_sha256'],order=r['order']) for r in custody['samples']])
+    raw=json_bytes(plan);digest=sha256(raw)
+    slots=admit(raw,plan_sha256=digest,source_commit=source_commit)
+    if len(slots)!=240:raise ValueError('EXACT_240')
+    write(output/'local-input/plan.json',plan)
+    write(output/'local-input'/IMAGE_MARKER,dict(schema=IMAGE_MARKER,images=80,plan_sha256=digest))
+    write(output/'private/plan-binding.json',dict(source_commit=source_commit,plan_sha256=digest,runtime_sha256=plan['runtime_sha256'],
+        truth_sha256=sha256((output/'private/truth.json').read_bytes()),custody_sha256=sha256((output/'private/custody.json').read_bytes()),
+        support_sha256=sha256((output/'private/support.json').read_bytes()),not_for_inference=True))
+    return digest
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ('train','pilot','audit-exclusions','output'):p.add_argument('--'+name,type=Path,required=True)
-    a=p.parse_args();prepare(a.train,a.pilot,a.audit_exclusions,a.output)
+    p.add_argument('--output',type=Path,required=True);p.add_argument('--bind-source')
+    for name in ('train','pilot','audit-exclusions'):p.add_argument('--'+name,type=Path)
+    a=p.parse_args()
+    if a.bind_source:bind_plan(a.output,a.bind_source)
+    else:
+        if any(v is None for v in (a.train,a.pilot,a.audit_exclusions)):p.error('TRAIN, Pilot48 and audit exclusions required')
+        prepare(a.train,a.pilot,a.audit_exclusions,a.output)
 
 if __name__=='__main__':main()
