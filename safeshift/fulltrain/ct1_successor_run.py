@@ -7,6 +7,7 @@ job-owned, single-writer, and must be quiescent before reconstruction/export.
 from dataclasses import asdict
 from pathlib import Path
 import re
+import stat
 import tempfile
 import time
 from uuid import uuid4
@@ -16,7 +17,7 @@ from safeshift.data.saved_reports import checked, json_bytes, sha256
 from safeshift.evaluation.ct1_successor import _plan_slots, _replay_slot, lock_panel
 from safeshift.evaluation.ct1_successor_contract import checked_contract
 from safeshift.evaluation.ct1_e2 import _jobs
-from safeshift.fulltrain.ct1_run import publish_slot, publish_optional_memory, read_controller_record, read_sealed, stability, IMAGE_BYTES
+from safeshift.fulltrain.ct1_run import publish_slot, publish_optional_memory, read_controller_record, read_sealed, stability, IMAGE_BYTES, CONTROLLER_RECORD_BYTES
 from safeshift.ct1_pilot import read_regular
 from safeshift.fulltrain.qwen_semantics import strict_json, fields
 from safeshift.pilot.artifacts import safe, write_bytes, export as archive_export, verify_archive
@@ -24,6 +25,36 @@ from safeshift.pilot.artifacts import safe, write_bytes, export as archive_expor
 RECORDS = {"intent.json", "tokens.json", "raw.json", "result.json", "failure.json", "memory.json"}
 PENDING = re.compile(r'\.(intent|tokens|raw|result|failure|memory)\.json\.[a-f0-9]{32}\.pending')
 HEX = re.compile(r'[a-f0-9]{64}')
+SLOT_DATA_RECORD_BYTES = 512 * 2**10
+COMPRESSED_ARCHIVE_BYTES = 32 * 2**20
+# Six-digit IDs at 4800+768, seconds=1.0:135630 bytes/slot (~31.1 MiB/240).
+# 96 MiB leaves >64 MiB for raw output, metadata and four job snapshots/history.
+# This is a separate admission cap, not permission to fill every record bound.
+EXPANDED_ARCHIVE_BYTES = 96 * 2**20
+
+
+def read_slot_record(sample, name):
+    """Slot data may exceed small controller receipts, including forensic partials.
+
+    Keep publication bytes unchanged. Only tokens/raw and their exact pending
+    names use the larger bound; all other records retain the controller bound.
+    """
+    partial = PENDING.fullmatch(name)
+    if name not in ('tokens.json', 'raw.json') and not (partial and partial[1] in ('tokens', 'raw')):
+        return read_controller_record(sample, name)
+    path = safe(sample, name)
+    for component in (*reversed(path.parents), path):
+        info = component.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError('SUCCESSOR_SLOT_RECORD_ALIAS')
+    return read_regular(path, SLOT_DATA_RECORD_BYTES)
+
+
+def _read_journal_record(root, name):
+    if re.fullmatch(r'calls/[0-9]{3}/[^/]+', name):
+        parent, leaf = name.rsplit('/', 1)
+        return read_slot_record(safe(root, parent), leaf)
+    return read_controller_record(root, name)
 
 
 class OptionalTelemetryError(RuntimeError):
@@ -116,7 +147,7 @@ def append_jobs(root, rows):
 
 
 def _snapshot(root):
-    return {p.relative_to(root).as_posix():sha256(read_controller_record(p.parent,p.name))
+    return {p.relative_to(root).as_posix():sha256(_read_journal_record(root,p.relative_to(root).as_posix()))
             for folder in ('calls','jobs','claims','diagnostics') if (root/folder).exists()
             for p in (root/folder).rglob('*') if p.is_file()}
 
@@ -139,12 +170,15 @@ def producer_stability(root):
                 or end['begin_sha256']!=sha256(read_controller_record(run,'begin.json'))
                 or end['status']!='SYNCHRONOUS_CALLBACK_RETURNED'):
             raise ValueError('SUCCESSOR_PRODUCER_CLOSURE')
+        if (type(end['snapshot_chunks']) is not dict
+                or any(not re.fullmatch(r'snapshot/[0-9]{3}\.json', chunk) for chunk in end['snapshot_chunks'])):
+            raise ValueError('SUCCESSOR_SNAPSHOT_CHUNK_PATH')
         if {p.name for p in (run/'snapshot').iterdir()}!={Path(p).name for p in end['snapshot_chunks']}:
             raise ValueError('SUCCESSOR_SNAPSHOT_MEMBERSHIP')
         for chunk,digest in end['snapshot_chunks'].items():
             raw=checked(read_controller_record(run,chunk),digest)
             for name,file_digest in strict_json(raw).items():
-                checked(read_controller_record(safe(root,name).parent,Path(name).name),file_digest)
+                checked(_read_journal_record(root,name),file_digest)
     return {'route':'SYNTHETIC_CPU_REHEARSAL','status':'SYNCHRONOUS_CALLBACKS_CLOSED'}
 
 
@@ -155,7 +189,9 @@ def supervised_stability(root, read_receipt):
     function does not create receipts or grant a live route.
     """
     binding=read_controller_record(Path(root),'binding.json')
-    lock=strict_json(read_receipt('successor-identity.json'))
+    raw=read_receipt('successor-identity.json')
+    if type(raw) is not bytes or len(raw)>CONTROLLER_RECORD_BYTES:raise ValueError('SUCCESSOR_SUPERVISOR_IDENTITY_BOUND')
+    lock=strict_json(raw)
     fields(lock,{'binding_sha256','receipt_sha256'})
     if lock['binding_sha256']!=sha256(binding):raise ValueError('SUCCESSOR_SUPERVISOR_IDENTITY')
     result=stability(read_receipt)
@@ -177,7 +213,7 @@ def _tokens(tokens):
 def _row(root, slot, jobs):
     sample = safe(root, f"calls/{slot.ordinal:03}")
     for member in sample.iterdir():
-        read_controller_record(sample,member.name)  # Includes forensic partials; never follow aliases/directories.
+        read_slot_record(sample,member.name)  # Includes forensic partials; never follow aliases/directories.
     names = {p.name for p in sample.iterdir()}
     # Orphan .pending names remain forensic evidence and permanently consume this slot.
     if any(name not in RECORDS and not PENDING.fullmatch(name) for name in names):
@@ -205,11 +241,11 @@ def _row(root, slot, jobs):
                intent=True, consumed=True, raw_text=None, raw_sha256=None, error="CONSUMED_PARTIAL_UNVERIFIED", cost=None)
     tokens = None
     if "tokens.json" in names:
-        tokens = strict_json(read_controller_record(sample, "tokens.json"));_tokens(tokens)
+        tokens = strict_json(read_slot_record(sample, "tokens.json"));_tokens(tokens)
     if "raw.json" in names:
-        raw = strict_json(read_controller_record(sample, "raw.json"))
+        raw = strict_json(read_slot_record(sample, "raw.json"))
         fields(raw, {"raw_text", "raw_sha256", "tokens_sha256", "cost"})
-        if tokens is None or sha256(read_controller_record(sample, "tokens.json")) != raw["tokens_sha256"]:
+        if tokens is None or sha256(read_slot_record(sample, "tokens.json")) != raw["tokens_sha256"]:
             raise ValueError("SUCCESSOR_RAW_TOKEN_BINDING")
         checked(raw["raw_text"].encode("utf-8"), raw["raw_sha256"])
         row.update(acquisition="RETURNED",raw_text=raw["raw_text"],raw_sha256=raw["raw_sha256"],cost=raw["cost"],error=None)
@@ -294,7 +330,7 @@ def _drive_slots(root, call, *, attempt_id, jobs, deadline, after_slot=None):
             if not (sample/'intent.json').exists() or not (sample/'tokens.json').exists():raise ValueError('SUCCESSOR_RAW_PRECONDITIONS')
             fields(raw,{'raw_text','cost'})
             payload=raw['raw_text'].encode('utf-8')
-            publish_slot(sample/'raw.json',dict(raw_text=raw['raw_text'],raw_sha256=sha256(payload),tokens_sha256=sha256(read_controller_record(sample,'tokens.json')),cost=raw['cost']))
+            publish_slot(sample/'raw.json',dict(raw_text=raw['raw_text'],raw_sha256=sha256(payload),tokens_sha256=sha256(read_slot_record(sample,'tokens.json')),cost=raw['cost']))
             row=_row(root,slot,jobmap)
             stage,_=_replay_slot(slot,row,jobmap,checked_contract())
             publish_slot(sample/'result.json',{'status':stage.status,'raw_sha256':stage.raw_sha256})
@@ -342,7 +378,7 @@ def export(root, archive):
 
 
 def restore(archive, *, archive_sha256, destination, plan_sha256, source_commit):
-    payload=checked(read_regular(Path(archive),32*2**20),archive_sha256)
+    payload=checked(read_regular(Path(archive),COMPRESSED_ARCHIVE_BYTES),archive_sha256)
     destination=Path(destination);safe(destination.parent,destination.name)
     if destination.exists():raise FileExistsError(destination)
     # Validate from the exact bounded bytes, not a path that can be replaced.
@@ -350,10 +386,10 @@ def restore(archive, *, archive_sha256, destination, plan_sha256, source_commit)
     buffer=BytesIO(payload)
     # Bound expanded bytes before the generic verifier decompresses any member.
     with ZipFile(buffer) as z:
-        if sum(i.file_size for i in z.infolist())>32*2**20:raise ValueError('SUCCESSOR_ARCHIVE_BOUND')
+        if sum(i.file_size for i in z.infolist())>EXPANDED_ARCHIVE_BYTES:raise ValueError('SUCCESSOR_ARCHIVE_BOUND')
     buffer.seek(0);verify_archive(buffer);buffer.seek(0)
     with ZipFile(buffer) as z:
-        if sum(i.file_size for i in z.infolist())>32*2**20:raise ValueError('SUCCESSOR_ARCHIVE_BOUND')
+        if sum(i.file_size for i in z.infolist())>EXPANDED_ARCHIVE_BYTES:raise ValueError('SUCCESSOR_ARCHIVE_BOUND')
         binding=strict_json(z.read('binding.json'))
         _validate_binding(binding)
         if binding['plan_sha256']!=plan_sha256 or binding['source_commit']!=source_commit:raise ValueError('SUCCESSOR_CONTINUATION_BINDING')

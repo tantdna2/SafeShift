@@ -45,6 +45,7 @@ def source_files(repo,commit):
             elif isinstance(node,ast.ImportFrom):
                 if node.level:
                     package=p.removesuffix('.py').split('/')[:-1]
+                    if node.level > len(package):raise ValueError('SUCCESSOR_RELATIVE_IMPORT_ABOVE_PACKAGE')
                     base='.'.join(package[:len(package)-node.level+1])
                     module='.'.join(filter(None,(base,node.module)))
                 else:module=node.module or ''

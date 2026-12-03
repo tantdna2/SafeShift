@@ -26,6 +26,7 @@ def source_inventory():
 
 
 def source_path(repo,relative):
+    if '..' in Path(repo).parts:raise ValueError('SUCCESSOR_PREPARATION_PATH')
     if (type(relative) is not str or not relative or '\\' in relative or ':' in relative
             or relative.startswith('/') or any(p in ('','.','..') for p in relative.split('/'))):
         raise ValueError('SUCCESSOR_PREPARATION_PATH')

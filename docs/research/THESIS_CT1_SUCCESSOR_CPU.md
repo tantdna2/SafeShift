@@ -31,7 +31,7 @@ gọi lại; reconstruct đọc raw, không tin kết quả parse đã lưu. Reh
 CPU synthetic có tên rõ, không production predictor. Continuation kiểm archive/
 source/plan/hash và destination exclusive; không chuyển grant Pilot48.
 
-Revision sau audit Neon R1 sửa partial0/1-slot restore qua staging (32 MiB,
+Revision sau audit Neon R1 sửa partial0/1-slot restore qua staging (ZIP nén32 MiB,
 regular ZIP, binding sáu trường trước extract), tái tạo đúng240 thư mục trống
 và chỉ công bố sau reconstruct. Jobs là chuỗi `jobs/001.json`…`004.json`
 append-only có prefix hash; không khai trước job tương lai. Orphan pending đúng
@@ -42,6 +42,19 @@ CPU producer có begin/end và snapshot chunks; producer bận/unknown chặn ex
 continuation. Đây là closure của callback synchronous, không biên bản process
 live; `supervised_stability` kiểm receipt supervisor thật, gắn binding và dùng
 primitive `stability` cũ, không tạo receipt hoặc grant.
+
+Neon R2 đóng đủ11 phát hiện R1 nhưng tìm lỗi token record hợp lệ vượt64 KiB.
+R3 dùng reader regular/single-link/no-follow riêng512 KiB cho `tokens.json`,
+`raw.json` và pending đúng tên, nhất quán khi đọc slot, snapshot và kiểm closure;
+controller/intent/result/memory/failure vẫn64 KiB. Giữ nguyên JSON publication
+và biên4800 input +768 output tokens. Với ID sáu chữ số, ví dụ token record
+135.630 byte khi seconds=1.0 (135.632 khi0.001);240 slot khoảng31,1 MiB. Expanded ZIP96 MiB chặn trước
+verifier/giải nén, dành hơn64 MiB cho raw/metadata và snapshot/history bốn job;
+ZIP nén vẫn32 MiB. Đây là trần admission riêng, không hứa nhận archive chứa
+mọi record cùng đầy512 KiB. Kiểm thử CPU roundtrip full80/240 ở biên token,
+archive expanded thực sự vượt32 MiB, không là model/ảnh thật hoặc quyền live.
+Snapshot chunk key phải đúng `snapshot/NNN.json`; identity supervisor bị giới hạn
+64 KiB trước parse; repo có `..` và relative import vượt package bị từ chối.
 
 `ct1_successor_native` giữ nguyên Backend/checkpoint/load/generate, thay duy
 nhất instance prompts ADF sau kiểm hash. A là C1 nguyên byte; D có checklist,
@@ -56,6 +69,7 @@ Tái lập từ repo root, process TEMP/TMP/TMPDIR/cache ghim D theo AGENTS:
 ```console
 python -B -m unittest tests.test_ct1_successor tests.test_ct1_successor_preparation -v
 python -B -m unittest tests.test_ct1_successor_revision -v
+python -B -m unittest tests.test_ct1_successor_token_boundary -v
 python -B -m unittest tests.test_ct1_e2 tests.test_ct1_coverage -v
 python -B -m scripts.build_ct1_successor_notebook --commit <profile.source_commit> --check
 python -B -m scripts.replay_ct1_successor --plan <synthetic_plan> --ledger <synthetic_ledger> --plan-sha256 <sha> --ledger-sha256 <sha> --source-commit <source_commit>

@@ -181,7 +181,7 @@ class Revision(unittest.TestCase):
         root,plan,_=self.journal();archive=root.parent/'compressed.zip'
         # A small compressed input must not trigger generic member reads first.
         with ZipFile(archive,'x',compression=ZIP_DEFLATED) as z:
-            z.writestr('oversize',b'0'*(32*2**20+1))
+            z.writestr('oversize',b'0'*(run.EXPANDED_ARCHIVE_BYTES+1))
         dest=root.parent/'compressed-dest'
         with self.assertRaisesRegex(ValueError,'SUCCESSOR_ARCHIVE_BOUND'):
             run.restore(archive,archive_sha256=sha256(archive.read_bytes()),destination=dest,

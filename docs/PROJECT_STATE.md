@@ -11,7 +11,11 @@
   Ba generic PPE/foreign/small vẫn chặn; Q full scoring vẫn bị từ chối.
 - Audit triển khai R1 đúng `0b2e245` là NEEDS_REVISION; candidate R2 sửa sáu
   blocker về partial restore/job-prefix/parser/pending/preflight/raw custody,
-  bổ sung closure CPU và API đọc, vẫn chờ Neon re-audit đúng HEAD.
+  bổ sung closure CPU và API đọc; kết quả re-audit R2 ghi ở mục tiếp theo.
+- Neon R2 tại `5dd49c3` đã xác nhận đóng đủ11 phát hiện R1, nhưng tìm lỗi
+  trần64 KiB trên token record hợp lệ. Candidate R3 tách slot-data512 KiB khỏi
+  controller64 KiB, expanded ZIP96 MiB/nén32 MiB, thêm token-boundary roundtrip
+  và bốn kiểm tra phòng thủ; chờ focused Neon R3 exact-HEAD audit.
 - Notebook successor R2 chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
   inventory253 file và config Qwen3; commit notebook tách source.
   Kiểm toàn import closure trước project import. Code/native composition/
