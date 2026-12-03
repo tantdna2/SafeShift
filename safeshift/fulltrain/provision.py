@@ -30,7 +30,7 @@ def clean_env(repo, scratch):
     return env
 
 
-def software_input(root, expected_sha, runtime_lock, repo=ROOT):
+def wheelhouse_input(root, expected_sha, runtime_lock, repo=ROOT):
     root = Path(root)
     marker = safe(root, "fresh_qwen_software.json")
     require_hash(expected_sha)
@@ -66,12 +66,19 @@ def software_input(root, expected_sha, runtime_lock, repo=ROOT):
         names.add(row["name"]); paths.add(row["file"]); total += row["size"]
     require(names == set(runtime_lock["versions"]) and total <= 16 * 2**30, "QWEN_CLOSED_WHEEL_INVENTORY")
     require({p.name for p in (root / "wheels").iterdir()} == paths, "QWEN_NO_EXTRA_WHEELS")
+    return value
+
+
+def software_input(root, expected_sha, runtime_lock, repo=ROOT, *, archive_dir=None):
+    archive_dir = Path(root) if archive_dir is None else Path(archive_dir)
+    value = wheelhouse_input(root, expected_sha, runtime_lock, repo)
+    ref = reference(repo)
     for name in ("python_source", "zlib_source"):
         row = value[name]
         require(set(row) == {"file", "size", "sha256"} and row["sha256"] == ref[name]["sha256"], "QWEN_BUILD_SOURCE_PIN")
         relative(row["file"])
         require("/" not in row["file"] and type(row["size"]) is int and 0 < row["size"] <= 64 * 2**20, "QWEN_SOURCE_BOUND")
-        p = safe(root, row["file"])
+        p = safe(archive_dir, row["file"])
         snapshot_stat(p)
         require(p.stat().st_size == row["size"] and sha(p) == row["sha256"], "QWEN_BUILD_ARCHIVE_HASH")
     return value
@@ -103,7 +110,24 @@ def extract_source(archive, target):
                 p.chmod(0o755 if member.mode & 0o111 else 0o644)
 
 
-def prepare(request, repo, output, deadline):
+def install_qwen_wheelhouse(root, lock, repo, interpreter, venv, invoke, *, pip_options=()):
+    invoke([interpreter, "-I", "-B", "-m", "venv", "--without-pip", "--copies", venv], "venv", repo)
+    python = venv / "bin/python"
+    # Invoke pip from its sealed wheel, avoiding host pip and ensurepip.
+    pip_row = next(r for r in lock["wheels"] if r["name"] == "pip")
+    require(pip_row["sha256"] == read(Path(repo) / "configs/pilot/pip_bootstrap.json")["pip"]["sha256"], "QWEN_PIP_WHEEL_PIN")
+    wheel = root / "wheels" / pip_row["file"]
+    code = "import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); runpy.run_module('pip',run_name='__main__')"
+    install = ["install", "--no-index", "--no-deps", *pip_options]
+    invoke([python, "-I", "-B", "-c", code, wheel, *install, wheel], "pip-bootstrap", repo)
+    pip = [python, "-I", "-B", "-m", "pip", "--isolated", "--disable-pip-version-check"]
+    wheels = [root / "wheels" / r["file"] for r in lock["wheels"]]
+    invoke(pip + [*install, *wheels], "offline-install", repo)
+    invoke(pip + ["check"], "pip-check", repo)
+    return python
+
+
+def prepare(request, repo, output, deadline, *, archive_dir=None, observe=None):
     """Called in the supervised setup child; all its descendants share one group."""
     key, scratch = request["model_key"], Path(request["scratch"])
     env = clean_env(repo, scratch)
@@ -120,16 +144,25 @@ def prepare(request, repo, output, deadline):
     else:
         from safeshift.pilot import bootstrap
         root = Path(request["software_input"])
-        seal = software_input(root, request["software_marker_sha256"], request["runtime_lock"], repo)
+        archive_dir = root if archive_dir is None else Path(archive_dir)
+        seal = software_input(root, request["software_marker_sha256"], request["runtime_lock"], repo,
+                              archive_dir=archive_dir)
         runtime = scratch / "qwen-software"
         runtime.mkdir(exist_ok=False)
+
         def invoke(argv, name, cwd):
             require(time.monotonic() < deadline, "SETUP_DEADLINE")
-            with (Path(output) / (name + ".log")).open("xb") as log:
-                subprocess.run(list(map(str, argv)), cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT,
-                               check=True, timeout=max(.001, deadline - time.monotonic()))
+            try:
+                with (Path(output) / (name + ".log")).open("xb") as log:
+                    subprocess.run(list(map(str, argv)), cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                   check=True, timeout=max(.001, deadline - time.monotonic()))
+            finally:
+                if observe is not None:
+                    observe(name + "-exit")
         for component in ("zlib", "python"):
-            extract_source(root / seal[component + "_source"]["file"], runtime / (component + "-source"))
+            extract_source(archive_dir / seal[component + "_source"]["file"], runtime / (component + "-source"))
+        if observe is not None:
+            observe("sources-extracted")
         zsource = runtime / "zlib-source/zlib-1.2.11"
         zprefix = runtime / "zlib"
         invoke(["./configure", "--prefix=" + str(zprefix)], "zlib-configure", zsource)
@@ -143,19 +176,9 @@ def prepare(request, repo, output, deadline):
         invoke(["make", "-j2"], "python-make", psource)
         invoke(["make", "install"], "python-install", psource)
         venv = runtime / "venv"
-        invoke([prefix / "bin/python3.12", "-I", "-B", "-m", "venv", "--without-pip", "--copies", venv], "venv", repo)
-        python = venv / "bin/python"
-        # Invoke pip directly from its sealed wheel to bootstrap itself. This
-        # avoids ensurepip and importing the notebook's pip controller.
-        pip_row = next(r for r in request["runtime_lock"]["wheels"] if r["name"] == "pip")
-        require(pip_row["sha256"] == read(Path(repo) / "configs/pilot/pip_bootstrap.json")["pip"]["sha256"], "QWEN_PIP_WHEEL_PIN")
-        wheel = root / "wheels" / pip_row["file"]
-        code = "import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); runpy.run_module('pip',run_name='__main__')"
-        invoke([python, "-I", "-B", "-c", code, wheel, "install", "--no-index", "--no-deps", wheel], "pip-bootstrap", repo)
-        pip = [python, "-I", "-B", "-m", "pip", "--isolated", "--disable-pip-version-check"]
-        wheels = [root / "wheels" / r["file"] for r in request["runtime_lock"]["wheels"]]
-        invoke(pip + ["install", "--no-index", "--no-deps", *wheels], "offline-install", repo)
-        invoke(pip + ["check"], "pip-check", repo)
+        # CT1 uses isolated pip, so make its existing no-cache policy explicit on argv.
+        python = install_qwen_wheelhouse(root, request["runtime_lock"], repo, prefix / "bin/python3.12",
+                                        venv, invoke, pip_options=("--no-cache-dir",) if observe is not None else ())
         env = clean_env(repo, scratch)
         env.update(SAFESHIFT_WORKER_PYTHON=str(python), SAFESHIFT_RUNTIME_ROOT=str(venv),
                    PYTORCH_ALLOC_CONF="expandable_segments:True")

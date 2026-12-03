@@ -1,0 +1,332 @@
+{
+  "schema": "safeshift.ct1.coverage-evidence.v1",
+  "purpose": "READ_ONLY_DIAGNOSTIC_NOT_RUNTIME_POLICY",
+  "authority": "Direct Owner CPU scope relayed in Orca task_e67ca54f668d / ctx_1a22bc5bca18; DEC-20261202-OWNER-CT1-SPEC-GATE; no new scientific selection",
+  "bindings": {
+    "configs/pilot/classification_c1.txt": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3",
+    "configs/ct1_e2/c1_rules.v1.json": "9003da221455ec35df111d58845e4133370a48dba4d8b3df136709f04d548485",
+    "configs/ct1_e2/spec_freeze.json": "0ef3cb6ae29cd82297e6e8802f0b7e74277efd2817b2ef5656e1b058ad63e89e",
+    "docs/research/THESIS_CT1_E2_SPEC.md": "7b53cc3f3aa88f7c94f19318cc5c54275bfde9f83c98f05fc0fd391305fb6710",
+    "docs/research/DECISIONS.md": "0939857a4604d1a1982571ffcb6de6a9e148cd87cbfa0c002952a652b2dc1948",
+    "safeshift/evaluation/ct1_facts.py": "f3182cc65e36d929c471c80dfd39ffacd3c89d67aab8ac683e57db2ea27eb0b2",
+    "safeshift/evaluation/ct1_e2_contract.py": "9a2b938fa06734d73213a127c8db2e54886dfbe0e395475c5064a6f0e9ec9a41",
+    "safeshift/fulltrain/qwen_semantics.py": "0853f21636e37cf18f78c178906e418b1730336971b0594ce572caffb17a35b7"
+  },
+  "public_source_scope": {
+    "author_prompt": {
+      "url": "https://github.com/liuzy0708/InspecSafe/blob/d2f66e0ada2edc4dc65c25213d37b00a4039910f/model_api_generate_results.py",
+      "lines": [
+        79,
+        104
+      ],
+      "scope": "Prompt text read; not execution authority; output format differs from SafeShift C1"
+    },
+    "paper": {
+      "url": "https://arxiv.org/html/2601.21173v2",
+      "scope": "Table 3, Methods/Data Acquisition and Technical Validation read; publisher fulltext read via web but separate publisher Table 3 inaccessible; metadata is not rubric support"
+    },
+    "cabinet_absence": "No operational exception found in checked C1 line13, author prompt block lines79-104 and arXiv Table3; not author confirmation that no exception exists elsewhere",
+    "privacy": "Data Acquisition describes mosaic masking of visible faces in some videos; does not establish that all RGB faces are obscured. Only obscured decision-relevant pixels require unknown; a cigarette outside the face may remain observable."
+  },
+  "rules": [
+    {
+      "id": "OPEN_FLAME",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "registry_reference": "rules/OPEN_FLAME",
+      "pending_decisions": [],
+      "formalization_correction": null
+    },
+    {
+      "id": "SMOKE",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "registry_reference": "rules/SMOKE",
+      "pending_decisions": [],
+      "formalization_correction": null
+    },
+    {
+      "id": "PERSON_COLLAPSE",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "registry_reference": "rules/PERSON_COLLAPSE",
+      "pending_decisions": [],
+      "formalization_correction": null
+    },
+    {
+      "id": "OIL_LEAKAGE",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        4,
+        12
+      ],
+      "registry_reference": "rules/OIL_LEAKAGE",
+      "pending_decisions": [
+        "D01"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "OIL_ACCUMULATION",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5,
+        13,
+        14
+      ],
+      "registry_reference": "rules/OIL_ACCUMULATION",
+      "pending_decisions": [
+        "D01"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "WATER_POOLING",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        6,
+        13,
+        14
+      ],
+      "registry_reference": "rules/WATER_POOLING",
+      "pending_decisions": [
+        "D01"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "MOBILE_PHONE_USE",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5,
+        13,
+        14
+      ],
+      "registry_reference": "rules/MOBILE_PHONE_USE",
+      "pending_decisions": [
+        "D01",
+        "D03"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "SMOKING",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13,
+        14
+      ],
+      "registry_reference": "rules/SMOKING",
+      "pending_decisions": [
+        "D01",
+        "D03"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "NO_HARD_HAT",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13
+      ],
+      "registry_reference": "rules/NO_HARD_HAT",
+      "pending_decisions": [
+        "D01",
+        "D02"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "NO_GLOVES",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13,
+        14
+      ],
+      "registry_reference": "rules/NO_GLOVES",
+      "pending_decisions": [
+        "D01",
+        "D02"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "NO_MASK",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        6,
+        12,
+        13,
+        14
+      ],
+      "registry_reference": "rules/NO_MASK",
+      "pending_decisions": [
+        "D01",
+        "D02"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "REQUIRED_PPE_MISSING",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5
+      ],
+      "registry_reference": "rules/REQUIRED_PPE_MISSING",
+      "pending_decisions": [
+        "D01",
+        "D02"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "NON_MOTORIZED_IN_FAST_LANE",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12
+      ],
+      "registry_reference": "rules/NON_MOTORIZED_IN_FAST_LANE",
+      "pending_decisions": [
+        "D01",
+        "D05"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "WOOD",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12
+      ],
+      "registry_reference": "rules/WOOD",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "METAL",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        12,
+        13,
+        14
+      ],
+      "registry_reference": "rules/METAL",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "FOREIGN_OBJECT",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        5,
+        13,
+        14
+      ],
+      "registry_reference": "rules/FOREIGN_OBJECT",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "SMALL_FOREIGN_OBJECT",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        6
+      ],
+      "registry_reference": "rules/SMALL_FOREIGN_OBJECT",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "PLASTIC_BAG",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "registry_reference": "rules/PLASTIC_BAG",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "BOTTLE",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "registry_reference": "rules/BOTTLE",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "FOAM",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "registry_reference": "rules/FOAM",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "PAPER",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13,
+        14
+      ],
+      "registry_reference": "rules/PAPER",
+      "pending_decisions": [
+        "D01",
+        "D04"
+      ],
+      "formalization_correction": null
+    },
+    {
+      "id": "CABINET_DOOR_OPEN",
+      "source_status": "SOURCE_SUPPORTED_CRITERION",
+      "c1_lines": [
+        13
+      ],
+      "registry_reference": "rules/CABINET_DOOR_OPEN",
+      "pending_decisions": [
+        "D01"
+      ],
+      "formalization_correction": "UNSUPPORTED_EXTRA_CONDITION_SOURCE_SCOPE_BOUNDED"
+    }
+  ]
+}

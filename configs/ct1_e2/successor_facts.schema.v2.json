@@ -1,0 +1,1216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "entities": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "person",
+              "fire",
+              "smoke",
+              "liquid",
+              "device",
+              "object",
+              "vehicle",
+              "lane",
+              "cabinet",
+              "surface"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "observations": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "subject": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "part": {
+            "enum": [
+              "scene",
+              "body",
+              "head",
+              "face",
+              "left_hand",
+              "right_hand",
+              "hand",
+              "mouth",
+              "liquid",
+              "object",
+              "vehicle",
+              "lane",
+              "door"
+            ]
+          },
+          "predicate": {
+            "enum": [
+              "bicycle_identified",
+              "bottle",
+              "bottle_is_plastic",
+              "cabinet_door_open",
+              "cigarette_identified",
+              "fast_lane_signed",
+              "foam",
+              "foreign_placement",
+              "gloves_worn",
+              "hard_hat_worn",
+              "liquid_is_oil",
+              "liquid_is_water",
+              "liquid_leaking",
+              "liquid_pooled",
+              "mask_worn",
+              "metal_present",
+              "object_is_loose",
+              "open_flame",
+              "paper",
+              "person_collapsed",
+              "phone_identified",
+              "phone_interaction",
+              "plastic_bag",
+              "smoke",
+              "smoking_contact",
+              "structure_member",
+              "vehicle_in_lane",
+              "wood_present"
+            ]
+          },
+          "state": {
+            "enum": [
+              "present",
+              "absent",
+              "unknown"
+            ]
+          },
+          "visibility": {
+            "enum": [
+              "clear",
+              "partial",
+              "unverifiable"
+            ]
+          },
+          "region": {
+            "enum": [
+              "upper_left",
+              "upper_center",
+              "upper_right",
+              "middle_left",
+              "center",
+              "middle_right",
+              "lower_left",
+              "lower_center",
+              "lower_right",
+              "unknown"
+            ]
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          },
+          "relation_detail": {
+            "enum": [
+              null,
+              "finger_touching_screen",
+              "held_to_ear",
+              "in_mouth",
+              "touching_lips",
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "part",
+          "predicate",
+          "state",
+          "visibility",
+          "region",
+          "target",
+          "cue",
+          "relation_detail"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "present",
+                    "absent"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "visibility": {
+                  "const": "clear"
+                },
+                "region": {
+                  "enum": [
+                    "upper_left",
+                    "upper_center",
+                    "upper_right",
+                    "middle_left",
+                    "center",
+                    "middle_right",
+                    "lower_left",
+                    "lower_center",
+                    "lower_right"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "open_flame"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "scene"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "smoke"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "scene"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "person_collapsed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "body"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "liquid_is_oil"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "liquid"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "liquid_leaking"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "liquid"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "liquid_pooled"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "liquid"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "liquid_is_water"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "liquid"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "phone_identified"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "phone_interaction"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "hand"
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "target": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "relation_detail": {
+                        "enum": [
+                          "finger_touching_screen",
+                          "held_to_ear"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "relation_detail": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "cigarette_identified"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "smoking_contact"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "mouth"
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "target": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "relation_detail": {
+                        "enum": [
+                          "in_mouth",
+                          "touching_lips"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "relation_detail": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "hard_hat_worn"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "head"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "gloves_worn"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "left_hand",
+                    "right_hand"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "mask_worn"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "face"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "bicycle_identified"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "vehicle"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "fast_lane_signed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "lane"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "vehicle_in_lane"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "vehicle"
+                  ]
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "target": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "wood_present"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "object_is_loose"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "structure_member"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "metal_present"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "foreign_placement"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "present",
+                          "absent"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "target": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "relation_detail": {
+                        "enum": [
+                          "discarded_on_walking_or_traffic_floor",
+                          "on_conveyor_material_path"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "relation_detail": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "plastic_bag"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "bottle"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "bottle_is_plastic"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "foam"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "paper"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "object"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "predicate": {
+                  "const": "cabinet_door_open"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "part": {
+                  "enum": [
+                    "door"
+                  ]
+                },
+                "target": {
+                  "type": "null"
+                },
+                "relation_detail": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "domain": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "known",
+            "unknown",
+            "conflict"
+          ]
+        },
+        "selected": {
+          "enum": [
+            "oil_chemical",
+            "coal_conveyor",
+            "tunnel",
+            "power",
+            "metallurgy",
+            null
+          ]
+        },
+        "cues": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "properties": {
+              "domain": {
+                "enum": [
+                  "oil_chemical",
+                  "coal_conveyor",
+                  "tunnel",
+                  "power",
+                  "metallurgy"
+                ]
+              },
+              "entity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "region": {
+                "enum": [
+                  "upper_left",
+                  "upper_center",
+                  "upper_right",
+                  "middle_left",
+                  "center",
+                  "middle_right",
+                  "lower_left",
+                  "lower_center",
+                  "lower_right"
+                ]
+              },
+              "visibility": {
+                "enum": [
+                  "clear",
+                  "partial",
+                  "unverifiable"
+                ]
+              },
+              "cue": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "domain",
+              "entity",
+              "region",
+              "visibility",
+              "cue"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "relevance": {
+          "type": "string",
+          "maxLength": 320
+        }
+      },
+      "required": [
+        "status",
+        "selected",
+        "cues",
+        "relevance"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "known"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "selected": {
+                "enum": [
+                  "oil_chemical",
+                  "coal_conveyor",
+                  "tunnel",
+                  "power",
+                  "metallurgy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "unknown",
+                  "conflict"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "selected": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "conflict"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cues": {
+                "minItems": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "assessment": {
+      "type": "object",
+      "properties": {
+        "unassessed_people": {
+          "type": "boolean"
+        },
+        "unassessed_scene": {
+          "type": "boolean"
+        },
+        "overflow": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "unassessed_people",
+        "unassessed_scene",
+        "overflow"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "entities",
+    "observations",
+    "domain",
+    "assessment"
+  ],
+  "additionalProperties": false,
+  "$comment": "Cross-reference kind validation, distinct conflict industries, duplicate tuples excluding observation id, 8192 UTF-8 bytes and lexical acceptance are additional stdlib parser/evaluator obligations. Domain rejection is SUCCESS semantic-unresolved, not JSON Schema INVALID."
+}

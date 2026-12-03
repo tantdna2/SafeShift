@@ -1,0 +1,204 @@
+[
+  {
+    "assessment": {
+      "overflow": false,
+      "unassessed_people": true,
+      "unassessed_scene": true
+    },
+    "domain": {
+      "cues": [],
+      "relevance": "No independent industry context can be established.",
+      "selected": null,
+      "status": "unknown"
+    },
+    "entities": [
+      {
+        "id": 1,
+        "kind": "scene"
+      }
+    ],
+    "observations": [],
+    "schema_version": 2
+  },
+  {
+    "assessment": {
+      "overflow": false,
+      "unassessed_people": true,
+      "unassessed_scene": true
+    },
+    "domain": {
+      "cues": [
+        {
+          "cue": "Synthetic independent scene context for oil_chemical",
+          "domain": "oil_chemical",
+          "entity": 1,
+          "region": "center",
+          "visibility": "clear"
+        }
+      ],
+      "relevance": "Synthetic context establishes oil_chemical as the relevant industry.",
+      "selected": "oil_chemical",
+      "status": "known"
+    },
+    "entities": [
+      {
+        "id": 1,
+        "kind": "scene"
+      }
+    ],
+    "observations": [],
+    "schema_version": 2
+  },
+  {
+    "assessment": {
+      "overflow": false,
+      "unassessed_people": true,
+      "unassessed_scene": true
+    },
+    "domain": {
+      "cues": [
+        {
+          "cue": "Synthetic independent scene context for coal_conveyor",
+          "domain": "coal_conveyor",
+          "entity": 1,
+          "region": "center",
+          "visibility": "clear"
+        }
+      ],
+      "relevance": "Synthetic context establishes coal_conveyor as the relevant industry.",
+      "selected": "coal_conveyor",
+      "status": "known"
+    },
+    "entities": [
+      {
+        "id": 1,
+        "kind": "scene"
+      }
+    ],
+    "observations": [],
+    "schema_version": 2
+  },
+  {
+    "assessment": {
+      "overflow": false,
+      "unassessed_people": true,
+      "unassessed_scene": true
+    },
+    "domain": {
+      "cues": [
+        {
+          "cue": "Synthetic independent scene context for tunnel",
+          "domain": "tunnel",
+          "entity": 1,
+          "region": "center",
+          "visibility": "clear"
+        }
+      ],
+      "relevance": "Synthetic context establishes tunnel as the relevant industry.",
+      "selected": "tunnel",
+      "status": "known"
+    },
+    "entities": [
+      {
+        "id": 1,
+        "kind": "scene"
+      }
+    ],
+    "observations": [],
+    "schema_version": 2
+  },
+  {
+    "assessment": {
+      "overflow": false,
+      "unassessed_people": true,
+      "unassessed_scene": true
+    },
+    "domain": {
+      "cues": [
+        {
+          "cue": "Synthetic independent scene context for power",
+          "domain": "power",
+          "entity": 1,
+          "region": "center",
+          "visibility": "clear"
+        }
+      ],
+      "relevance": "Synthetic context establishes power as the relevant industry.",
+      "selected": "power",
+      "status": "known"
+    },
+    "entities": [
+      {
+        "id": 1,
+        "kind": "scene"
+      }
+    ],
+    "observations": [],
+    "schema_version": 2
+  },
+  {
+    "assessment": {
+      "overflow": false,
+      "unassessed_people": true,
+      "unassessed_scene": true
+    },
+    "domain": {
+      "cues": [
+        {
+          "cue": "Synthetic independent scene context for metallurgy",
+          "domain": "metallurgy",
+          "entity": 1,
+          "region": "center",
+          "visibility": "clear"
+        }
+      ],
+      "relevance": "Synthetic context establishes metallurgy as the relevant industry.",
+      "selected": "metallurgy",
+      "status": "known"
+    },
+    "entities": [
+      {
+        "id": 1,
+        "kind": "scene"
+      }
+    ],
+    "observations": [],
+    "schema_version": 2
+  },
+  {
+    "assessment": {
+      "overflow": false,
+      "unassessed_people": true,
+      "unassessed_scene": true
+    },
+    "domain": {
+      "cues": [
+        {
+          "cue": "Synthetic competing context for power",
+          "domain": "power",
+          "entity": 1,
+          "region": "center",
+          "visibility": "clear"
+        },
+        {
+          "cue": "Synthetic competing context for metallurgy",
+          "domain": "metallurgy",
+          "entity": 1,
+          "region": "center",
+          "visibility": "clear"
+        }
+      ],
+      "relevance": "Two competing contexts cannot be resolved.",
+      "selected": null,
+      "status": "conflict"
+    },
+    "entities": [
+      {
+        "id": 1,
+        "kind": "scene"
+      }
+    ],
+    "observations": [],
+    "schema_version": 2
+  }
+]

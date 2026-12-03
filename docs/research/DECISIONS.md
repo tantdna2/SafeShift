@@ -985,3 +985,82 @@ Phản biện độc lập Astra High/Neon High được ghi trong Orca `run_3d7
 - Orca Medium hoặc High tùy việc, tối đa hai worker theo mặc định. Astra
   và Neon dành cho nhiệm vụ khó và cần thiết. Hạn chế Carbon, loại Claude
   và GPT-OSS 120B. Ghi model và effort thực tế từ receipt.
+
+## DEC-20261201-OWNER-CT1-PILOT48-SCIENTIFIC-CPU-EVALUATION
+
+**Nguồn.** Chỉ thị trực tiếp của Owner trong phiên PR #216 ngày 01/12/2026,
+“Đánh giá khoa học CT1 Pilot48”, tiếp tục từ
+`5156f23eac308060100e085a02ce9c274ef6fb0a`. Đây là quyền đánh giá CPU đúng
+48 ảnh TRAIN đã khóa trong phạm vi dữ liệu hợp lệ, không phải quyền thực
+nghiệm hoặc mở TEST mới.
+
+**Nguồn kết quả bất biến.** Dùng ZIP cuối có SHA-256
+`f29db40e4395a551c6c1220fa4dd37c37f4e2e14cec69697e78e3824fed4533d`.
+Giữ đủ 144 kết quả, 140 output hợp lệ và 4 INVALID. Không retry, sửa raw,
+nới parser, sửa annotation/GT hoặc dùng GT để sửa dự đoán. Mọi lần chạy,
+partial và biên nhận trước đó tiếp tục được bảo toàn.
+
+**Trình tự đánh giá.** Áp dụng `THESIS_CT1_EVIDENCE_PILOT.md`. Codex
+GPT-6.1 Sol High và Antigravity Gemini 4 Hydrogen High dùng các phiên mới
+để xem ảnh độc lập trước claim. Khóa phiếu xem ảnh rồi phát claim không
+kèm arm, nhãn cuối hay GT; khóa cả hai phiếu claim trước phân xử. Chỉ sau
+khóa phân xử mới mở GT gốc đúng 48 TRAIN để chấm. Giữ SUPPORTED,
+CONTRADICTED và UNVERIFIABLE, gồm căn cứ sai dù đúng nhãn, bỏ sót dấu hiệu
+và áp dụng sai C1. Đây là đánh giá bằng AI, không phải chuyên gia con người;
+blinding bằng chỉ dẫn trên filesystem chung có giới hạn.
+
+**Phân tích.** Mẫu số planned giữ cả INVALID. Báo Accuracy, Macro-F1,
+Balanced Accuracy, từng lớp có support, confusion matrix, Hazard FNR/FPR,
+severe miss, recall Level01 chính, guardrail nâng nhầm mức, coverage,
+evidence E/S và chi phí token/thời gian. So ghép cặp E−A, E−S và S−A trên
+cùng ID, ghi số cải thiện/suy giảm và chênh lệch điểm phần trăm. Không tự
+suy ý nghĩa thống kê, hiệu quả nhân quả hoặc xác nhận độc lập trên TRAIN
+đã phơi nhiễm. Kế hoạch phân tích CPU được ghi trước khi mở GT, nhưng sau
+inference; không gọi là đăng ký trước thực nghiệm.
+
+**Điểm dừng.** Coordinator kiểm thử và tổ chức audit độc lập logic,
+nguồn/GT và số học, cập nhật cùng Draft PR #216 rồi bàn giao Owner/ChatGPT
+đánh giá hướng đi. Không chạy Kaggle/GPU, pilot160, Full-TRAIN hoặc TEST;
+không tối ưu prompt rồi coi lại cohort này là xác nhận độc lập; không merge.
+
+## DEC-20261202-OWNER-CT1-SPEC-GATE
+
+**Nguồn và hiệu lực.** Chỉ thị trực tiếp của Owner ngày 02/12/2026 cho
+PR #216, chuyển qua Orca `task_12eda5a72124`, `ctx_f59193c2b2d6`.
+Nguồn lịch sử Pilot48 là
+`99b753b02fce46a2e5cf65cbec55ab9be8452ac0`. Quyết định này định tuyến CT1
+sau hai vòng nghiên cứu và [đặc tả v1](THESIS_CT1_E2_SPEC.md). Giữ hiệu lực
+các quyết định lịch sử theo phạm vi từng milestone.
+
+| Nhóm | Owner duyệt | Còn chờ |
+| --- | --- | --- |
+| 1 · Nhánh | P đủ mức là ứng viên chính. A/D/AF là đối chứng bắt buộc, R01 là ablation và Q là ứng viên một call. | Chưa chọn winner. |
+| 2 · Bảng C1 | Với ngành đã xác định, ưu tiên bảng ngành hơn mô tả chung. Unlisted hay xung đột chưa phân giải giữ unresolved và theo A nếu không có hit độc lập đủ căn cứ. Chỉ nâng mức khi đủ premise policy. | Chứng cứ ngành, quy tắc đủ tập miền, fallback/cha-con và ngoại lệ chưa chốt. Không có phép lấy min qua năm ngành. |
+| 3 · Bằng chứng và Q | Thiếu PPE cần thấy rõ đúng người và vùng, che khuất giữ unknown. Làn nhanh khác làn xe cơ giới. Phân biệt vật gỗ/kim loại rời với kết cấu hợp lệ. Q có hit đủ premise được dùng hit. | Chi tiết hành vi, requirement PPE, lane, wood/metal và vật lạ chưa chốt. Q no-hit + unknown chưa có quyết định nhãn, giữ BLOCKED_SPEC metadata. |
+| 4 · Development | N80, 240 slot A/D/F toàn N. Exact anchor không downgrade. P−A recall01 ≥ +10 đ%, Δ FPR và 02→01 mỗi tỷ lệ ≤ +5 đ%, precision01 giảm ≤5 đ%, nhãn hợp lệ ≥98%, AUX fail ≤5%. Chỉ sau P−A/guardrails mới xét P−AF recall01 >0 và chi phí. | Mẫu số theo báo cáo khả thi và đặc tả; không chọn allocation/split/cohort hoặc dùng GT tạo luật. Development không có giá trị xác nhận. |
+| 5 · Trần và phase kỹ thuật | Tối đa 4 job × 90 phút gồm qualification/retry nếu được cấp riêng. Hoàn thiện đặc tả và phản biện trước triển khai. Sau SPEC_PASS đã có quyền code, test CPU và chuẩn bị notebook trong PR #216, kèm audit độc lập. | Quyền source/input chạy, GPU/Kaggle, release và inference mới chưa cấp. Không push ở phase SPEC, không commit trước audit đặc tả, không mở PR mới hoặc merge PR. |
+| 6 · Xác nhận | Giữ quyền dữ liệu, TEST 1.250 đóng, GT/C1 gốc, metric, revision và các kết quả khóa. | Phê duyệt học vụ, V/T, B1–B6, chuyên gia, manifest, biên/CI/multiplicity và joint precision xác nhận cần quyết định riêng. |
+
+Việc chọn bounds cho giao diện F, trạng thái kỹ thuật, fixture và cách
+ghi provenance là lựa chọn đặc tả để phản biện theo quyền đã cấp. Registry
+v1 giữ các policy chưa đủ căn cứ ở trạng thái blocked/conditional. Nghiệm
+thu subset CPU không giải quyết toàn bộ C1 và không cho phép thay GT hoặc
+suy kết luận khoa học.
+
+## DEC-20261203-OWNER-CT1-QUALIFICATION-UNCAPPED
+
+Owner trực tiếp: “sửa lại là số job là bao nhiêu cũng được”, sau báo cáo sửa
+v7 và trần4 job lịch sử. Chỉ bỏ trần tổng số job kỹ thuật qualification/recovery
+hiện hành, biểu diễn OWNER_UNCAPPED/limit=null; không hỏi lại ngân sách tổng job.
+Mỗi release vẫn đúng1 attempt mới, Owner tự chạy, <=5400s inclusive, ảnh đầu
+đã khóa, tối đa3 A/D/F calls; không automatic retry/development80/continuation/
+TEST hoặc thay science. Giữ mọi2/3/5/6/7 record, UNKNOWN/cancel/error/reservation,
+không refund/reset hay tái dùng receipt2+1. Literal4 trong quyết định02/12 và
+scorer/development lịch sử giữ nguyên trong phạm vi cũ.
+
+Nguồn nguyên văn và phạm vi ở
+[Owner amendment](OWNER_CT1_QUALIFICATION_UNCAPPED_20261203.md), route/spec mới
+[qualification V3](THESIS_CT1_QUALIFICATION_UNCAPPED_V3.md). Chỉ thị được chuyển
+qua Orca task `task_77edfe0b3f55`, dispatch `ctx_d72e1efc3611`. Phase1 chỉ chuẩn
+bị code/test/spec/conditional packet pinNULL và commit cục bộ, chờ auditor khác
+writer rồi Root binding/publication/no-run handoff; không cấp agent Run hoặc merge.

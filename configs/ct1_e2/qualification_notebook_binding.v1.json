@@ -1,0 +1,14 @@
+{
+  "asset_plan_sha256": "00c2d1373c827517f7cd2ffd276a5683fc30303d8ad6301c88a96dd54b2199ba",
+  "envelope_sha256": "a07c16d6065cb770f278172aa121d3b93b564ed23d2528300377f5e18a0b76ae",
+  "model_calls": 0,
+  "notebook": "notebooks/SafeShift_CT1_QualificationOnly.ipynb",
+  "notebook_sha256": "c90c43c469f8e1d24df998e7571c646664ca4017839bcdfe629f394ab850b2b3",
+  "plan_sha256": "684f119972e4a53686eca1a486b0f0bb585818d4a481c0da70bbf523d875744a",
+  "profile_sha256": "700a4e1502cccb78ec3e2ce22d762e8dc716c267ff5ba296cca32b37abc1ade7",
+  "qualification_release_sha256": "fd8dce2e57f0d006e396d32230ac4edfd3c810d22ef320d64fce3effe5f164e8",
+  "release": "BOUND_OWNER_QUALIFICATION_ONLY_VM_GATES_PENDING",
+  "schema": "ct1-qualification-notebook-binding-v1",
+  "source_commit": "72b95ef51f4cdb51a8fbb1e73806d36c84deb76c",
+  "source_files": 297
+}

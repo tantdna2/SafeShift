@@ -1,0 +1,457 @@
+{
+  "schema": "safeshift.ct1.successor-synthetic-reachability-v1",
+  "status": "SYNTHETIC_REACHABILITY_VERIFIED_NOT_REAL_IMAGE_EFFICACY",
+  "fixture_sha256": "412748ec4036924e9d18e168b7b893308978e043c7b85d95610be4b60b205b0a",
+  "code_hashes": {
+    "safeshift/evaluation/ct1_successor.py": "1b8e22ed55e33ac4f632eb66b63f25b3512faf53b74eac6c6ae644d1c92c14e3",
+    "safeshift/evaluation/ct1_successor_contract.py": "67c0c90934cfdc7df9f5f5c35ccd9dad0c7469fd3638550e7c63e12386864e1a"
+  },
+  "valid_packets": 137,
+  "rule_paths": 19,
+  "levels": [
+    "Level01",
+    "Level02",
+    "Level03"
+  ],
+  "witnesses": {
+    "BOTTLE": [
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "BOTTLE_compound"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "BOTTLE_positive"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level02",
+        "fixture": "TUNNEL_DIRECT_BOTTLE"
+      }
+    ],
+    "CABINET_DOOR_OPEN": [
+      {
+        "column": "power",
+        "level": "Level02",
+        "fixture": "CABINET_DOOR_OPEN_compound"
+      },
+      {
+        "column": "power",
+        "level": "Level02",
+        "fixture": "CABINET_DOOR_OPEN_positive"
+      }
+    ],
+    "FOAM": [
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "FOAM_compound"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "FOAM_positive"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level02",
+        "fixture": "TUNNEL_DIRECT_FOAM"
+      }
+    ],
+    "METAL": [
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "METAL_compound"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "METAL_positive"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level01",
+        "fixture": "TUNNEL_DIRECT_METAL"
+      }
+    ],
+    "MOBILE_PHONE_USE": [
+      {
+        "column": "metallurgy",
+        "level": "Level03",
+        "fixture": "held_to_ear"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level03",
+        "fixture": "MOBILE_PHONE_USE_compound"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level03",
+        "fixture": "MOBILE_PHONE_USE_positive"
+      }
+    ],
+    "NON_MOTORIZED_IN_FAST_LANE": [
+      {
+        "column": "tunnel",
+        "level": "Level01",
+        "fixture": "NON_MOTORIZED_IN_FAST_LANE_compound"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level01",
+        "fixture": "NON_MOTORIZED_IN_FAST_LANE_positive"
+      }
+    ],
+    "NO_GLOVES": [
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "NO_GLOVES_compound"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "NO_GLOVES_other_person_wearing"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "NO_GLOVES_positive"
+      },
+      {
+        "column": "metallurgy",
+        "level": "Level02",
+        "fixture": "RIGHT_HAND_positive"
+      }
+    ],
+    "NO_HARD_HAT": [
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "NO_HARD_HAT_compound"
+      },
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "NO_HARD_HAT_other_person_wearing"
+      },
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "NO_HARD_HAT_positive"
+      },
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "PPE_CONFLICT_INDEPENDENT_PERSON_SURVIVES"
+      }
+    ],
+    "NO_MASK": [
+      {
+        "column": "power",
+        "level": "Level03",
+        "fixture": "BLOCKED_REQUIRED_PPE_MISSING"
+      },
+      {
+        "column": "power",
+        "level": "Level03",
+        "fixture": "MULTI_HIT_02_AND03"
+      },
+      {
+        "column": "power",
+        "level": "Level03",
+        "fixture": "NO_MASK_compound"
+      },
+      {
+        "column": "power",
+        "level": "Level03",
+        "fixture": "NO_MASK_other_person_wearing"
+      },
+      {
+        "column": "power",
+        "level": "Level03",
+        "fixture": "NO_MASK_positive"
+      }
+    ],
+    "OIL_ACCUMULATION": [
+      {
+        "column": "tunnel",
+        "level": "Level03",
+        "fixture": "NO_DOWNGRADE_A02_HIT03"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level03",
+        "fixture": "OIL_ACCUMULATION_compound"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level03",
+        "fixture": "OIL_ACCUMULATION_positive"
+      }
+    ],
+    "OIL_LEAKAGE": [
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "OIL_LEAKAGE_compound"
+      },
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "OIL_LEAKAGE_positive"
+      }
+    ],
+    "OPEN_FLAME": [
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "BOTTLE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "CABINET_DOOR_OPEN_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "CONFLICT_LIQUID_UNIVERSAL_SURVIVES"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "DOMAIN_conflict"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "DOMAIN_known_bare_enum"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "DOMAIN_known_bare_header"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "DOMAIN_known_blank_relevance"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "DOMAIN_known_no_clear_cue"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "DOMAIN_unknown"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "FOAM_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "METAL_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "MOBILE_PHONE_USE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "NON_MOTORIZED_IN_FAST_LANE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "NO_GLOVES_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "NO_HARD_HAT_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "NO_MASK_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "OIL_ACCUMULATION_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "OIL_LEAKAGE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "OPEN_FLAME_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "OPEN_FLAME_positive"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "PAPER_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "PERSON_COLLAPSE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "PLASTIC_BAG_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "SMOKE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "SMOKING_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "WATER_POOLING_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "WOOD_compound"
+      }
+    ],
+    "PAPER": [
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "BLOCKED_SMALL_FOREIGN_OBJECT"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "PAPER_compound"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "PAPER_positive"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "conveyor_placement"
+      }
+    ],
+    "PERSON_COLLAPSE": [
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "PERSON_COLLAPSE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "PERSON_COLLAPSE_positive"
+      }
+    ],
+    "PLASTIC_BAG": [
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "PLASTIC_BAG_compound"
+      },
+      {
+        "column": "coal_conveyor",
+        "level": "Level02",
+        "fixture": "PLASTIC_BAG_positive"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level02",
+        "fixture": "TUNNEL_DIRECT_PLASTIC_BAG"
+      }
+    ],
+    "SMOKE": [
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "SMOKE_compound"
+      },
+      {
+        "column": "general",
+        "level": "Level01",
+        "fixture": "SMOKE_positive"
+      }
+    ],
+    "SMOKING": [
+      {
+        "column": "metallurgy",
+        "level": "Level02",
+        "fixture": "in_mouth"
+      },
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "SMOKING_compound"
+      },
+      {
+        "column": "oil_chemical",
+        "level": "Level01",
+        "fixture": "SMOKING_positive"
+      }
+    ],
+    "WATER_POOLING": [
+      {
+        "column": "power",
+        "level": "Level02",
+        "fixture": "MULTI_HIT_02_AND03"
+      },
+      {
+        "column": "power",
+        "level": "Level02",
+        "fixture": "WATER_POOLING_compound"
+      },
+      {
+        "column": "power",
+        "level": "Level02",
+        "fixture": "WATER_POOLING_positive"
+      }
+    ],
+    "WOOD": [
+      {
+        "column": "tunnel",
+        "level": "Level01",
+        "fixture": "WOOD_compound"
+      },
+      {
+        "column": "tunnel",
+        "level": "Level01",
+        "fixture": "WOOD_positive"
+      }
+    ]
+  },
+  "interpretation": "Synthetic assertions executed through public evaluate_facts; not real observations, permission or model efficacy; source hashes and fixture bytes bound above"
+}

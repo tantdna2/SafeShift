@@ -1,0 +1,37 @@
+{
+  "files": {
+    "configs/ct1_e2/coverage_evidence.v1.json": "c52213be55c014927c8afe2556359091eff5232ab7799509aaccad8e9d1446c4",
+    "configs/ct1_e2/successor_direct.v2.txt": "c8996335d5094be3bbedea64026b6c65cdfbc8126dbf3fd394e3c051eae84d70",
+    "configs/ct1_e2/successor_facts.schema.v2.json": "721abd5e8217d424ae5b75aa528ab50d7cd2eb3b95b62914fb26d87314abe51d",
+    "configs/ct1_e2/successor_facts_prompt.v2.txt": "0eb98dc6619050da63817165449093b4435e8389b6109edaa357a4b71293eae1",
+    "configs/ct1_e2/successor_facts_prompt.v3.txt": "ef76d3db7298fd511e94a7a9c6fb9fc1b03ecae697fa4af66d574d7ec0a44697",
+    "configs/ct1_e2/successor_format_examples.v1.json": "24240de2507049b63a64545d2fd03ec6c0c46d4be2628c985bb5b547e169d510",
+    "configs/ct1_e2/successor_rubric_fixtures.v2.json": "412748ec4036924e9d18e168b7b893308978e043c7b85d95610be4b60b205b0a",
+    "configs/ct1_e2/successor_rules.v2.json": "c098a21d2544bf437bfd6d137893a7e576770756bf1b01db091774634e6dbb98",
+    "configs/ct1_e2/successor_source_inventory.v2.json": "dfc350928428e303903e43caad0b7a46cb9aeb027156cbe017f9ecf670271a06",
+    "configs/ct1_e2/successor_spec_freeze.v2.json": "be8f4f67b2c7c49cf295ecb1634031d00c6c8dc300742d9e27891161d8ea5363",
+    "configs/fulltrain/qwen3.json": "b8b53365f11771300e6f4e39fc46a4f374a527ae40f81e15e16d8f2fc16c0d53",
+    "configs/pilot/classification_c1.txt": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3",
+    "docs/research/OWNER_CT1_F_SCHEMA_REPAIR_20261204.md": "69f7191e452ac3b01ec5a8ebadcad2aef91063d36f61a766f5efedc841dfb936",
+    "docs/research/THESIS_CT1_E2_SUCCESSOR_SPEC.v2.md": "c6a91c250901649d65a186a5400b6762437a1f318b953b0a8c701970d6dbf2cc"
+  },
+  "predecessor_sha256": "c76d980defe77f7fd3fbdfec69db242dbebe6dd628c575ed9adf72bca3841523",
+  "prompts": {
+    "A": {
+      "path": "configs/pilot/classification_c1.txt",
+      "sha256": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3"
+    },
+    "D": {
+      "path": "configs/ct1_e2/successor_direct.v2.txt",
+      "sha256": "c8996335d5094be3bbedea64026b6c65cdfbc8126dbf3fd394e3c051eae84d70"
+    },
+    "F": {
+      "path": "configs/ct1_e2/successor_facts_prompt.v3.txt",
+      "sha256": "ef76d3db7298fd511e94a7a9c6fb9fc1b03ecae697fa4af66d574d7ec0a44697"
+    }
+  },
+  "release": "NOT_GRANTED",
+  "schema": "safeshift.ct1.successor-implementation-v2",
+  "source_binding": "Separate commit-bound import profile; no source self-hash",
+  "status": "PREPARED_NOT_RUN"
+}

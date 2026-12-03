@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "policy_id": "ct1-c1-partial-spec-v1",
+  "spec_revision": 2,
+  "status": "SPEC_CANDIDATE",
+  "authority": "DEC-20261202-OWNER-CT1-SPEC-GATE",
+  "source": {
+    "pr": 216,
+    "commit": "99b753b02fce46a2e5cf65cbec55ab9be8452ac0",
+    "path": "configs/pilot/classification_c1.txt",
+    "sha256": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3",
+    "model_id": "Qwen/Qwen3-VL-8B-Instruct",
+    "model_revision": "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b"
+  },
+  "columns": [
+    "general",
+    "oil_chemical",
+    "coal_conveyor",
+    "tunnel",
+    "power",
+    "metallurgy"
+  ],
+  "domain_predicate_ids": [],
+  "premise_contract": {
+    "binding": "same_subject_kind_part",
+    "required_state": "present",
+    "required_visibility": "clear",
+    "premises": {
+      "clear_open_flame": {"kind":"fire","part":"scene","predicates":["open_flame"]},
+      "clear_smoke": {"kind":"smoke","part":"scene","predicates":["smoke"]},
+      "clear_person_collapse": {"kind":"person","part":"body","predicates":["person_collapsed"]},
+      "clear_oil_and_leakage": {"kind":"liquid","part":"liquid","predicates":["liquid_is_oil","liquid_leaking"]},
+      "clear_oil_and_accumulation": {"kind":"liquid","part":"liquid","predicates":["liquid_is_oil","liquid_pooled"]},
+      "clear_water_and_pooling": {"kind":"liquid","part":"liquid","predicates":["liquid_is_water","liquid_pooled"]},
+      "clear_open_cabinet_door": {"kind":"cabinet","part":"door","predicates":["cabinet_door_open"]}
+    }
+  },
+  "rules": [
+    {"id":"OPEN_FLAME","c1_wording":"Open flame","levels":["Level01","Level01","Level01","Level01","Level01","Level01"],"state":"enabled","premise":"clear_open_flame"},
+    {"id":"SMOKE","c1_wording":"smoke","levels":["Level01","Level01","Level01","Level01","Level01","Level01"],"state":"enabled","premise":"clear_smoke"},
+    {"id":"PERSON_COLLAPSE","c1_wording":"personnel collapse","levels":["Level01","Level01","Level01","Level01","Level01","Level01"],"state":"enabled","premise":"clear_person_collapse"},
+    {"id":"OIL_LEAKAGE","c1_wording":"oil leakage","levels":["Level01","Level01",null,null,null,null],"state":"conditional","premise":"clear_oil_and_leakage"},
+    {"id":"OIL_ACCUMULATION","c1_wording":"oil accumulation","levels":["Level02",null,null,"Level03","Level02","Level03"],"state":"conditional","premise":"clear_oil_and_accumulation"},
+    {"id":"WATER_POOLING","c1_wording":"water pooling","levels":["Level03","Level02","Level03","Level03","Level02","Level03"],"state":"conditional","premise":"clear_water_and_pooling"},
+    {"id":"MOBILE_PHONE_USE","c1_wording":"using a mobile phone / using mobile phone","levels":["Level02","Level02","Level02","Level03","Level02","Level03"],"state":"blocked","blocked_by":"BEHAVIOR"},
+    {"id":"SMOKING","c1_wording":"smoking","levels":[null,"Level01","Level01","Level03","Level01","Level02"],"state":"blocked","blocked_by":"BEHAVIOR"},
+    {"id":"NO_HARD_HAT","c1_wording":"no hard hat","levels":[null,"Level01","Level01","Level02","Level02","Level01"],"state":"blocked","blocked_by":"PPE_REQUIREMENT"},
+    {"id":"NO_GLOVES","c1_wording":"no gloves","levels":[null,"Level01","Level02","Level03","Level02","Level02"],"state":"blocked","blocked_by":"PPE_REQUIREMENT"},
+    {"id":"NO_MASK","c1_wording":"missing face mask (general) / no mask (industry)","levels":["Level03","Level01","Level02","Level03","Level03","Level02"],"state":"blocked","blocked_by":"PPE_REQUIREMENT"},
+    {"id":"REQUIRED_PPE_MISSING","c1_wording":"missing required PPE","levels":["Level02",null,null,null,null,null],"state":"blocked","blocked_by":"PPE_REQUIREMENT"},
+    {"id":"NON_MOTORIZED_IN_FAST_LANE","c1_wording":"non-motorized vehicles in fast lane","levels":[null,null,null,"Level01",null,null],"state":"blocked","blocked_by":"FAST_LANE"},
+    {"id":"WOOD","c1_wording":"wood","levels":[null,null,null,"Level01",null,null],"state":"blocked","blocked_by":"WOOD_METAL"},
+    {"id":"METAL","c1_wording":"metal","levels":[null,null,"Level02","Level01","Level02","Level03"],"state":"blocked","blocked_by":"WOOD_METAL","foreign_object_columns":["coal_conveyor","power","metallurgy"]},
+    {"id":"FOREIGN_OBJECT","c1_wording":"foreign objects (unspecified type)","levels":["Level02","Level03",null,null,null,null],"state":"blocked","blocked_by":"FOREIGN_OBJECT","parenthesized_example_columns":{"coal_conveyor":"Level02","power":"Level02","metallurgy":"Level03"}},
+    {"id":"SMALL_FOREIGN_OBJECT","c1_wording":"small foreign objects","levels":["Level03",null,null,null,null,null],"state":"blocked","blocked_by":"FOREIGN_OBJECT"},
+    {"id":"PLASTIC_BAG","c1_wording":"plastic bags","levels":[null,null,"Level02","Level02","Level02","Level03"],"state":"blocked","blocked_by":"FOREIGN_OBJECT","foreign_object_columns":["coal_conveyor","power","metallurgy"]},
+    {"id":"BOTTLE","c1_wording":"bottles / plastic bottles (tunnel)","levels":[null,null,"Level02","Level02","Level02","Level03"],"state":"blocked","blocked_by":"FOREIGN_OBJECT","foreign_object_columns":["coal_conveyor","power","metallurgy"],"plastic_required_columns":["tunnel"]},
+    {"id":"FOAM","c1_wording":"foam","levels":[null,null,"Level02","Level02","Level02","Level03"],"state":"blocked","blocked_by":"FOREIGN_OBJECT","foreign_object_columns":["coal_conveyor","power","metallurgy"]},
+    {"id":"PAPER","c1_wording":"paper","levels":[null,null,"Level02",null,"Level02","Level03"],"state":"blocked","blocked_by":"FOREIGN_OBJECT","foreign_object_columns":["coal_conveyor","power","metallurgy"]},
+    {"id":"CABINET_DOOR_OPEN","c1_wording":"cabinet door open","levels":[null,null,null,"Level02","Level02",null],"state":"conditional","premise":"clear_open_cabinet_door","unresolved_policy":"CABINET_OPERATIONAL_EXCEPTION"}
+  ],
+  "level04": {"source_text":"If no risk factors are present, assign the safety level as 'no abnormalities observed'.","scope":"scene","q_empty_branch":"BLOCKED_SPEC","q_level04_enabled":false}
+}

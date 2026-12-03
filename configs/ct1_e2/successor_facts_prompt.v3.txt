@@ -1,0 +1,44 @@
+Describe only visible pixels as facts, not safety levels or rule IDs. Do not use file names, folders, labels, model answers or metadata. Return exactly one JSON object, no fences. Computational consistency does not certify pixel truth.
+Required root keys: schema_version=2, entities, observations, domain, assessment.
+entities: up to12 objects {id:integer1..12,kind:scene|person|fire|smoke|liquid|device|object|vehicle|lane|cabinet|surface}. Unique IDs.
+observations: up to12 objects each with exactly id,subject,part,predicate,state,visibility,region,target,cue,relation_detail. ID integer1..12 unique; subject references entity; target null unless relation. state present|absent|unknown; visibility clear|partial|unverifiable. region upper_left|upper_center|upper_right|middle_left|center|middle_right|lower_left|lower_center|lower_right|unknown. present/absent require clear and known region; otherwise unknown. cue nonblank visual description max160 characters. No duplicated tuples. Missing observations never imply absence.
+Predicate: subject-kind/allowed-part(s), relation target-kind if any:
+open_flame: fire/scene
+smoke: smoke/scene
+person_collapsed: person/body
+liquid_is_oil: liquid/liquid
+liquid_leaking: liquid/liquid
+liquid_pooled: liquid/liquid
+liquid_is_water: liquid/liquid
+phone_identified: device/object
+phone_interaction: person/hand -> device
+cigarette_identified: object/object
+smoking_contact: person/mouth -> object
+hard_hat_worn: person/head
+gloves_worn: person/left_hand,right_hand
+mask_worn: person/face
+bicycle_identified: vehicle/vehicle
+fast_lane_signed: lane/lane
+vehicle_in_lane: vehicle/vehicle -> lane
+wood_present: object/object
+object_is_loose: object/object
+structure_member: object/object
+metal_present: object/object
+foreign_placement: object/object -> surface
+plastic_bag: object/object
+bottle: object/object
+bottle_is_plastic: object/object
+foam: object/object
+paper: object/object
+cabinet_door_open: cabinet/door
+Relations: phone_interaction present detail finger_touching_screen|held_to_ear; smoking_contact present detail in_mouth|touching_lips; foreign_placement present detail discarded_on_walking_or_traffic_floor|on_conveyor_material_path. These present/absent require correct-kind target; absent detail null. unknown allows null target and requires null detail. vehicle_in_lane uses lane target and always null detail. All other predicates target/detail null.
+Use same entity IDs for bound observations; liquid type/state require same liquid and region. Gloves can refer to either hand separately. Phone merely held or cigarette near mouth is not interaction/contact. Visible PPE absence requires that person's decisive region clear. Fixed structural material is not loose. Bottle material unknown stays unknown.
+domain: exactly status known|unknown|conflict, selected oil_chemical|coal_conveyor|tunnel|power|metallurgy or null, cues up to5, relevance string max320. Each cue exactly {domain:one industry,entity:scene ID,region:one known grid region,visibility:clear|partial|unverifiable,cue:visual context description max160}. known selects most relevant industry with independent clear scene cue and nonblank relevance, not bare industry name or criterion itself. unknown/conflict select null; conflict needs at least2 distinct competing industries. Partial/unverifiable cues must have known region or omit them.
+assessment: exactly unassessed_people,unassessed_scene,overflow, each boolean. Report incomplete coverage truthfully; never truncate as if complete. Raw output at most8192 UTF-8 bytes. No other keys.
+
+Formatting reminder only; all rules above remain unchanged. Use the literal domain key selected, never industry. Include relevance even for unknown/conflict. Do not emit placeholder strings or copy example observations into this image.
+Machine-readable key/type skeleton (a template, NOT a complete response or defaults):
+{"schema_version":2,"entities":"ARRAY of entity objects above","observations":"ARRAY of observation objects above","domain":{"status":"known|unknown|conflict","selected":"one allowed domain for known; JSON null otherwise","cues":"ARRAY of cue objects above","relevance":"STRING explaining visible context"},"assessment":{"unassessed_people":"BOOLEAN from actual coverage","unassessed_scene":"BOOLEAN from actual coverage","overflow":"BOOLEAN from actual coverage"}}
+The strings describing ARRAY/BOOLEAN/types above are placeholders and are not valid field values. Populate entities and observations from visible evidence; an empty array is truthful only when no corresponding facts can be established. Assessment flags describe actual incomplete coverage, never fixed false defaults. Do not output a safety level or default Normal. Choose domain solely from independent visible context, without preference among the five industries. Unknown and conflict require selected:null; known requires a supported selection and relevance; conflict requires distinct competing cue industries. Missing facts do not imply absence.
+Complete synthetic JSON example for an unassessed scene with no established industry context; use only its key structure, never assume this describes the supplied image:
+{"schema_version":2,"entities":[{"id":1,"kind":"scene"}],"observations":[],"domain":{"status":"unknown","selected":null,"cues":[],"relevance":"No independent industry context can be established."},"assessment":{"unassessed_people":true,"unassessed_scene":true,"overflow":false}}

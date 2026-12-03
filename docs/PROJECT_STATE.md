@@ -1,15 +1,93 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Chuẩn bị CT1–CT3 sau PR #136, 27/11/2026
+## CT1 successor · SPEC R3 PASS, ứng viên CPU, 02/12/2026
+
+- Owner đã chốt D01 B, cabinet literal, D02–D05 A; Neon audit R3 đúng5 hash
+  xác nhận SCIENTIFIC_SPEC_PASS_FOR_CPU_IMPLEMENTATION, thay trạng thái chờ
+  audit successor trước đó. Năm file SPEC R3 và29 sealed v1 giữ nguyên byte.
+- [CPU successor](research/THESIS_CT1_SUCCESSOR_CPU.md) triển khai parser/
+  registry joins19 scoped paths01/02/03, public ADF80/240 replay, exactA,
+  scorer v1 projection, journal/raw-before-parse và instance composition.
+  Ba generic PPE/foreign/small vẫn chặn; Q full scoring vẫn bị từ chối.
+- Audit triển khai R1 đúng `0b2e245` là NEEDS_REVISION; candidate R2 sửa sáu
+  blocker về partial restore/job-prefix/parser/pending/preflight/raw custody,
+  bổ sung closure CPU và API đọc; kết quả re-audit R2 ghi ở mục tiếp theo.
+- Neon R2 tại `5dd49c3` đã xác nhận đóng đủ11 phát hiện R1, nhưng tìm lỗi
+  trần64 KiB trên token record hợp lệ. Candidate R3 tách slot-data512 KiB khỏi
+  controller64 KiB, expanded ZIP96 MiB/nén32 MiB, thêm token-boundary roundtrip
+  và bốn kiểm tra phòng thủ; chờ focused Neon R3 exact-HEAD audit.
+- Notebook successor R3 chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
+  inventory253 file và config Qwen3; commit notebook tách source.
+  Kiểm toàn import closure trước project import. Code/native composition/
+  notebook còn chờ audit độc lập đúng HEAD. Không chạy model/ảnh/GT/TEST,
+  GPU/Kaggle/upload hay cấp execution grant; CPU reachability là synthetic.
+- Phần v1 và giới hạn full-suite/selected baseline bên dưới là lịch sử giữ nguyên;
+  không dùng BLOCKED metadata v1 để mô tả coverage successor19 luật.
+
+## CT1 E2 · SPEC_PASS và ứng viên CPU, 02/12/2026, Draft PR #216
+
+- [Quyết định Owner](research/DECISIONS.md#dec-20261202-owner-ct1-spec-gate)
+  cấp triển khai CPU sau SPEC_PASS. Neon xác nhận đúng ba hash R2 trong
+  [freeze](../configs/ct1_e2/spec_freeze.json).
+- Ứng viên triển khai parser F, executor subset, replay/anchor A và bộ
+  chấm development. Bản sửa theo audit bổ sung đối soát thời lượng job,
+  điều kiện dùng AF làm đối chứng, thứ tự cổng chính và kiểm hash trước
+  import toàn bộ mã CPU của notebook.
+  [Hướng dẫn tái lập và giới hạn](research/THESIS_CT1_E2_CPU.md).
+  [Notebook chuẩn bị](../notebooks/SafeShift_CT1_E2_CPU_PREPARATION.ipynb)
+  ở trạng thái PREPARED_NOT_RUN. Neon R2 đã xác nhận CPU_CODE_PASS_FOR_PREPARATION
+  trên `6a6dc2b1`; receipt đã đối soát. [Coverage v2](research/THESIS_CT1_E2_COVERAGE.v2.md)
+  bổ sung evidence register/diagnostic, không activation; audit exact HEAD
+  của delta coverage mới còn chờ.
+- Full-suite trên ứng viên trước bản sửa đã chạy một lượt CPU. Phân hoạch
+  1.701 test cấp cha gồm 1.414 PASS, 232 SKIP và 55 có FAIL/ERROR ngoài CT1.
+  Unittest ghi 235 sự kiện SKIP, 20 FAIL và 61 ERROR vì có subtest.
+  Đối chứng Neon selected9 tại `99b753b0`/`6a6dc2b1`: 0/9 lỗi quy cho CT1 E2,
+  7 stale-pin predates và 2 environment-specific; 46/55 affected còn chưa
+  xác minh riêng. Merge `08b88514` có dịch một số hash; không suy kết quả
+  selected panel sang toàn PR hoặc gọi full-suite PASS.
+- V1 chỉ kích hoạt ba luật phổ quát Level01, nên P và R01 trùng nhãn.
+  Chiến dịch đủ mức giữ BLOCKED_SCIENTIFIC_COVERAGE. Q chưa có hợp đồng
+  nhãn cho nhánh không có hit. Quyền chạy, cohort, TEST và release vẫn đóng.
+
+## Hiện hành — CT1 Pilot48 khoa học CPU, 01/12/2026, Draft PR #216
+
+- Base thực nghiệm `5156f23eac308060100e085a02ce9c274ef6fb0a`; ZIP cuối
+  `f29db40e4395a551c6c1220fa4dd37c37f4e2e14cec69697e78e3824fed4533d`.
+  Kỹ thuật **144/144 RETURNED**, 140 SUCCESS và 4 INVALID giữ nguyên.
+  Không retry, sửa raw/parser/GT, không mở TEST hoặc chạy thêm Kaggle/GPU.
+- Owner cho đánh giá CPU đúng 48 TRAIN. Codex Sol6.1 High/Hydrogen High
+  xem ảnh độc lập, khóa trước claim; khóa 92 phiếu E/S hợp lệ trước phân
+  xử và mở GT. Đây là AI review có giới hạn, không chuyên gia con người.
+- Kết quả planned A/E/S: Accuracy 25/26/27 trên48; recall01 4/6/7 trên20;
+  Hazard→Normal 4/9/6 trên32; severe01→04 1/4/2 trên20. E tăng một số điểm
+  nhưng gây suy giảm an toàn và chưa hơn đối chứng S. **Chưa đủ bằng chứng
+  chọn E thay A hoặc gọi CT1 thành công khoa học.**
+- [Báo cáo, confusion, evidence, ví dụ và chi phí](research/THESIS_CT1_PILOT48_SCIENTIFIC_RESULTS.md).
+  Hydrogen audit code/nguồn/số học PASS, không lệch số/hash/custody; giữ
+  biên nhận final HEAD riêng. Owner/ChatGPT chốt giữ/sửa development/dừng; pilot160,
+  Full-TRAIN, TEST, khoa học mới và merge PR216 chưa được tự mở.
+
+## Lịch sử — Chuẩn bị CT1–CT3 sau PR #136, 27/11/2026
 
 - **PR #136 MERGED / hậu kiểm PASS.** Merge `77d625ad6b9f1bd52c1cc3b3bdc4e60aebf3251a`
   có hai parent `c238f841fb766db430df83ba22967e6b03713952` và
   `19d345d8fa7e381a4109ac5d909d51c8c6f69cb4`. Tree
   `4a6f1d465d9de2ebef4963e094531b2f1ffe6304` khớp HEAD đã audit.
   [PASS re-audit và hòa giải](https://github.com/tantdna2/SafeShift/pull/136#issuecomment-7208189828).
-- **CT1** ưu tiên Qwen3, audit ảnh mù và thiết kế A/B/C. Chưa thực hiện audit
-  ảnh hoặc inference. Còn thiếu quyền xem ảnh, hai chuyên gia, hồ sơ V,
-  biên khoa học, quota theo cấu hình và quyền chạy.
+- **CT1** ưu tiên Qwen3. Audit hỗ trợ bằng AI đã khóa đủ 16 ảnh TRAIN và
+  phản biện mù 8 ca. Đối chiếu sau khóa xác minh SHA-256 của 32 JSON/TXT
+  và cả 16 liên kết ảnh. TXT và GT theo thư mục cùng mức ở 16/16, cùng
+  miền ở 15/16. Căn cứ ghi trong nguồn gồm dấu hiệu nhỏ, PPE ngoài
+  khung, khói rõ, loại làn chưa xác minh và một bất nhất miền. Chưa
+  xác nhận precedence giải thích các lỗi 01→02. Đã triển khai bộ CPU A/E/S cho
+  Evidence-based Reasoning. [Hợp đồng pilot](research/THESIS_CT1_EVIDENCE_PILOT.md)
+  gồm parser và bộ chấm evidence tách GT. [Native candidate](research/THESIS_CT1_NATIVE_RUNBOOK.md)
+  chuẩn bị 48 TRAIN development và 144 lượt A/E/S, chờ live preflight và Owner.
+  Đa tỉ lệ là ablation và domain-aware chờ nguồn miền vận hành. Báo cáo và biên nhận nằm cục bộ dưới
+  `data/processed/CT1-AI-audit-16/` tính từ gốc dự án. [Kế hoạch CT1](research/THESIS_CT123_PREPARATION.md#đối-chiếu-annotation-và-ưu-tiên-ct1-sau-audit).
+  A/B/C, hồ sơ validation, biên khoa học, quota và quyền chạy vẫn có
+  điều kiện. Chưa chạy inference SafeShift mới. TEST giữ khóa.
 - **CT2** là hướng thuật toán riêng. Sàng lọc ba sản phẩm nhãn Full-TRAIN
   bằng CPU trên 3.763 TRAIN đã phơi nhiễm hoàn tất lưới M/K với 240 ô
   seed/budget. Hai lượt cho cùng output/receipt SHA256. Biên nhận và
