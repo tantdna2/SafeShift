@@ -7,6 +7,9 @@ from pathlib import Path, PurePosixPath
 from io import BytesIO
 import re
 import stat
+import tempfile
+import os
+import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from safeshift.ct1_pilot import read_regular
@@ -20,10 +23,10 @@ LIMIT=128*2**20
 
 def allowed(name):
     return name in ('binding.json','plan.json') or bool(re.fullmatch(
-        r'(?:calls/[0-9]{3}/(?:[a-z-]+\.json|\.[a-z-]+\.json\.[a-f0-9]{32}\.pending)|'
+        r'(?:calls/[0-9]{3}/(?:(?:intent|tokens|raw|result|failure|memory)\.json|\.(?:intent|tokens|raw|result|failure|memory)\.json\.[a-f0-9]{32}\.pending)|'
         r'admissions/[0-9]{3}/(?:reservation|closure)\.json|'
         r'(?:custody|claims)/[0-9]{3}\.json|qualification/[a-zA-Z0-9_-]{1,96}/00[1-3]/'
-        r'(?:[a-z-]+\.json|\.[a-z-]+\.json\.[a-f0-9]{32}\.pending))',name))
+        r'(?:(?:intent|tokens|raw|failure)\.json|\.(?:intent|tokens|raw|failure)\.json\.[a-f0-9]{32}\.pending))',name))
 
 
 def _inventory(root):
@@ -94,8 +97,33 @@ def restore_journal(archive,archive_sha256,destination,profile,collection,collec
             or marker['members']!={n:sha256(b) for n,b in payload.items()}
             or strict_json(payload['binding.json'])!=binding(profile)):
         raise ValueError('DEVELOPMENT_ARCHIVE_BINDING')
-    # Extract only after every member has passed. Failed replay remains forensic.
-    destination=Path(destination);destination.mkdir(exist_ok=False)
+    destination=Path(destination);safe(destination.parent,destination.name)
+    if destination.exists():raise FileExistsError(destination)
+    # Full semantic replay completes in an owned temporary tree before publication.
+    with tempfile.TemporaryDirectory(prefix='ct1-restore-',dir=destination.parent) as temporary:
+        staging=Path(temporary)/'journal'
+        _restore_payload(payload,marker,profile,collection_sha256,staging)
+        publish_directory(staging,destination)
+    return destination
+
+
+def publish_directory(staging,destination):
+    """Atomic no-replace publication, including an empty-directory race."""
+    if sys.platform=='linux':
+        import ctypes
+        libc=ctypes.CDLL(None,use_errno=True)
+        rename=libc.renameat2
+        rename.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint]
+        rename.restype=ctypes.c_int
+        if rename(-100,os.fsencode(staging),-100,os.fsencode(destination),1)!=0:
+            error=ctypes.get_errno();raise OSError(error,os.strerror(error),str(destination))
+    elif os.name=='nt':
+        os.rename(staging,destination)  # Windows refuses any existing target.
+    else:raise RuntimeError('DEVELOPMENT_ATOMIC_NOREPLACE_UNSUPPORTED')
+
+
+def _restore_payload(payload,marker,profile,collection_sha256,destination):
+    destination.mkdir(exist_ok=False)
     for name,raw in payload.items():
         path=safe(destination,name);path.parent.mkdir(parents=True,exist_ok=True)
         with path.open('xb') as stream:stream.write(raw)
@@ -111,4 +139,3 @@ def restore_journal(archive,archive_sha256,destination,profile,collection,collec
         safe(destination,f'calls/{slot.ordinal:03}').mkdir(parents=True,exist_ok=True)
     _,ledger=reconstruct(destination,profile)
     if sha256(ledger)!=marker['ledger_sha256']:raise ValueError('DEVELOPMENT_REPLAY_MISMATCH')
-    return destination

@@ -100,15 +100,44 @@ def measured_jobs(root, profile):
         if row['mode']=='qualification':
             calls=safe(Path(root),'qualification/'+row['attempt_id'])
             consumed=measured=ms=0
+            from safeshift.fulltrain.ct1_successor_run import PENDING,read_slot_record
+            if calls.exists() and {p.name for p in calls.iterdir()}-{'001','002','003'}:
+                raise ValueError('DEVELOPMENT_QUALIFICATION_SLOT_MEMBERSHIP')
             for s in journal_state(root,profile)[:3]:
                 sample=calls/f'{s.ordinal:03}'
+                members=list(sample.iterdir()) if sample.exists() else []
+                legal={'intent.json','tokens.json','raw.json','failure.json'}
+                for member in members:
+                    partial=PENDING.fullmatch(member.name)
+                    if member.name not in legal and not (partial and partial[1] in ('intent','tokens','raw','failure')):
+                        raise ValueError('DEVELOPMENT_QUALIFICATION_RECORD_MEMBERSHIP')
+                    read_slot_record(sample,member.name)
+                if members and not (sample/'intent.json').exists():
+                    # Orphan atomic intent is consumed, but ownership must remain
+                    # unambiguous in its job-specific qualification directory.
+                    if any(p.name in legal for p in members):raise ValueError('DEVELOPMENT_QUALIFICATION_ORPHAN')
+                if (sample/'intent.json').exists():
+                    intent=strict_json(read_controller_record(sample,'intent.json'))
+                    if set(intent)!={'identity','attempt_id','detail'} or intent['identity']!=asdict(s) or intent['attempt_id']!=row['attempt_id']:
+                        raise ValueError('DEVELOPMENT_QUALIFICATION_IDENTITY')
+                if (sample/'failure.json').exists() and (sample/'raw.json').exists():
+                    raise ValueError('DEVELOPMENT_QUALIFICATION_FAILURE_WITH_RAW')
+                if (sample/'failure.json').exists():
+                    failure=strict_json(read_controller_record(sample,'failure.json'))
+                    if failure.get('automatic_retry') is not False:raise ValueError('DEVELOPMENT_QUALIFICATION_RETRY')
+                if (sample/'tokens.json').exists():
+                    from safeshift.fulltrain.ct1_successor_run import _tokens
+                    _tokens(strict_json(read_slot_record(sample,'tokens.json')))
                 if sample.exists() and any(sample.iterdir()):consumed+=1
                 if (sample/'raw.json').exists():
-                    raw=strict_json(read_controller_record(sample,'raw.json'))
+                    raw=strict_json(read_slot_record(sample,'raw.json'))
                     from safeshift.fulltrain.ct1_successor_run import _tokens,read_slot_record
                     tokens_raw=read_slot_record(sample,'tokens.json');tokens=strict_json(tokens_raw);_tokens(tokens)
                     intent=strict_json(read_controller_record(sample,'intent.json'))
-                    if (intent['identity']!=asdict(s) or intent['attempt_id']!=row['attempt_id']
+                    if (set(raw)!={'raw_text','raw_sha256','tokens_sha256','cost'}
+                            or set(raw['cost'])!={'text_tokens','visual_tokens','output_tokens','generate_ms','eos','at_cap'}
+                            or type(raw['cost']['eos']) is not bool or type(raw['cost']['at_cap']) is not bool
+                            or intent['identity']!=asdict(s) or intent['attempt_id']!=row['attempt_id']
                             or raw['tokens_sha256']!=sha256(tokens_raw)
                             or raw['raw_sha256']!=sha256(raw['raw_text'].encode())
                             or raw['cost']['generate_ms']!=round(tokens['seconds']*1000)
@@ -117,6 +146,9 @@ def measured_jobs(root, profile):
                     measured+=1;ms+=raw['cost']['generate_ms']
             job['qualification']=dict(consumed_calls=consumed,measured_calls=measured,measured_generate_ms=ms)
         jobs.append(job);previous=sha256(end)
+    qualification=Path(root)/'qualification'
+    if qualification.exists() and {p.name for p in qualification.iterdir()}!={j['attempt_id'] for j in jobs if j['phase']=='qualification' and (qualification/j['attempt_id']).exists()}:
+        raise ValueError('DEVELOPMENT_QUALIFICATION_ATTEMPT_MEMBERSHIP')
     return jobs
 
 
@@ -127,6 +159,18 @@ def reconstruct(root, profile):
     from safeshift.evaluation.ct1_successor import lock_panel
     root=Path(root);slots=journal_state(root,profile)
     rows=measured_jobs(root,profile);jobs=_jobs(rows)
+    claims=root/'claims'
+    if claims.exists():
+        from safeshift.fulltrain.ct1_successor_run import PENDING
+        expected={f'{s.ordinal:03}.json':s for s in slots}
+        for claim in claims.iterdir():
+            if claim.name not in expected:raise ValueError('DEVELOPMENT_CLAIM_MEMBERSHIP')
+            slot=expected[claim.name];sample=safe(root,f'calls/{slot.ordinal:03}')
+            value=strict_json(read_controller_record(claims,claim.name))
+            if (set(value)!={'identity','attempt_id'} or value['identity']!=asdict(slot)
+                    or value['attempt_id'] not in jobs or jobs[value['attempt_id']].phase=='qualification'
+                    or (sample/'intent.json').exists() or not any(PENDING.fullmatch(p.name) for p in sample.iterdir())):
+                raise ValueError('DEVELOPMENT_ORPHAN_CLAIM_BINDING')
     records=[r for s in slots if (r:=_row(root,s,jobs)) is not None]
     ledger=json_bytes(dict(plan_sha256=profile['plan_sha256'],jobs=rows,records=records))
     panel=lock_panel(read_controller_record(root,'plan.json'),ledger,
@@ -258,7 +302,13 @@ def _phase(phase,cfg,profile,deadline,loaded_fd=None,loaded_by=None):
 
 def _supervise(cfg,profile,cell_started):
     from safeshift.fulltrain import provision, supervision
-    repo=Path(cfg['repo']);scratch=Path(cfg['scratch']);scratch.mkdir(exist_ok=False)
+    repo=Path(cfg['repo']);scratch=Path(cfg['scratch'])
+    if scratch.exists():
+        info=scratch.stat()
+        if (scratch.is_symlink() or any(scratch.iterdir()) or cfg.get('scratch_identity')!=[info.st_dev,info.st_ino]):
+            raise ValueError('DEVELOPMENT_SCRATCH_OWNERSHIP')
+    else:
+        scratch.mkdir(exist_ok=False)  # Explicit synthetic fixture path only.
     env=provision.clean_env(repo,scratch)
     env.update(TEMP=str(scratch),TMP=str(scratch),CUDA_VISIBLE_DEVICES='0,1',OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',
                PYTORCH_ALLOC_CONF='expandable_segments:True')
@@ -300,7 +350,24 @@ def _supervise(cfg,profile,cell_started):
     return result
 
 
-def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',working='/kaggle/working'):
+def checkpoint_input(input_root,repo):
+    """Validate the reused checkpoint receipt; weight hashing stays at load."""
+    from safeshift.evaluation.ct1_development_release import unique_marker
+    from safeshift.fulltrain import qwen
+    from safeshift.ct1_pilot import read_regular
+    marker=unique_marker(input_root,'checkpoint-receipt.json')
+    safe(marker.parent,marker.name)
+    receipt=strict_json(read_regular(marker,16384));pin=qwen.reference(repo)
+    expected={r['path']:r.get('sha256',r['expected_hash']) for r in pin['snapshot_files']}
+    if receipt!={'deserialized_weights':False,'files':expected,'model':pin['model'],'weight_bytes_verified':True}:
+        raise ValueError('DEVELOPMENT_CHECKPOINT_RECEIPT')
+    snapshot=safe(marker.parent,pin['model']['revision'])
+    if not snapshot.is_dir():raise ValueError('DEVELOPMENT_CHECKPOINT_DIRECTORY')
+    qwen.verify_snapshot(snapshot,repo=repo,weights=False,permit_unread_weights=True)
+    return snapshot
+
+
+def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',working='/kaggle/working',scratch_root='/tmp'):
     from uuid import uuid4
     from safeshift.evaluation.ct1_development_release import unique_marker,input_preflight,IMAGE_MARKER
     from safeshift.fulltrain import qwen
@@ -314,12 +381,7 @@ def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',workin
     lock=strict_json(checked(software.read_bytes(),software_sha))['runtime_lock']
     runtime=unique_marker(input_root,'ct1_cpu_runtime.json',sibling=ct1_prebuilt.TRANSPORT).parent
     ct1_prebuilt.read_input(runtime,repo)
-    checkpoint_marker=unique_marker(input_root,'fresh_checkpoint_qwen3.json')
-    pin=qwen.reference(repo)
-    expected=dict(schema='safeshift-fresh-qwen-checkpoint-v1',model=pin['model'],
-                  inventory_sha256=sha256(json_bytes(pin['snapshot_files'])))
-    if strict_json(checkpoint_marker.read_bytes())!=expected:raise ValueError('DEVELOPMENT_CHECKPOINT_MARKER')
-    checkpoint=checkpoint_marker.parent/'snapshot'/pin['model']['revision']
+    checkpoint=checkpoint_input(input_root,repo)
     attempt='ct1-dev80-'+uuid4().hex[:12]
     job=Path(working)/attempt;job.mkdir(exist_ok=False)
     journal=job/'journal'
@@ -338,8 +400,25 @@ def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',workin
             jobs=measured_jobs(journal,profile)
             if len(jobs)!=1 or jobs[0]['phase']!='qualification' or jobs[0]['qualification']['measured_calls']!=3:
                 raise ValueError('DEVELOPMENT_REQUIRES_COLLECTED_QUALIFICATION')
+        from safeshift.fulltrain.ct1_development_budget import admit_budget
+        from safeshift.fulltrain.ct1_successor_run import read_slot_record
+        from safeshift.ct1_pilot import read_regular
+        jobs=measured_jobs(journal,profile)
+        if not jobs or jobs[0]['phase']!='qualification':raise ValueError('DEVELOPMENT_QUALIFICATION_BUDGET_REQUIRED')
+        measured={s.arm:strict_json(read_slot_record(journal/'qualification'/jobs[0]['attempt_id']/f'{s.ordinal:03}','raw.json'))['cost']['generate_ms']
+                  for s in journal_state(journal,profile)[:3]}
+        budget_marker=unique_marker(input_root,'ct1-development-budget.v1.json')
+        remaining={a:0 for a in ('A','D','F')}
+        for slot in control.pending_slots(journal_state(journal,profile),journal/'calls'):remaining[slot.arm]+=1
+        admit_budget(strict_json(read_regular(budget_marker,65536)),jobs,measured,
+            collection_sha256=sha256(collection.read_bytes()),profile_sha256=sha256(json_bytes(profile)),remaining_slots=remaining)
     else:initialize(journal,profile,(data/'plan.json').read_bytes())
-    return dict(repo=str(repo),journal=str(journal),scratch=str(job/'scratch'),images=str(data/'images'),
+    import tempfile
+    scratch_root=Path(scratch_root).absolute();safe(scratch_root.parent,scratch_root.name)
+    if scratch_root.is_relative_to(Path(working).absolute()) or Path(working).absolute().is_relative_to(scratch_root):
+        raise ValueError('DEVELOPMENT_SCRATCH_OUTPUT_SEPARATION')
+    scratch=Path(tempfile.mkdtemp(prefix=attempt+'-',dir=scratch_root));info=scratch.stat()
+    return dict(repo=str(repo),journal=str(journal),scratch=str(scratch),scratch_identity=[info.st_dev,info.st_ino],images=str(data/'images'),
         envelope=str(data/'offline-envelope.json'),runtime=str(runtime),software=str(software.parent),
         software_sha256=software_sha,checkpoint=str(checkpoint),lock=lock,drivers=['580.178.04'],
         mode=mode,attempt_id=attempt,profile=str(profile_path))

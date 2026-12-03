@@ -39,7 +39,7 @@ thiếu/trùng/mismatch dừng. Source/code và notebook binding dùng commit ri
 Không Owner sửa code/path/SHA. Ba Input nặng lịch sử tái dùng:
 `nguynanhtn/ct1-qwen-checkpoint/1`, `ct1-qwen-software/1`,
 `ct1-qwen-cpu-runtime/1`; availability hiện tại UNKNOWN. Marker checkpoint
-`fresh_checkpoint_qwen3.json`, software `fresh_qwen_software.json`, runtime
+`checkpoint-receipt.json` + `<revision>/`, software `fresh_qwen_software.json`, runtime
 `ct1_cpu_runtime.json`. GT/support/custody giữ private local, không attach.
 
 | Gate | Bằng chứng chuẩn bị | Chưa được xác nhận |
@@ -81,3 +81,31 @@ license≠site clearance; peer-review kiểm giả thuyết tamper/unknown exit;
 ml-paper-writing tách inherited/CPU synthetic/prospective/blocked. Không nghiên
 cứu phương pháp mới, không sửa19 policy/5SPEC/29freeze. 46/55 affected tests
 lịch sử vẫn UNVERIFIED; focused tests không thay full-suite/audit độc lập.
+
+Runtime nằm dưới scratch riêng `/tmp`,
+ngoài `/kaggle/working`. Scratch được tạo exclusive, gắn inode/device và kiểm
+ownership trước restore, không dọn tài nguyên dùng chung.
+
+## R2 sau audit NEEDS_REVISION tại 9b12e270
+
+Namespace `scripts` chỉ được importer nhận khi có descendant đã niêm phong;
+module chưa niêm phong vẫn bị từ chối. Test isolated `python -I -B` import
+chuỗi helper probe/worker thực tế, không Torch/Transformers/CUDA. Checkpoint
+receipt phải khớp model/revision/full file hashes và cờ weight_bytes_verified;
+metadata/pins được kiểm, actual shard hashing vẫn thuộc loader gate sau grant.
+
+Mỗi call có request_root bắt buộc nằm ngoài journal. Sau raw durable và cleanup,
+memory.json có biên64KiB giữ nguyên ct1-vram-phases-v1 trong operational requests;
+telemetry lỗi giữ raw, ghi diagnostic riêng. Cleanup lỗi dừng call tiếp theo.
+Qualification chỉ nhận intent/tokens/raw/failure và pending tương ứng ở001–003,
+gắn đúng attempt/identity, đọc raw/token với512KiB bound. Unknown JSON, memory hay
+operational receipt bị từ chối. Restore staging chỉ publish sau hash/custody/
+membership/full replay; replay lỗi không để destination dở dang.
+
+Development/continuation cần marker `ct1-development-budget.v1.json` khớp
+collection SHA, profile SHA, chi phí qualification theo từng arm, số slot còn lại
+và giả định forecast công khai. Thiếu số đo/giả định không hợp lệ → UNVERIFIED;
+forecast vượt remaining_jobs×5400 → INSUFFICIENT. Within-cap chỉ là forecast
+provisional từ một ảnh×ADF, chưa chứng minh240 fit. Cổng resource admission riêng
+vẫn NOT_GRANTED, không nhận bool/caller-made grant; phải có contract Owner/Operator
+đúng source trong release tương lai. Không đổi caps/arms/phương pháp hoặc gọi model.

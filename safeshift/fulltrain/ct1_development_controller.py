@@ -156,7 +156,7 @@ def supervised_phase(command,*,repo,env,cutoff,output,phase,readiness=None,pass_
     return report
 
 
-def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input,request_root=None):
+def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input,request_root):
     """Durable raw before parse, per-call watchdog, unchanged native Backend.
 
     This is an internal future-adapter hook. Callers must already be in the
@@ -169,6 +169,12 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
     from safeshift.fulltrain.ct1_native import Backend
     if type(backend) is not Backend or tuple(backend.prompts)!=('A','D','F'):
         raise ValueError('DEVELOPMENT_UNCHANGED_ADF_BACKEND')
+    calls=Path(calls).absolute();request_root=Path(request_root).absolute()
+    safe(request_root.parent,request_root.name)
+    journal=calls.parent.parent if calls.parent.name=='qualification' else calls.parent
+    if request_root.resolve().is_relative_to(journal.resolve()):
+        raise ValueError('DEVELOPMENT_OPERATIONAL_REQUEST_OUTSIDE_JOURNAL')
+    operational=safe(request_root,f'{slot.ordinal:03}');operational.mkdir(parents=True,exist_ok=False)
     sample=reserve_slot(calls,slot,attempt_id,now=time.monotonic(),worker_deadline=worker_deadline)
     if sample is None:return False
     from safeshift.evaluation.ct1_successor_contract import checked_contract
@@ -183,9 +189,7 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
         from safeshift.fulltrain.ct1_run import read_sealed,IMAGE_BYTES
         payload=read_sealed(safe(image_dir,slot.case_id+'.png'),slot.image_sha256,IMAGE_BYTES)
         def begin(detail):
-            target=sample if request_root is None else safe(request_root,f'{slot.ordinal:03}')
-            target.mkdir(parents=True,exist_ok=True)
-            publish_slot(target/'native-request.json',detail)
+            publish_slot(operational/'native-request.json',detail)
         def record_tokens(detail):
             _tokens(detail);publish_slot(sample/'tokens.json',detail)
         raw=backend.generate(payload,slot.arm,begin,record_tokens)
@@ -197,8 +201,22 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
             cost=dict(text_tokens=None,visual_tokens=None,output_tokens=raw['new_tokens'],
                       generate_ms=round(tokens['seconds']*1000),eos=raw['eos'],at_cap=raw['at_cap'])))
         # No parser can be called until raw fsync above has returned.
-        backend.finish_call()
-        if backend.cleanup_error:raise RuntimeError('DEVELOPMENT_CALL_CLEANUP_UNHEALTHY')
+        try:
+            backend.finish_call()
+        except Exception as error:
+            publish_slot(operational/'cleanup-error.json',dict(type=type(error).__name__,message=str(error)[:1000]))
+            raise
+        finally:
+            try:
+                from safeshift.fulltrain.ct1_run import publish_optional_memory
+                telemetry=backend.record_memory()
+                if len(json_bytes(telemetry))>65536:raise ValueError('DEVELOPMENT_TELEMETRY_BOUND')
+                publish_optional_memory(operational,telemetry,min(worker_deadline,time.monotonic()+1))
+            except Exception as error:
+                publish_slot(operational/'telemetry-error.json',dict(type=type(error).__name__,message=str(error)[:1000]))
+        if backend.cleanup_error:
+            publish_slot(operational/'cleanup-error.json',backend.cleanup_error)
+            raise RuntimeError('DEVELOPMENT_CALL_CLEANUP_UNHEALTHY')
         return True
     except Exception as error:
         if not (sample/'raw.json').exists():

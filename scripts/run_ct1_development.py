@@ -5,13 +5,12 @@ from pathlib import Path, PurePosixPath
 import stat
 import sys
 from importlib.abc import MetaPathFinder
-from importlib.machinery import SourceFileLoader
+from importlib.machinery import SourceFileLoader, ModuleSpec
 from importlib.util import spec_from_file_location
 
 
-def main():
-    args=sys.argv[1:]
-    profile_path=Path(args[args.index('--profile')+1])
+def sealed_imports(profile_path):
+    profile_path=Path(profile_path)
     profile=json.loads(profile_path.read_bytes());repo=profile_path.parent
     verified={}
     for component in (*reversed(repo.parents),repo):
@@ -41,12 +40,22 @@ def main():
             if fullname.split('.')[0] not in ('safeshift','scripts'):return None
             base=fullname.replace('.','/');package=base+'/__init__.py'
             name=package if package in verified else base+'.py'
-            if name not in verified:raise ImportError('DEVELOPMENT_UNSEALED_IMPORT:'+fullname)
+            if name not in verified:
+                if any(p.startswith(base+'/') for p in verified):
+                    spec=ModuleSpec(fullname,None,is_package=True)
+                    spec.submodule_search_locations=[str(repo/base)]
+                    return spec
+                raise ImportError('DEVELOPMENT_UNSEALED_IMPORT:'+fullname)
             location=str(repo/name)
             return spec_from_file_location(fullname,location,loader=Loader(fullname,location))
     if any(n.split('.')[0] in ('safeshift','scripts') for n in sys.modules):
         raise ValueError('DEVELOPMENT_PREIMPORTED_PROJECT')
     sys.meta_path.insert(0,Imports())
+
+
+def main():
+    args=sys.argv[1:]
+    sealed_imports(args[args.index('--profile')+1])
     from safeshift.fulltrain.ct1_development_live import main as entry
     return entry(args)
 
