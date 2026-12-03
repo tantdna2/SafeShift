@@ -22,7 +22,7 @@ def allowed(name):
     return name in ('binding.json','plan.json') or bool(re.fullmatch(
         r'(?:calls/[0-9]{3}/(?:[a-z-]+\.json|\.[a-z-]+\.json\.[a-f0-9]{32}\.pending)|'
         r'admissions/[0-9]{3}/(?:reservation|closure)\.json|'
-        r'custody/[0-9]{3}\.json|qualification/[a-zA-Z0-9_-]{1,96}/00[1-3]/'
+        r'(?:custody|claims)/[0-9]{3}\.json|qualification/[a-zA-Z0-9_-]{1,96}/00[1-3]/'
         r'(?:[a-z-]+\.json|\.[a-z-]+\.json\.[a-f0-9]{32}\.pending))',name))
 
 

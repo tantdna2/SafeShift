@@ -214,5 +214,18 @@ class SyntheticComposition(unittest.TestCase):
         self.assertTrue((root.parent/'synthetic-production-operations.zip').exists())
         self.assertTrue((root.parent/'ct1-development-parent.v2.json').exists())
 
+    def test_orphan_intent_keeps_first_job_attribution_after_continuation(self):
+        from tests.test_ct1_successor import panel_fixture,SOURCE
+        plan,_=panel_fixture();profile={**self.profile,'source_commit':SOURCE,'plan_sha256':sha256(plan)}
+        root=self.root.parent/'orphan';live.initialize(root,profile,plan)
+        (root/'calls/001'/('.intent.json.'+'a'*32+'.pending')).write_bytes(b'SYNTHETIC-PARTIAL')
+        def launch(phase,cutoff,ready,op):
+            self.now+=1;receipt=closed();publish_slot(op/(phase+'-supervisor.json'),receipt);return receipt
+        for attempt in ('synthetic-first','synthetic-next'):
+            _,ledger=live._orchestrate(root,profile,attempt_id=attempt,mode='development',
+                cell_started=100,clock=lambda:self.now,launch=launch)
+            row=json.loads(ledger)['records'][0]
+            self.assertEqual(row['attempt_id'],'synthetic-first');self.assertTrue(row['consumed'])
+
 
 if __name__=='__main__':unittest.main()

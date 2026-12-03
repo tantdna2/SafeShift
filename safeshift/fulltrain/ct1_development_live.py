@@ -170,6 +170,16 @@ def _orchestrate(root, profile, *, attempt_id, mode, cell_started, launch, clock
             else:raise  # No closure manufactured for an unknown process.
             failure=type(error).__name__+':'+str(error)[:500];break
     publish_slot(op/'phase-status.json',dict(failure=failure,phases=list(receipts),automatic_retry=False))
+    # Freeze orphan atomic-intent ownership before a later job can be appended.
+    # It remains consumed even when the intended publication never completed.
+    from safeshift.fulltrain.ct1_successor_run import PENDING
+    for slot in journal_state(root,profile):
+        sample=safe(root,f'calls/{slot.ordinal:03}')
+        if not (sample/'intent.json').exists() and any(PENDING.fullmatch(p.name) for p in sample.iterdir()):
+            claim=safe(root,f'claims/{slot.ordinal:03}.json')
+            if not claim.exists():
+                claim.parent.mkdir(exist_ok=True)
+                publish_slot(claim,dict(identity=asdict(slot),attempt_id=attempt_id))
     control.close_job(directory,now=clock(),process_receipts=receipts)
     return reconstruct(root,profile)
 
