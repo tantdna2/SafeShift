@@ -118,6 +118,11 @@ def main(argv=None):
     cfg=json.loads(read_regular(Path(a.config),65536))
     if cfg.get('attempt_id')!=release['attempt_id']:raise PermissionError('QUALIFICATION_PHASE_IDENTITY')
     journal=Path(cfg['journal']);rows=sorted((journal/'admissions').iterdir())
+    operation=journal.parent/'operations'/release['attempt_id']
+    if (Path(cfg['operation']).absolute()!=operation.absolute() or Path(cfg['repo']).absolute()!=profile_path.parent.absolute()
+            or Path(cfg['images']).absolute()!=(image_marker.parent/'images').absolute()
+            or cfg.get('mode')!='qualification'):
+        raise PermissionError('QUALIFICATION_PHASE_PATH_BINDING')
     if len(rows)!=1 or rows[0].name!='001' or (rows[0]/'closure.json').exists():
         raise PermissionError('QUALIFICATION_PHASE_JOB_RESERVATION')
     reservation=json.loads(read_regular(rows[0]/'reservation.json',65536))
@@ -129,4 +134,8 @@ def main(argv=None):
             or not time.monotonic()<a.deadline<=reservation['job_deadline']-125):
         raise PermissionError('QUALIFICATION_PHASE_DEADLINE')
     live.journal_state(journal,profile)
+    # A failed or unknown phase entry is never retried, even with zero calls.
+    publish_slot(operation/('qualification-'+a.mode+'-entry.json'),dict(
+        attempt_id=release['attempt_id'],release_sha256=profile['qualification_release_sha256'],mode=a.mode,
+        automatic_retry=False))
     return _phase(a.mode,cfg,profile,a.deadline,a.loaded_fd,a.loaded_by)
