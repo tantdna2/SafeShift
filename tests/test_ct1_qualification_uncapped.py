@@ -17,13 +17,22 @@ def fixture(base,version=3):
     profile,plan,_=synthetic_authority()
     snapshot=(ROOT/route['snapshot']).read_bytes()
     blobs={route['snapshot']:snapshot,q.AMENDMENT:(ROOT/q.AMENDMENT).read_bytes()}
-    if version==4:
-        blobs[q.REPAIR]=(ROOT/q.REPAIR).read_bytes()
+    if version>=4:
+        repair=q.FORMAT_REPAIR if version==5 else q.REPAIR
+        blobs[repair]=(ROOT/repair).read_bytes()
         profile['qualification_writer_session']=strict_json(snapshot)['writer_session']
+    if version==5:
+        value=strict_json(plan);value.update(successor_contract_version=2,runtime_sha256=sha256(json_bytes(checked_contract(version=2).runtime())))
+        plan=json_bytes(value);profile.update(plan_sha256=sha256(plan),successor_contract_version=2)
+        cpu=json_bytes(dict(prompt_sha256=checked_contract(version=2).runtime()['prompt_sha256'],model_calls=0,weights_loaded=False))
+        blobs['qualification-tokenizer-evidence.v5.json']=cpu
+        envelope=json_bytes({'rows':[],'source_receipt_sha256':sha256(cpu)});blobs['qualification-envelope.v5.json']=envelope
+        profile.update(envelope_sha256=sha256(envelope),qualification_envelope_sha256=sha256(envelope))
+        profile['qualification_tokenizer_evidence_sha256']=sha256(cpu)
     for name,raw in blobs.items():
         path=base/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
     profile.update(schema='ct1-development-release-v2',release='NOT_GRANTED',images=80,slots=240,
-        implementation_sha256=checked_contract().implementation_sha256,source_sha256={n:sha256(b) for n,b in blobs.items()},
+        implementation_sha256=checked_contract(version=2 if version==5 else 1).implementation_sha256,source_sha256={n:sha256(b) for n,b in blobs.items()},
         job_cap=None,job_wall_seconds=5400,aggregate_job_count_policy='OWNER_UNCAPPED',
         qualification_release_kind=route['kind'],qualification_release_sha256=None,qualification_scope=q.SCOPE,
         qualification_dataset_sources=deepcopy(route['inputs']),qualification_history_sha256=sha256(snapshot),
@@ -101,7 +110,8 @@ class UncappedQualification(unittest.TestCase):
         with self.assertRaises(ValueError):self.admit()
     def files(self):
         p,plan,raw,h,a=self.data
-        for name,blob in [('profile.json',json_bytes(p)),('qualification-plan.json',plan),('plan.json',plan),(q.MARKER,raw),(q.HISTORY,h),(q.AUDIT,a)]:
+        r=q.route(p)
+        for name,blob in [('profile.json',json_bytes(p)),('qualification-plan.json',plan),('plan.json',synthetic_authority()[1] if r['version']==5 else plan),(r['marker'],raw),(r['history'],h),(r['audit'],a)]:
             (self.base/name).write_bytes(blob)
         return p,plan,strict_json(raw)['attempt_id']
     def test_public_blocked_process_before_input_access(self):
@@ -122,26 +132,47 @@ class UncappedQualification(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):q.main(args)
             (self.base/q.HISTORY).write_bytes(self.data[3]);(journal/'admissions/002').mkdir()
             with self.assertRaisesRegex(PermissionError,'ONE_LOCAL_RESERVATION'):q.main(args)
-    def composition(self,real=False):
+    def composition(self,real=False,version=3,content=None):
+        if version==5:self.data=fixture(self.base,version=5)
         p,plan,attempt=self.files();journal=self.base/'journal';live.initialize(journal,p,plan)
         cfg=dict(mode='qualification',journal=str(journal),repo=str(ROOT),scratch=str(self.base/'scratch'),profile=str(self.base/'profile.json'),attempt_id=attempt)
         seen=[];actual=supervision.run
         def child(command,**kw):
             phase=command[command.index('--mode')+1];seen.append(phase)
             self.assertTrue(command[3].endswith('run_ct1_qualification_uncapped.py'))
+            if phase=='worker' and content is not None:
+                from safeshift.fulltrain.ct1_native import Backend
+                backend=object.__new__(Backend);backend.prompts={a:b.decode() for a,b in checked_contract(version=2).prompts}
+                backend.processor=object();backend.cleanup_error=None
+                images=self.base/'images';images.mkdir();slots=live.journal_state(journal,p)[:3]
+                (images/(slots[0].case_id+'.png')).write_bytes(b'SYNTHETIC-NO-IMAGE-0')
+                value=strict_json((ROOT/'configs/ct1_e2/successor_format_examples.v1.json').read_bytes())[1]
+                if content=='invalid':value['domain']={'status':'unknown','industry':None,'cues':[]}
+                def generated(payload,arm,begin,tokens):
+                    begin({'synthetic':True});tokens(dict(input_ids=[1],returned_ids=[[1,2]],seconds=.001))
+                    return dict(raw_text=json.dumps(value) if arm=='F' else '{"safety_level":"Level04"}',new_tokens=1,eos=True,at_cap=False)
+                with patch.object(backend,'generate',side_effect=generated),patch.object(backend,'finish_call'),patch.object(backend,'record_memory',return_value={}):
+                    for slot in slots:live.control._capture_slot(backend,journal/'qualification'/attempt,slot,attempt,image_dir=images,
+                        worker_deadline=time.monotonic()+600,expected_input={},request_root=Path(kw['receipt']).parent/'requests',contract_version=2)
             if real:
                 program='print("SYNTHETIC_STDLIB_ONLY")'
                 if phase=='worker':program+=';import os;os.write('+str(kw['pass_fds'][0])+',b"1")'
                 return actual([sys.executable,'-I','-B','-c',program],**kw)
             write(kw['receipt'],record());return {'status':'EXITED','returncode':0}
         with patch('safeshift.evaluation.ct1_development_release.unique_marker',side_effect=lambda base,name:self.base/name),patch.object(live,'_discover_config',return_value=cfg),patch.object(supervision,'run',side_effect=child),patch.object(supervision,'parent_deadline',wraps=supervision.parent_deadline if real else lambda *a:nullcontext()),patch.object(os,'set_blocking',create=True,wraps=getattr(os,'set_blocking',lambda *a:None)):
-            with self.assertRaisesRegex(RuntimeError,'QUALIFICATION_INCOMPLETE_AFTER_EXPORT'):
-                q.main(['--mode','qualification','--profile',str(self.base/'profile.json'),'--cell-started',str(time.monotonic())])
+            args=['--mode','qualification','--profile',str(self.base/'profile.json'),'--cell-started',str(time.monotonic())]
+            if content=='valid':q.main(args)
+            else:
+                with self.assertRaisesRegex(RuntimeError,'QUALIFICATION_INCOMPLETE_AFTER_EXPORT'):q.main(args)
         self.assertEqual(seen,['setup','probe','worker'])
         status=strict_json((self.base/'qualification-status.json').read_bytes())
-        self.assertIsNone(status['provider_budget']['aggregate_job_count_limit']);self.assertEqual(status['provider_budget']['observed_prior_records'],5)
-        self.assertFalse(status['complete']);self.assertEqual(status['development'],'NOT_GRANTED')
-        self.assertEqual(status['status'],'FAIL')
+        self.assertIsNone(status['provider_budget']['aggregate_job_count_limit']);self.assertEqual(status['provider_budget']['observed_prior_records'],7 if version==5 else 5)
+        self.assertEqual(status['complete'],content=='valid');self.assertEqual(status['development'],'NOT_GRANTED')
+        self.assertEqual(status['status'],'PASS' if content=='valid' else 'FAIL')
+        if content is not None:
+            self.assertEqual(status['jobs'][0]['qualification']['consumed_calls'],3)
+            self.assertEqual(status['output_contract']['F'],'SUCCESS' if content=='valid' else 'INVALID')
+            self.assertTrue(status['transport_complete'])
         self.assertTrue(list(self.base.glob('*-journal.zip')))
         self.assertTrue(list(self.base.glob('*-operations.zip')))
 
@@ -158,6 +189,11 @@ class UncappedQualification(unittest.TestCase):
             status=strict_json((root/'qualification-status.json').read_bytes())
             self.assertEqual(status['failure'],cause);self.assertEqual(status['complete'],cause is None)
     def test_public_parent_composition_new_launcher_and_budget(self):self.composition()
+    def test_v5_public_parent_real_export_missing_outputs(self):self.composition(version=5)
+    def test_v5_public_parent_real_export_three_valid(self):self.composition(version=5,content='valid')
+    def test_v5_public_parent_real_export_three_f_invalid(self):self.composition(version=5,content='invalid')
+    @unittest.skipUnless(sys.platform=='linux','Requires existing Linux process groups')
+    def test_v5_real_linux_children_export_and_strict_verdict(self):self.composition(real=True,version=5)
     def test_builder_conditional_and_binding_without_source_cycle(self):
         from scripts import build_ct1_qualification_uncapped as builder
         p,plan,_,h,_=self.data

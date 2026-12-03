@@ -33,19 +33,28 @@ INPUTS=['nguynanhtn/ct1-qualification-source-20261203/3',
 SCOPE='ONE_JOB_FIRST_IMAGE_THREE_ADF_ONLY'
 WRITER_SESSION='c78b5b69-29cf-4b67-ad42-12a8e5944643'
 REPAIR='docs/research/OWNER_CT1_V9_REPAIR_20261204.md'
+FORMAT_REPAIR='docs/research/OWNER_CT1_F_SCHEMA_REPAIR_20261204.md'
+
+
+def contract_for(profile):
+    version=2 if route(profile)['version']==5 else 1
+    deny(profile.get('successor_contract_version',1)==version,'CONTRACT_VERSION')
+    return checked_contract(version=version)
 
 
 def route(profile=None, *, version=3):
     if profile is not None:
-        version=4 if profile.get('qualification_release_kind')=='OWNER_UNCAPPED_V4' else 3
-    deny(version in (3,4),'ROUTE_VERSION')
+        kind=profile.get('qualification_release_kind')
+        deny(kind in ('OWNER_UNCAPPED_V3','OWNER_UNCAPPED_V4','OWNER_UNCAPPED_V5'),'ROUTE_KIND')
+        version=int(kind[-1])
+    deny(type(version) is int and version in (3,4,5),'ROUTE_VERSION')
     return dict(version=version,kind=f'OWNER_UNCAPPED_V{version}',
         schema=f'ct1-qualification-owner-uncapped-release-v{version}',
         marker=f'ct1-qualification-owner-uncapped-release.v{version}.json',
         history=f'qualification-history.v{version}.json',audit=f'qualification-audit.v{version}.json',
         report=f'qualification-independent-report.v{version}.json',
         snapshot=f'configs/ct1_e2/qualification_history_snapshot.v{version}.json',
-        inputs=[INPUTS[0].rsplit('/',1)[0]+('/4' if version==4 else '/3'),*INPUTS[1:]])
+        inputs=[INPUTS[0].rsplit('/',1)[0]+f'/{version}',*INPUTS[1:]])
 
 def deny(condition,message):
     if not condition:raise PermissionError('QUALIFICATION_UNCAPPED_'+message)
@@ -93,13 +102,39 @@ def finish_qualification(cfg, jobs, snapshot, result):
     phases=bounded_json(read_controller_record(operation,'phase-status.json'))
     failure=phases['failure']
     complete=jobs[0]['qualification']['measured_calls']==3 and failure is None
+    verdict=None
+    if snapshot.get('schema')=='ct1-qualification-history-snapshot-v5':
+        verdict=output_contract_verdict(cfg)
+        if not all(v=='SUCCESS' for v in verdict.values()):
+            failure=failure or 'REQUIRED_OUTPUT_CONTRACT_INVALID'
+            complete=False
     publish_slot(Path(cfg['journal']).parent/'qualification-status.json',dict(
         jobs=jobs,expected_calls=3,complete=complete,status='PASS' if complete else 'FAIL',
-        failure=failure,collection='NOT_COLLECTED_REQUIRES_OPERATOR_STOP_SESSION_RECEIPT',
+        failure=failure,**({} if verdict is None else dict(output_contract=verdict,
+            transport_complete=jobs[0]['qualification']['measured_calls']==3 and phases['failure'] is None,
+            semantic_visual_utility='NOT_ESTABLISHED')),
+        collection='NOT_COLLECTED_REQUIRES_OPERATOR_STOP_SESSION_RECEIPT',
         development='NOT_GRANTED',provider_budget=budget(snapshot)))
     if not complete:
         raise RuntimeError('QUALIFICATION_INCOMPLETE_AFTER_EXPORT: '+
                            (failure or 'MEASURED_CALLS_'+str(jobs[0]['qualification']['measured_calls'])+'_OF_3'))
+    return result
+
+
+def output_contract_verdict(cfg):
+    """Strict syntax/contract only, read after durable raw and both exports."""
+    from safeshift.fulltrain.ct1_successor_run import read_slot_record
+    from safeshift.evaluation.ct1_successor import parse_facts
+    from safeshift.fulltrain.qwen_semantics import parse_classification
+    profile=bounded_json(read_regular(Path(cfg['profile']),2*2**20))
+    slots=live.journal_state(cfg['journal'],profile)[:3]
+    result={}
+    for slot in slots:
+        sample=Path(cfg['journal'])/'qualification'/cfg['attempt_id']/f'{slot.ordinal:03}'
+        if not (sample/'raw.json').exists():result[slot.arm]='NOT_RETURNED';continue
+        raw=bounded_json(read_slot_record(sample,'raw.json'))['raw_text']
+        result[slot.arm]=(parse_facts(raw.encode()).status if slot.arm=='F' else parse_classification(raw).status)
+    deny(set(result)=={'A','D','F'},'OUTPUT_ARMS')
     return result
 
 def profile_binding(profile):
@@ -118,14 +153,22 @@ def preflight(repo,profile,profile_sha256):
     deny(profile.get('qualification_dataset_sources')==r['inputs'],'INPUT_VERSIONS')
     deny(type(profile.get('source_commit')) is str and re.fullmatch('[a-f0-9]{40}',profile['source_commit']),'SOURCE_COMMIT')
     for name in profile['source_sha256']:pinned(repo,profile,name)
-    deny(profile['implementation_sha256']==checked_contract().implementation_sha256,'IMPLEMENTATION')
+    deny(profile['implementation_sha256']==contract_for(profile).implementation_sha256,'IMPLEMENTATION')
     snapshot=history(pinned(repo,profile,r['snapshot']),repo=repo,profile=profile)
     deny(sha256(pinned(repo,profile,AMENDMENT))==snapshot['amendment_sha256']==profile.get('qualification_owner_amendment_sha256'),'AMENDMENT')
     deny(profile.get('qualification_history_sha256')==sha256(json_bytes(snapshot)),'HISTORY_PIN')
-    if r['version']==4:
+    if r['version']>=4:
         deny(profile.get('qualification_writer_session')==snapshot['writer_session']
              and re.fullmatch('[a-f0-9-]{36}',snapshot['writer_session']) is not None,'WRITER_IDENTITY')
-        deny(sha256(pinned(repo,profile,REPAIR))==snapshot['repair_instruction_sha256'],'REPAIR_INSTRUCTION')
+        deny(sha256(pinned(repo,profile,FORMAT_REPAIR if r['version']==5 else REPAIR))==snapshot['repair_instruction_sha256'],'REPAIR_INSTRUCTION')
+    if r['version']==5:
+        raw=checked(read_regular(Path(repo)/'qualification-envelope.v5.json',2*2**20),profile['envelope_sha256'])
+        deny(sha256(raw)==profile.get('qualification_envelope_sha256'),'ENVELOPE_BINDING')
+        receipt=checked(read_regular(Path(repo)/'qualification-tokenizer-evidence.v5.json',2*2**20),profile['qualification_tokenizer_evidence_sha256'])
+        cpu=bounded_json(receipt)
+        deny(bounded_json(raw)['source_receipt_sha256']==sha256(receipt)
+             and cpu['prompt_sha256']==contract_for(profile).runtime()['prompt_sha256']
+             and cpu['model_calls']==0 and cpu['weights_loaded'] is False,'TOKENIZER_EVIDENCE')
     return dict(status='CONDITIONAL_CPU_SOURCE_VERIFIED_NOT_AUTHORITY',model_calls=0,source_commit=profile['source_commit'],source_files=len(profile['source_sha256']))
 
 def scope(profile,slots,snapshot):
@@ -183,8 +226,8 @@ def main(argv=None):
     p.add_argument('--loaded-fd',type=int);p.add_argument('--loaded-by',type=float)
     a=p.parse_args(argv);profile_path=Path(a.profile);repo=profile_path.parent
     profile=bounded_json(read_regular(profile_path,2*2**20))
-    r=route(profile)
     deny(profile.get('qualification_release_sha256') is not None,'NO_VERIFIED_RELEASE_PIN')
+    r=route(profile)
     # Unapproved packets stop above before input discovery/config/slots/native effects.
     preflight(repo,profile,sha256(json_bytes(profile)))
     from safeshift.evaluation.ct1_development_release import unique_marker,IMAGE_MARKER
@@ -194,7 +237,10 @@ def main(argv=None):
     plan_raw=checked(read_regular(repo/'qualification-plan.json',65536),profile['plan_sha256'])
     asset_raw=checked(read_regular(image.parent/'plan.json',65536),profile['asset_binding']['plan_sha256'])
     original=bounded_json(asset_raw);new=bounded_json(plan_raw)
-    deny(json_bytes({k:v for k,v in original.items() if k!='source_commit'})==json_bytes({k:v for k,v in new.items() if k!='source_commit'}),'UNCHANGED_COHORT')
+    omitted={'source_commit'} if r['version']!=5 else {'source_commit','successor_contract_version','runtime_sha256'}
+    deny(json_bytes({k:v for k,v in original.items() if k not in omitted})==json_bytes({k:v for k,v in new.items() if k not in omitted}),'UNCHANGED_COHORT')
+    if r['version']==5:
+        deny(new.get('successor_contract_version')==2 and new['runtime_sha256']==sha256(json_bytes(contract_for(profile).runtime())),'PLAN_CONTRACT')
     release,_=authority(profile,plan_raw,read_regular(release_marker,2*2**20),read_regular(repo/r['history'],2*2**20),read_regular(repo/r['audit'],2*2**20),repo=repo)
     snapshot=history(read_regular(repo/r['history'],2*2**20),repo=repo,profile=profile)
     if a.mode=='qualification':

@@ -23,6 +23,9 @@ def render(profile):
     if r['version']==4:
         source_state=('Source Dataset /4 is required' if profile['qualification_release_sha256'] is not None
                       else 'Source Dataset /4 is conditional on publication')+'; /3 and notebook v9 are historical and must not be rerun. '
+    if r['version']==5:
+        source_state=('Source Dataset /5 is required' if profile['qualification_release_sha256'] is not None
+                      else 'Source Dataset /5 is conditional on publication')+'; /4 and notebook v11 are historical. V11 consumed/measured3; F INVALID preserved. QuickSaves1/4/8/10 are separate. StopSession/allocation/billing UNCONFIRMED. New formatting-only F contract2; strict A/D/F output verdict required after export. '
     intro=(f"# CT1 qualification V{r['version']}\n"+state+'\nOWNER_UNCAPPED aggregate technical job count (limit=null); '
            'this packet binds ONE new Owner job only, <=5400s inclusive, first locked image, up to3 A/D/F calls. '
            'No automatic retry/development/continuation/TEST. Prior versions2/3/5/6/7 remain preserved, canceled calls/allocation/billing UNKNOWN. '
@@ -39,15 +42,24 @@ subprocess.run([sys.executable,'-I','-B',str(repo/'scripts/run_ct1_qualification
 '''
     return notebook([('scope','markdown',intro),('binding','code',binding),('discovery','code',discovery),('sealed-launch','code',launch)])
 
-def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,audit_raw=None,report_raw=None,version=3):
+def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,audit_raw=None,report_raw=None,version=3,envelope_raw=None,tokenizer_evidence_raw=None):
     r=q.route(version=version)
     snapshot=q.history(history_raw,version=version)
     plan=strict_json(plan_raw);plan['source_commit']=commit;new_plan=json_bytes(plan)
+    if version==5:
+        if envelope_raw is None or tokenizer_evidence_raw is None:raise ValueError('NEW_ENVELOPE_AND_TOKENIZER_EVIDENCE_REQUIRED')
+        plan.update(successor_contract_version=2,runtime_sha256=sha256(json_bytes(q.checked_contract(version=2).runtime())))
+        new_plan=json_bytes(plan)
     profile=profile_for(ROOT,commit,sha256(new_plan),asset_profile['envelope_sha256'])
     profile['source_sha256'][q.AMENDMENT]=sha256(git(ROOT,'show',f'{commit}:{q.AMENDMENT}'))
-    if version==4:
-        profile['source_sha256'][q.REPAIR]=sha256(git(ROOT,'show',f'{commit}:{q.REPAIR}'))
+    if version>=4:
+        repair=q.FORMAT_REPAIR if version==5 else q.REPAIR
+        profile['source_sha256'][repair]=sha256(git(ROOT,'show',f'{commit}:{repair}'))
         profile['qualification_writer_session']=snapshot['writer_session']
+    if version==5:
+        profile.update(successor_contract_version=2,implementation_sha256=q.checked_contract(version=2).implementation_sha256,
+            envelope_sha256=sha256(envelope_raw),qualification_envelope_sha256=sha256(envelope_raw),
+            qualification_tokenizer_evidence_sha256=sha256(tokenizer_evidence_raw))
     profile.update(job_cap=None,aggregate_job_count_policy='OWNER_UNCAPPED',
         qualification_release_kind=r['kind'],qualification_release_sha256=None,qualification_scope=q.SCOPE,
         qualification_dataset_sources=r['inputs'],qualification_history_sha256=sha256(history_raw),
@@ -60,6 +72,11 @@ def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,au
         dest=source/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
     (source/'qualification-plan.json').write_bytes(new_plan)
     (source/r['history']).write_bytes(history_raw)
+    if version==5:
+        (source/'qualification-envelope.v5.json').write_bytes(envelope_raw)
+        (source/'qualification-tokenizer-evidence.v5.json').write_bytes(tokenizer_evidence_raw)
+        slots=q.live.admit(new_plan,plan_sha256=profile['plan_sha256'],source_commit=commit)
+        q.live.envelope(profile,envelope_raw,slots)
     if release_raw is not None:
         if audit_raw is None or report_raw is None:raise ValueError('INDEPENDENT_AUDIT_ARTIFACTS_REQUIRED')
         audit=q.bounded_json(audit_raw)
@@ -79,13 +96,17 @@ def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,au
 
 def main():
     p=ArgumentParser(description=__doc__);p.add_argument('--commit',required=True)
-    p.add_argument('--version',type=int,choices=(3,4),default=3)
+    p.add_argument('--version',type=int,choices=(3,4,5),default=3)
+    p.add_argument('--envelope',type=Path)
+    p.add_argument('--tokenizer-evidence',type=Path)
     for name in ('asset-profile','asset-plan','history','output'):p.add_argument('--'+name,type=Path,required=True)
     for name in ('root-verified-release','independent-audit-binding','independent-audit-report'):p.add_argument('--'+name,type=Path)
     a=p.parse_args()
     build(a.commit,strict_json(a.asset_profile.read_bytes()),a.asset_plan.read_bytes(),a.history.read_bytes(),a.output,
           release_raw=a.root_verified_release.read_bytes() if a.root_verified_release else None,
           audit_raw=a.independent_audit_binding.read_bytes() if a.independent_audit_binding else None,
-          report_raw=a.independent_audit_report.read_bytes() if a.independent_audit_report else None,version=a.version)
+          report_raw=a.independent_audit_report.read_bytes() if a.independent_audit_report else None,version=a.version,
+          envelope_raw=a.envelope.read_bytes() if a.envelope else None,
+          tokenizer_evidence_raw=a.tokenizer_evidence.read_bytes() if a.tokenizer_evidence else None)
 
 if __name__=='__main__':main()

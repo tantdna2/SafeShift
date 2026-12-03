@@ -1,0 +1,7 @@
+# Owner F schema repair V5 — 04/12/2026
+
+Owner: “sửa lỗi schema F cho xong rồi chỉ tao chạy lại”. Dispatch task_d6d91ee1cf3e / ctx_48ebf15d2f06 author Orca UUID 02deb625-daa8-4192-a460-42c928a74a9b.
+Formatting-only successor contract2 preserves schema v2, registry19, A/D, GT/C1, model/revision, greedy768, input4800, cohort80/order and metrics. Exposure to v11 is explicit; this is engineering repair, not independent scientific confirmation. No new method, grammar decoder, extra call, repair parser or default facts.
+V11 returned3 consumed/measured calls: A/D strict SUCCESS Level04, F INVALID SCHEMA_REQUIRED (missing selected/relevance, forbidden industry). EOS78 rules out a cap hit; loader/custody valid. Model-level cause unmeasured; no image/GT semantic diagnosis. Preserve its old PASS status as transport-only history, never retrofit it.
+V5 requires A/D/F strict output validity after operational export; unknown/conflict domain can be schema-valid without semantic resolution. No utility/visual/scientific success follows. Source5 target is conditional on fresh official read-only metadata reconciliation; other4 Inputs /1 unchanged. One fresh Owner job, first locked image, <=3 calls, <=5400s, aggregate OWNER_UNCAPPED, no automatic retry/development/continuation/TEST. StopSession/allocation/billing UNCONFIRMED, no refund.
+Independent different-UUID exact-source audit and genuine report/binding remain required. Conditional profile pin null, no publication/run permission from this preparation.

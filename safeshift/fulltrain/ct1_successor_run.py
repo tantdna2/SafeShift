@@ -69,7 +69,13 @@ def require_native_release():
 def admit(plan_raw, *, plan_sha256, source_commit):
     plan = strict_json(checked(plan_raw, plan_sha256).decode("utf-8"))
     if plan["source_commit"] != source_commit:raise ValueError("SUCCESSOR_SOURCE_LOCK")
-    return _plan_slots(plan, plan_sha256, checked_contract())
+    version = plan.pop('successor_contract_version', 1)
+    if version != 1 and version != 2 or type(version) is not int:
+        raise ValueError('SUCCESSOR_CONTRACT_VERSION')
+    contract=checked_contract(version=version)
+    if version==2 and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
+        raise ValueError('SUCCESSOR_FORMAT_RUNTIME_HASH')
+    return _plan_slots(plan, plan_sha256, contract)
 
 
 def schedule(plan_raw, *, plan_sha256, source_commit):

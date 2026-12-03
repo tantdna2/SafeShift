@@ -6,12 +6,12 @@ from safeshift.evaluation.ct1_successor_contract import ROOT, checked_contract
 from safeshift.fulltrain.ct1_successor_run import require_native_release, admit
 
 
-def _compose_instance(backend, contract):
+def _compose_instance(backend, contract, *, version=1):
     """Instance-only prompt replacement; no model or generation access here."""
     from safeshift.fulltrain.ct1_native import Backend
     if type(backend) is not Backend:
         raise ValueError("SUCCESSOR_UNCHANGED_BACKEND_REQUIRED")
-    pinned = checked_contract(contract)
+    pinned = checked_contract(contract, version=version)
     backend.prompts = {a: text.decode('utf-8') for a, text in pinned.prompts}
     if tuple(backend.prompts) != ('A','D','F'):
         raise ValueError('SUCCESSOR_ADF_PROMPTS')

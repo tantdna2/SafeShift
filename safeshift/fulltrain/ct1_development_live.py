@@ -248,7 +248,7 @@ def _probe(cfg, profile, slots, lookup, deadline):
         first=slots[0];payload=read_sealed(safe(cfg['images'],first.case_id+'.png'),first.image_sha256,IMAGE_BYTES)
         counts={}
         with ct1_native.image_from_bytes(payload) as image:
-            for arm,text in checked_contract().prompts:
+            for arm,text in checked_contract(version=profile.get('successor_contract_version',1)).prompts:
                 wrapper=control.CheckedProcessor(processor,lookup[first.case_id,arm])
                 counts[arm]=int(ct1_native.prepare(wrapper,image,text.decode())['input_ids'].shape[1])
         publish_slot(root/'runtime-probe.json',dict(resources=resources,storage=storage,hardware=hardware,
@@ -289,7 +289,8 @@ def _phase(phase,cfg,profile,deadline,loaded_fd=None,loaded_by=None):
     # parent supervisor enforces loaded_by via the readiness pipe.
     backend=ct1_native.Backend(checkpoint,repo,before_load=before_load,
         verified_load=lambda:ct1_smoke.verified(checkpoint,repo,op,loaded_by))
-    _compose_instance(backend,checked_contract());ct1_smoke.validate_load(op);backend.input_device()
+    version=profile.get('successor_contract_version',1)
+    _compose_instance(backend,checked_contract(version=version),version=version);ct1_smoke.validate_load(op);backend.input_device()
     memory.check_deadline(loaded_by)
     publish_slot(op/'model-loaded.json',dict(device_map=qwen.DEVICE_MAP,generation=backend.config.to_dict(),
         memory=backend.record_memory(),monotonic=time.monotonic()))
@@ -306,7 +307,8 @@ def _phase(phase,cfg,profile,deadline,loaded_fd=None,loaded_by=None):
         selected=slots[:3]  # Fixed first manifest image, ADF, no GT-based choice.
     for slot in control.pending_slots(selected,calls):
         if not control._capture_slot(backend,calls,slot,cfg['attempt_id'],image_dir=cfg['images'],
-                worker_deadline=deadline,expected_input=lookup[slot.case_id,slot.arm],request_root=op/'requests'):break
+                worker_deadline=deadline,expected_input=lookup[slot.case_id,slot.arm],request_root=op/'requests',
+                contract_version=version):break
 
 
 def _supervise(cfg,profile,cell_started,*,launcher='scripts/run_ct1_development.py',export_deadline=None):
@@ -488,7 +490,7 @@ def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',workin
         raise ValueError('DEVELOPMENT_SCRATCH_OUTPUT_SEPARATION')
     scratch=Path(tempfile.mkdtemp(prefix=attempt+'-',dir=scratch_root));info=scratch.stat()
     return dict(repo=str(repo),journal=str(journal),scratch=str(scratch),scratch_identity=[info.st_dev,info.st_ino],images=str(data/'images'),
-        envelope=str(data/'offline-envelope.json'),runtime=str(runtime),software=str(software.parent),
+        envelope=str(repo/'qualification-envelope.v5.json' if profile.get('qualification_release_kind')=='OWNER_UNCAPPED_V5' else data/'offline-envelope.json'),runtime=str(runtime),software=str(software.parent),
         software_sha256=software_sha,checkpoint=str(checkpoint),lock=lock,drivers=['580.178.04'],
         mode=mode,attempt_id=attempt,profile=str(profile_path))
 

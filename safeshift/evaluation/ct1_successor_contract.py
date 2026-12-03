@@ -43,11 +43,14 @@ def _read(path, digest, limit=2**20):
     return checked(read_regular(ROOT / path, limit), digest)
 
 
-def load_successor_contract():
+def load_successor_contract(*, version=1):
     """No root/policy/domain override; local ignored provenance is never opened."""
     for path, digest in SPEC_FILES.items():
         _read(path, digest)
-    freeze = strict_json(_read(IMPLEMENTATION_FREEZE, IMPLEMENTATION_SHA))
+    if version not in (1, 2) or type(version) is not int:
+        raise ValueError('SUCCESSOR_CONTRACT_VERSION')
+    path, freeze_digest = (IMPLEMENTATION_FREEZE, IMPLEMENTATION_SHA) if version == 1 else (FORMAT_FREEZE, FORMAT_SHA)
+    freeze = strict_json(_read(path, freeze_digest))
     if freeze["status"] != "PREPARED_NOT_RUN" or freeze["release"] != "NOT_GRANTED":
         raise ValueError("SUCCESSOR_RELEASE_CONTRACT")
     for path, digest in freeze["files"].items():
@@ -59,11 +62,14 @@ def load_successor_contract():
         raise ValueError("SUCCESSOR_ARMS")
     return Contract(_read("configs/ct1_e2/successor_rules.v2.json", SPEC_FILES["configs/ct1_e2/successor_rules.v2.json"]),
                     _read("configs/ct1_e2/successor_facts.schema.v2.json", SPEC_FILES["configs/ct1_e2/successor_facts.schema.v2.json"]),
-                    prompts, IMPLEMENTATION_SHA)
+                    prompts, freeze_digest)
 
 
-def checked_contract(contract=None):
-    pinned = load_successor_contract()
+def checked_contract(contract=None, *, version=1):
+    pinned = load_successor_contract(version=version)
     if contract is not None and (type(contract) is not Contract or contract != pinned):
         raise ValueError("SUCCESSOR_PINNED_CONTRACT_REQUIRED")
     return pinned
+
+FORMAT_FREEZE = 'configs/ct1_e2/successor_implementation_freeze.v2.json'
+FORMAT_SHA = 'ff4a6f29a674af42c32d9b13e60ad16d4ca928c4fbe0354ef85b46e74b15ab4b'

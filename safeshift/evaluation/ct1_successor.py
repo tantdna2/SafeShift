@@ -310,8 +310,11 @@ def lock_panel(plan_raw, ledger_raw, *, plan_sha256, ledger_sha256, source_commi
     if root != ROOT:raise ValueError("SUCCESSOR_ROOT_OVERRIDE_FORBIDDEN")
     if type(plan_raw) is not bytes or type(ledger_raw) is not bytes or len(plan_raw)>65536 or len(ledger_raw)>16*2**20:
         raise ValueError("SUCCESSOR_REPLAY_BYTES")
-    contract = checked_contract()
     plan = strict_json(checked(plan_raw, plan_sha256).decode("utf-8"))
+    version = plan.pop('successor_contract_version', 1)
+    contract = checked_contract(version=version)
+    if version==2 and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
+        raise ValueError('SUCCESSOR_FORMAT_RUNTIME_HASH')
     slots = _plan_slots(plan, plan_sha256, contract)
     if plan["source_commit"] != source_commit:raise ValueError("SUCCESSOR_SOURCE_LOCK")
     ledger = strict_json(checked(ledger_raw, ledger_sha256).decode("utf-8"))

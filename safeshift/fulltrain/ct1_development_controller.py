@@ -179,7 +179,7 @@ def supervised_phase(command,*,repo,env,cutoff,output,phase,readiness=None,pass_
     return report
 
 
-def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input,request_root):
+def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input,request_root,contract_version=1):
     """Durable raw before parse, per-call watchdog, unchanged native Backend.
 
     This is an internal future-adapter hook. Callers must already be in the
@@ -201,7 +201,9 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
     sample=reserve_slot(calls,slot,attempt_id,now=time.monotonic(),worker_deadline=worker_deadline)
     if sample is None:return False
     from safeshift.evaluation.ct1_successor_contract import checked_contract
-    if {a:t.encode() for a,t in backend.prompts.items()}!=dict(checked_contract().prompts):
+    pinned=checked_contract(version=contract_version)
+    if ({a:t.encode() for a,t in backend.prompts.items()}!=dict(pinned.prompts)
+            or slot.prompt_sha256!=sha256(dict(pinned.prompts)[slot.arm])):
         raise ValueError('DEVELOPMENT_PROMPT_PARITY')
     original=backend.processor
     backend.processor=CheckedProcessor(original,expected_input)
