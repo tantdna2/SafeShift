@@ -17,6 +17,12 @@ class ReleasePreparation(unittest.TestCase):
         self.assertEqual(chosen,select(list(reversed(rows))))
         self.assertEqual(rows,before);self.assertEqual(len(chosen),80)
         for level,n in RULE['minimum'].items():self.assertGreaterEqual(sum(r['level']==level for r in chosen),n)
+        from scripts.prepare_ct1_development80 import rank
+        ordered=sorted(rows,key=rank)
+        for end in range(80,len(ordered)+1):
+            prefix=ordered[:end]
+            if all(sum(r['level']==level for r in prefix)>=n for level,n in RULE['minimum'].items()):break
+        self.assertEqual(select(prefix),select(rows))
         with self.assertRaises(ValueError):select(rows+rows[:1])
         with self.assertRaises(ValueError):select([r for r in rows if r['level']!='Level01'])
 

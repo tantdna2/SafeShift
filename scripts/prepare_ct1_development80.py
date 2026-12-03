@@ -90,7 +90,8 @@ def prepare(train,pilot,audit_exclusions,output):
     counts=Counter(r['image_sha256'] for r in rows)
     eligible=[]; rejects=[]; inventory=[]; png_seen=set()
     # Only allowlisted TRAIN locators; never walk a dataset directory.
-    for row in sorted(rows,key=rank):
+    ordered=sorted(rows,key=rank)
+    for index,row in enumerate(ordered):
         reason=[]; sid=row['sample_id']; digest=row['image_sha256']
         if sid in ids:reason.append('PILOT48_ID')
         if digest in excluded:reason.append('PRIOR_SHA_ALIAS')
@@ -113,6 +114,14 @@ def prepare(train,pilot,audit_exclusions,output):
         png_seen.add(pd)
         eligible.append(row)
         inventory.append(dict(sample_id=sid,source_sha256=digest,png_sha256=pd,**geometry))
+        support=Counter(r['level'] for r in eligible)
+        if len(eligible)>=80 and all(support[level]>=n for level,n in RULE['minimum'].items()):
+            # Every later row has a larger selection hash. Once the minimum
+            # strata and80 eligible rows exist, no later candidate can enter
+            # either the minimum sets or the20 smallest remaining rows.
+            # This is exactly select(full_eligible), without unnecessary reads.
+            rejects.extend(dict(sample_id=r['sample_id'],image_sha256=r['image_sha256'],reasons=['FIXED_HASH_CUTOFF_NOT_DECODED']) for r in ordered[index+1:])
+            break
     chosen=select(eligible); salt=secrets.token_bytes(32)
     write(output/'private/salt.json',dict(salt_hex=salt.hex(),not_for_inference=True))
     byid={r['sample_id']:r for r in inventory}; custody=[]
@@ -133,7 +142,7 @@ def prepare(train,pilot,audit_exclusions,output):
     write(output/'private/support.json',dict(support=support,minimum=RULE['minimum'],natural_prevalence=False))
     write(output/'private/exclusions.json',rejects)
     write(output/'private/train-eligibility.json',inventory)
-    write(output/'selection-result.json',dict(images=80,slots=240,support=support,eligible=len(eligible),excluded=len(rejects),test_reads=0,annotation_reads=0,model_calls=0,cloud_upload='BLOCKED_RIGHTS',source_master_sha256=sha256(master)))
+    write(output/'selection-result.json',dict(images=80,slots=240,support=support,eligible=len(eligible),eligibility_scope='FIXED_HASH_PREFIX_ONLY',excluded=len(rejects),test_reads=0,annotation_reads=0,model_calls=0,cloud_upload='BLOCKED_RIGHTS',source_master_sha256=sha256(master)))
 
 def bind_plan(output,source_commit):
     from safeshift.evaluation.ct1_successor_contract import checked_contract
