@@ -91,10 +91,18 @@ def close_job(directory, *, now, process_receipts):
             or type(process_receipts) is not dict or not process_receipts):
         raise ValueError('DEVELOPMENT_JOB_CLOSURE')
     receipts={}
+    operation=safe(directory.parent.parent.parent,'operations/'+reservation['attempt_id'])
     for name,receipt in process_receipts.items():
-        safe(directory,name)
+        if type(name) is not str or not name or '/' in name:
+            raise ValueError('DEVELOPMENT_JOB_CLOSURE')
         if not process_group_closed(receipt):raise ValueError('DEVELOPMENT_LIVE_OR_UNKNOWN_PRODUCER')
-        receipts[name]=sha256(json_bytes(receipt))
+        raw_receipt=read_controller_record(operation,name+'-supervisor.json')
+        parsed_receipt=strict_json(raw_receipt)
+        if parsed_receipt!=receipt or json_bytes(parsed_receipt)!=json_bytes(receipt):
+            raise ValueError('DEVELOPMENT_PROCESS_RECEIPT_PARITY')
+        # The supervisor's compact bytes are the evidence, not a serialization
+        # through the report writer. Replay checks exactly this persisted file.
+        receipts[name]=sha256(raw_receipt)
     publish_slot(directory/'closure.json',dict(reservation_sha256=sha256(raw),
         wall_ms=math.ceil((now-reservation['cell_started'])*1000),terminal_closure='VERIFIED',
         process_receipts_sha256=receipts))
@@ -142,13 +150,28 @@ class CheckedProcessor:
         return value
 
 
+def phase_receipt(output,phase,summary):
+    """Join the supervisor's small return contract to its bounded disk record."""
+    if type(phase) is not str or not phase or '/' in phase:
+        raise ValueError('DEVELOPMENT_PROCESS_RECEIPT_PARITY')
+    receipt=strict_json(read_controller_record(output,phase+'-supervisor.json'))
+    if (type(summary) is not dict or type(receipt) is not dict
+            or set(summary)!={'status','returncode'}
+            or type(summary['status']) is not str or type(receipt.get('status')) is not str
+            or type(summary['returncode']) is not int or type(receipt.get('returncode')) is not int
+            or summary['status']!=receipt['status'] or summary['returncode']!=receipt['returncode']):
+        raise ValueError('DEVELOPMENT_PROCESS_RECEIPT_PARITY')
+    return receipt
+
+
 def supervised_phase(command,*,repo,env,cutoff,output,phase,readiness=None,pass_fds=()):
     """Use the existing hard process-group supervisor; never a subprocess retry."""
     from safeshift.fulltrain import supervision
     root=Path(output)
-    report=supervision.run(command,cwd=repo,env=env,deadline=cutoff,
+    summary=supervision.run(command,cwd=repo,env=env,deadline=cutoff,
         log=safe(root,phase+'.log'),receipt=safe(root,phase+'-supervisor.json'),
         max_log_bytes=8*2**20,readiness=readiness,pass_fds=pass_fds)
+    report=phase_receipt(root,phase,summary)
     if not supervision.process_group_closed(report):
         raise RuntimeError('DEVELOPMENT_UNCLOSED_PROCESS_GROUP')
     if report['status']!='EXITED' or report['returncode']!=0:

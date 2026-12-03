@@ -116,7 +116,7 @@ cfg=dict(mode='qualification',journal=str(journal),repo=sys.argv[1],scratch=str(
 seen=[]
 def run(command,**kw):
  phase=command[command.index('--mode')+1];seen.append(phase);assert command[3].endswith('run_ct1_qualification.py')
- receipt=closed();publish_slot(kw['receipt'],receipt);return receipt
+ receipt=closed();publish_slot(kw['receipt'],receipt);return {key:receipt[key] for key in ('status','returncode')}
 with patch('safeshift.evaluation.ct1_development_release.unique_marker',side_effect=lambda base_,name:base/name),patch.object(live,'_discover_config',return_value=cfg),patch.object(supervision,'run',side_effect=run),patch.object(supervision,'parent_deadline',side_effect=lambda *a:nullcontext()),patch.object(os,'set_blocking',create=True):q.main(['--mode','qualification','--profile',str(base/'profile.json'),'--cell-started',str(time.monotonic())])
 assert seen==['setup','probe','worker']
 value=json.loads((base/'qualification-status.json').read_bytes());assert value['provider_budget']['total_reserved_jobs']==3 and value['development']=='NOT_GRANTED'

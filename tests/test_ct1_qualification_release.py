@@ -109,7 +109,8 @@ main(['--mode','qualification','--profile',sys.argv[2],'--cell-started','0'])
         profile,plan,_=synthetic_authority();journal=self.root/'journal';live.initialize(journal,profile,plan)
         cfg=dict(journal=str(journal),repo=str(ROOT),scratch=str(self.root/'scratch'),attempt_id='synthetic-export',mode='qualification',profile='SYNTHETIC')
         def run(command,**kw):
-            receipt=closed();publish_slot(kw['receipt'],receipt);return receipt
+            receipt=closed();publish_slot(kw['receipt'],receipt)
+            return {key:receipt[key] for key in ('status','returncode')}
         start=time.monotonic()
         with patch.object(supervision,'run',side_effect=run),patch.object(supervision,'parent_deadline',side_effect=lambda *a:nullcontext()),\
              patch.object(live.os,'set_blocking',create=True),patch.object(ct1_development_custody,'export_journal',side_effect=OSError('SYNTHETIC_EXPORT_FAILURE')):
@@ -199,7 +200,7 @@ seen=[]
 def run(command,**kw):
     phase=command[command.index('--mode')+1];seen.append(phase)
     assert command[3].endswith('run_ct1_qualification.py')
-    receipt=closed();publish_slot(kw['receipt'],receipt);return receipt
+    receipt=closed();publish_slot(kw['receipt'],receipt);return {key:receipt[key] for key in ('status','returncode')}
 with patch.object(release,'unique_marker',side_effect=lambda base_,name:base/name),patch.object(live,'_discover_config',return_value=cfg),patch.object(supervision,'run',side_effect=run),patch.object(supervision,'parent_deadline',side_effect=lambda *a:__import__('contextlib').nullcontext()),patch.object(os,'set_blocking',create=True):
     q.main(['--mode','qualification','--profile',str(profile_path),'--cell-started',str(time.monotonic())])
 assert seen==['setup','probe','worker']

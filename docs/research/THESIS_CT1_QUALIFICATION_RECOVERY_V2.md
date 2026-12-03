@@ -51,3 +51,47 @@ produce a bound recovery notebook without executable edits or a self-SHA cycle.
 Tracked recovery notebook/binding are separate from historical v1 artifacts.
 Phase1 does not upload, save or run anything; final usable release still requires
 independent audit, genuine binding, exact source Dataset upgrade and no-run save.
+
+## Owner v7: prospective CPU receipt repair, no new release
+
+Preserved v7 evidence shows setup EXITED0 with a closed process group, followed
+by `DEVELOPMENT_PROCESS_RECEIPT_PARITY` and a replay SHA mismatch before probe or
+worker. The shared supervisor returns only status/returncode; its full receipt
+is a compact JSON file. The adapter now reads that bounded on-disk record and
+checks the return summary against it with strict types. Closure checks the
+supplied full record against the persisted record and hashes the exact file
+bytes. Replay retains exact-byte verification, including rejection of
+whitespace-only tampering. Neither the historical receipt nor its incorrect
+closure digest is rewritten.
+
+Full-route CPU inspection also found a latent Linux timer collision in
+`ct1_development_live._phase('worker')`: wrapping `Backend(..., verified_load=ct1_smoke.verified)`
+in `supervision.parent_deadline` conflicted with inner `parent_deadline` scopes
+used by `ct1_smoke.verified`, `ct1_direct` and `ct1_balloon` (`ITIMER_REAL`
+rejects nested timers). Removing that redundant outer wrapper matches the
+reviewed `ct1_pilot`/`run_ct1_native_pilot` pattern while preserving parent
+hard-readiness enforcement and explicit `loaded_by` checks around readiness
+signaling.
+
+Orchestration/reconstruction failures now reach a best-effort operational ZIP
+export under the existing inclusive deadline without creating an empty
+operations directory if orchestration failed before creating it. An unverified
+journal is never exported as verified; diagnostic export and timing failures
+preserve the primary error. Deadline, unsafe paths, ENOSPC or hard kill may
+still prevent an archive. An operational ZIP alone proves neither closure nor
+model success.
+
+CPU regression uses the real compact serializer/summary contract and, on an
+existing Linux runtime, hard-supervised tiny stdlib children through the actual
+parent orchestration/closure/replay/export path plus real Linux `parent_deadline`
+worker-load composition. On WSL2 `/mnt/d` (9p), `renameat2(..., RENAME_NOREPLACE)`
+fails closed with `EINVAL` as expected; atomic no-replace publication remains a
+same-job target-VM preflight gate and is never weakened. These are synthetic
+process tests, not a native loader, model, VM-fit or scientific qualification
+result.
+
+The v2/v3/v5/v6/v7 provider history no longer fits this document's original
+two-prior-plus-one release accounting. Canceled jobs with unknown calls are not
+refunded. This CPU fix changes no authority/history/packet and authorizes no
+further job. Independent exact-source audit and separate history/budget
+reconciliation remain required before any future release or execution.

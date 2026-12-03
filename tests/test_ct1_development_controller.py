@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from safeshift.pilot.artifacts import write
 
 from safeshift.fulltrain.ct1_development_controller import (
     deadlines,reserve_job,close_job,pending_slots,reserve_slot,native_entrypoint,
@@ -26,7 +27,7 @@ class DevelopmentControls(unittest.TestCase):
 
     def test_reservation_blocks_unknown_exit_and_no_refund(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp);binding='a'*64
+            root=Path(tmp)/'journal';binding='a'*64
             for i in range(4):
                 folder,_=reserve_job(root,attempt_id=f'synthetic-{i}',mode='qualification' if i==0 else 'development',
                     binding_sha256=binding,cell_started=100+i*6000,now=101+i*6000)
@@ -37,6 +38,7 @@ class DevelopmentControls(unittest.TestCase):
                     close_job(folder,now=200+i*6000,process_receipts={'worker':{'status':'UNKNOWN'}})
                 receipt=dict(schema='fresh-process-supervision-v1',status='EXITED',returncode=0,
                     group_kill_sent=True,group_exit=dict(status='NO_LIVE_MEMBERS',members=[]))
+                write(root.parent/'operations'/f'synthetic-{i}'/'worker-supervisor.json',receipt)
                 close_job(folder,now=200+i*6000,process_receipts={'worker':receipt})
                 self.assertEqual(original,(folder/'reservation.json').read_bytes())
             with self.assertRaisesRegex(ValueError,'CAP'):
@@ -78,12 +80,16 @@ class DevelopmentControls(unittest.TestCase):
     def test_supervisor_uses_existing_group_closure_and_no_retry(self):
         receipt=dict(schema='fresh-process-supervision-v1',status='EXITED',returncode=0,
             group_kill_sent=True,group_exit=dict(status='NO_LIVE_MEMBERS',members=[]))
-        with tempfile.TemporaryDirectory() as tmp,patch('safeshift.fulltrain.supervision.run',return_value=receipt) as run:
+        def supervise(command,**kw):
+            write(kw['receipt'],receipt)
+            return {key:receipt[key] for key in ('status','returncode')}
+        with tempfile.TemporaryDirectory() as tmp,patch('safeshift.fulltrain.supervision.run',side_effect=supervise) as run:
             supervised_phase(['synthetic-command'],repo=Path(tmp),env={},cutoff=123,
                 output=Path(tmp),phase='worker')
             self.assertEqual(run.call_count,1)
             self.assertEqual(run.call_args.kwargs['deadline'],123)
             receipt['group_exit']['status']='UNKNOWN'
+            (Path(tmp)/'worker-supervisor.json').unlink()  # Own synthetic fixture only.
             with self.assertRaisesRegex(RuntimeError,'UNCLOSED'):
                 supervised_phase(['synthetic-command'],repo=Path(tmp),env={},cutoff=123,
                     output=Path(tmp),phase='worker')

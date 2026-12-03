@@ -284,13 +284,20 @@ def _phase(phase,cfg,profile,deadline,loaded_fd=None,loaded_by=None):
     def before_load():
         common.admit_model_load(op,scratch,loaded_by,limits,driver,source_archives=False)
         memory.check_deadline(loaded_by)
-    with supervision.parent_deadline(loaded_by,'development_load'):
-        backend=ct1_native.Backend(checkpoint,repo,before_load=before_load,
-            verified_load=lambda:ct1_smoke.verified(checkpoint,repo,op,loaded_by))
-        _compose_instance(backend,checked_contract());ct1_smoke.validate_load(op);backend.input_device()
-        publish_slot(op/'model-loaded.json',dict(device_map=qwen.DEVICE_MAP,generation=backend.config.to_dict(),
-            memory=backend.record_memory(),monotonic=time.monotonic()))
+    # Do not wrap Backend/verified_load in parent_deadline: ct1_smoke.verified,
+    # ct1_direct and ct1_balloon use non-nested parent_deadline scopes while the
+    # parent supervisor enforces loaded_by via the readiness pipe.
+    backend=ct1_native.Backend(checkpoint,repo,before_load=before_load,
+        verified_load=lambda:ct1_smoke.verified(checkpoint,repo,op,loaded_by))
+    _compose_instance(backend,checked_contract());ct1_smoke.validate_load(op);backend.input_device()
+    memory.check_deadline(loaded_by)
+    publish_slot(op/'model-loaded.json',dict(device_map=qwen.DEVICE_MAP,generation=backend.config.to_dict(),
+        memory=backend.record_memory(),monotonic=time.monotonic()))
+    try:
+        memory.check_deadline(loaded_by)
         if os.write(loaded_fd,b'1')!=1:raise RuntimeError('DEVELOPMENT_READY_WRITE')
+        memory.check_deadline(loaded_by)
+    finally:
         os.close(loaded_fd)
     calls=root/'calls'
     selected=slots
@@ -328,37 +335,66 @@ def _supervise(cfg,profile,cell_started,*,launcher='scripts/run_ct1_development.
                 r,w=os.pipe();os.set_blocking(r,False)
                 command+=['--loaded-fd',str(w),'--loaded-by',str(ready_by)]
                 watch=dict(pass_fds=(w,),readiness=(r,ready_by))
-            return supervision.run(command,cwd=repo,env=env,deadline=cutoff,log=op/(phase+'.log'),
+            summary=supervision.run(command,cwd=repo,env=env,deadline=cutoff,log=op/(phase+'.log'),
                 receipt=op/(phase+'-supervisor.json'),max_log_bytes=8*2**20,**watch)
+            return control.phase_receipt(op,phase,summary)
         finally:
             for fd in (r,w):
                 if fd is not None:os.close(fd)
-    result=_orchestrate(cfg['journal'],profile,attempt_id=cfg['attempt_id'],mode=cfg['mode'],
-                        cell_started=cell_started,launch=launch)
+    result=None;root_error=None;export_errors=[]
+    try:
+        result=_orchestrate(cfg['journal'],profile,attempt_id=cfg['attempt_id'],mode=cfg['mode'],
+                            cell_started=cell_started,launch=launch)
+    except BaseException as error:
+        root_error=error
     from safeshift.fulltrain.ct1_development_custody import export_journal
     from safeshift.pilot.artifacts import export,verify_archive
     export_started=time.monotonic()
     cutoff=cell_started+5400 if export_deadline is None else min(export_deadline,cell_started+5400)
     export_status='PARTIAL_OR_FAILED'
+    def note(error):
+        return type(error).__name__+':'+str(error)[:500]
     try:
-        with supervision.parent_deadline(cutoff,'development_export'):
-            archive=Path(cfg['journal']).parent/(cfg['attempt_id']+'-journal.zip')
-            digest=export_journal(cfg['journal'],profile,archive)
-            publish_slot(Path(cfg['journal']).parent/'ct1-development-parent.v2.json',
-                dict(schema='ct1-development-parent-v2',archive=archive.name,archive_sha256=digest,
-                     profile_sha256=sha256(json_bytes(profile)),collection='REQUIRES_OPERATOR_TERMINAL_RECONCILIATION'))
-            # Operational capsule never enters cumulative continuation journal.
-            files=list((Path(cfg['journal']).parent/'operations'/cfg['attempt_id']).rglob('*'))
-            if len(files)>2048 or sum(p.stat().st_size for p in files if p.is_file())>128*2**20:
-                raise ValueError('DEVELOPMENT_OPERATIONAL_BOUND')
-            capsule=Path(cfg['journal']).parent/(cfg['attempt_id']+'-operations.zip')
-            export(Path(cfg['journal']).parent/'operations'/cfg['attempt_id'],capsule);verify_archive(capsule)
-            export_status='COMPLETE'
+        if root_error is None:
+            try:
+                with supervision.parent_deadline(cutoff,'development_export'):
+                    archive=safe(Path(cfg['journal']).parent,cfg['attempt_id']+'-journal.zip')
+                    digest=export_journal(cfg['journal'],profile,archive)
+                    publish_slot(Path(cfg['journal']).parent/'ct1-development-parent.v2.json',
+                        dict(schema='ct1-development-parent-v2',archive=archive.name,archive_sha256=digest,
+                             profile_sha256=sha256(json_bytes(profile)),collection='REQUIRES_OPERATOR_TERMINAL_RECONCILIATION'))
+            except BaseException as error:
+                root_error=error;export_errors.append(note(error))
+        # Diagnostics are exportable even when the journal cannot be verified.
+        # This capsule establishes no process closure, admission or model result.
+        with supervision.parent_deadline(cutoff,'development_operational_export'):
+            operation=safe(Path(cfg['journal']).parent,'operations/'+cfg['attempt_id'])
+            if not operation.is_dir():raise FileNotFoundError('DEVELOPMENT_OPERATIONAL_MISSING')
+            files=[];total=0
+            for path in operation.rglob('*'):
+                safe(operation,path.relative_to(operation).as_posix())
+                if not path.is_file() and not path.is_dir():
+                    raise ValueError('DEVELOPMENT_OPERATIONAL_NONREGULAR')
+                files.append(path);total+=path.stat().st_size if path.is_file() else 0
+                if len(files)>2048 or total>128*2**20:
+                    raise ValueError('DEVELOPMENT_OPERATIONAL_BOUND')
+            capsule=safe(Path(cfg['journal']).parent,cfg['attempt_id']+'-operations.zip')
+            export(operation,capsule);verify_archive(capsule)
+            if root_error is None:export_status='COMPLETE'
+    except BaseException as error:
+        export_errors.append(note(error))
+        if root_error is None:root_error=error
     finally:
-        with supervision.parent_deadline(min(cell_started+5400,time.monotonic()+1),'development_export_receipt'):
-            publish_slot(Path(cfg['journal']).parent/(cfg['attempt_id']+'-export-timing.json'),dict(
-                status=export_status,export_ms=round((time.monotonic()-export_started)*1000),cutoff=cutoff,
-                inclusive_cell_wall_ms=round((time.monotonic()-cell_started)*1000)))
+        try:
+            with supervision.parent_deadline(min(cell_started+5400,time.monotonic()+1),'development_export_receipt'):
+                publish_slot(safe(Path(cfg['journal']).parent,cfg['attempt_id']+'-export-timing.json'),dict(
+                    status=export_status,export_ms=round((time.monotonic()-export_started)*1000),cutoff=cutoff,
+                    inclusive_cell_wall_ms=round((time.monotonic()-cell_started)*1000),
+                    root_error=note(root_error) if root_error is not None else None,export_errors=export_errors))
+        except BaseException:
+            if root_error is None:raise
+            # Deadline/ENOSPC may also prevent this receipt; retain the first error.
+    if root_error is not None:raise root_error
     return result
 
 

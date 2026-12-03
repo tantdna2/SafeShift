@@ -205,7 +205,9 @@ class SyntheticComposition(unittest.TestCase):
             self.assertFalse((root/'admissions/001/closure.json').exists())
             if phase=='worker':
                 self.assertIn('readiness',kwargs);self.assertEqual(len(kwargs['pass_fds']),1)
-            receipt=closed();publish_slot(kwargs['receipt'],receipt);return receipt
+            from safeshift.pilot.artifacts import write
+            receipt=closed();write(kwargs['receipt'],receipt)
+            return {key:receipt[key] for key in ('status','returncode')}
         with patch.object(supervision,'run',side_effect=supervise),patch.object(live.os,'set_blocking',create=True),\
                 patch.object(supervision,'parent_deadline',side_effect=lambda *a:nullcontext()):
             live._supervise(cfg,profile,time.monotonic())
