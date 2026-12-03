@@ -5,15 +5,15 @@
     "schema": "ct1-development-release-v2",
     "source_commit": "188552ae21f8604b33895c24331a7b992c6f8c69"
   },
-  "attempt_candidate": "ct1-qualification-87b0e8733c35",
+  "attempt_candidate": "ct1-qualification-bbd899991ab3",
   "history_sha256": "5e0e7c25aa6d6d2564dfc2a24812d29caaca444e40d86974519567222d95ff1b",
   "model_calls": 0,
   "notebook": "notebooks/SafeShift_CT1_QualificationUncapped.ipynb",
-  "notebook_sha256": "5e8440743f8c3eb7faaf9cf9223abc47b97ae7d59205f14ae69f427e54ba5bd0",
+  "notebook_sha256": "f20a9e7001629f02b9405196867cacb2fc20a1dc6604ad36782c435874983458",
   "owner_amendment_sha256": "c5f97a9156c17e5116df9c2ebb8e94c2df02c10af125dd16cfdf81b7adbd5a86",
-  "plan_sha256": "cc31e9261a97e5ef394cd430530944ba0f2d303da95fa332c694f91a7e62c568",
-  "profile_binding_sha256": "55be89e6d478ed25bc13f1a9277aaf3348dcb13b60730461554572c8f1b11951",
-  "profile_sha256": "80fef7e82b17934d518161b8af8f02b092a80f3f96494161b5fa0980be03955e",
+  "plan_sha256": "4c95b355eeae1d1e17baf024c0574e6f1928718e087725c7188a8255422ebec3",
+  "profile_binding_sha256": "14238d5c761516086bc79dabaf18bf88ec34deceae73ba01fd9470af026f04b5",
+  "profile_sha256": "dc09983d0e4f1686e7ad297594444afa1f427c91e8cc80c6642e409839f12770",
   "provider_budget": {
     "aggregate_job_count_limit": null,
     "aggregate_job_count_policy": "OWNER_UNCAPPED",
@@ -26,6 +26,6 @@
   "release": "CONDITIONAL_UNAPPROVED_PENDING_INDEPENDENT_AUDIT",
   "release_pin": null,
   "schema": "ct1-qualification-uncapped-notebook-binding-v3",
-  "source_commit": "b9af8625c083f57ed2785e6dbbb433fbdd98cddc",
-  "source_files": 304
+  "source_commit": "6c540127673a49079a4b7315decad14c5f91b5ec",
+  "source_files": 305
 }
