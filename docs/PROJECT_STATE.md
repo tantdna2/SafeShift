@@ -1,5 +1,17 @@
 # SafeShift — PROJECT STATE
 
+## Chuẩn bị viết Khóa luận — 04/12/2026
+
+Owner cấp SAFESHIFT-THESIS-WRITING-SETUP: [hạ tầng report](../report/README.md),
+[so sánh4 cấu hình và chọn skill](research/THESIS_WRITING_SETUP.md).
+Giữ nguyên10 skill nghiên cứu, bổ sung1 skill LaTeX thuần hướng dẫn và lock
+mở rộng. Khung7 chương/ledgers/fixture tổng hợp chỉ phục vụ chuẩn bị viết;
+chưa có mẫu trường/chính sách AI học vụ, chưa viết lập luận chính thức.
+Build và QA theo [cơ chế MiKTeX có guard](../report/BUILD.md); trạng thái exact
+HEAD/audit/PR trong báo cáo bàn giao, chưa có quyền merge từ task này.
+CT1–CT3/E2, dữ liệu/protocol và mọi trạng thái khoa học dưới đây giữ nguyên;
+không GPU/Kaggle/inference/TEST hoặc can thiệp session đang hoạt động.
+
 ## Hiện hành — Chuẩn bị CT1–CT3 sau PR #136, 27/11/2026
 
 - **PR #136 MERGED / hậu kiểm PASS.** Merge `77d625ad6b9f1bd52c1cc3b3bdc4e60aebf3251a`

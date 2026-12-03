@@ -1,0 +1,55 @@
+% =============================================================================
+% SafeShift — Tep chu khung khoa luan toi thieu (main.tex)
+% CANH BAO:
+%   1) KHONG PHAI mau dinh dang chinh thuc cua nha truong (UNRESOLVED).
+%   2) KHONG CHUA van xuoi khoa hoc; cac tep trong chapters/ chi la placeholder.
+% =============================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+\input{format/preamble}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\large\bfseries KHUNG KHÓA LUẬN NHÁP TRUNG LẬP (CHỈ PLACEHOLDER CẤU TRÚC)\par}
+  \vspace{0.5cm}
+  {\small\color{red!70!black}
+    Cảnh báo: Không phải mẫu định dạng chính thức của nhà trường (trạng thái \texttt{UNRESOLVED}).\\
+    Không chứa văn xuôi khoa học hay kết quả xác nhận; mọi nội dung thuộc quyền làm chủ của Owner.
+  \par}
+  \vspace{2.5cm}
+  {\LARGE\bfseries SafeShift: Đánh giá và nâng cao độ tin cậy phân mức nguy cơ công nghiệp bằng mô hình thị giác--ngôn ngữ\par}
+  \vspace{1cm}
+  {\normalsize [Tiêu đề chính thức chờ Owner và GVHD chốt]\par}
+  \vfill
+  {\normalsize
+    Tác giả: [Owner] \\
+    Giảng viên hướng dẫn: [GVHD] \\
+    Trạng thái dữ liệu nguồn: \texttt{PROVISIONAL\us PRE\us FINAL\us ADMISSION}, \texttt{EXPLORATORY\us EXPOSED\us TRAIN}, \texttt{TEST\us 1250\us CLOSED}
+  \par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoftables
+\clearpage
+\listoffigures
+\clearpage
+
+\pagenumbering{arabic}
+\input{chapters/ch01}
+\input{chapters/ch02}
+\input{chapters/ch03}
+\input{chapters/ch04}
+\input{chapters/ch05}
+\input{chapters/ch06}
+\input{chapters/ch07}
+
+% Chi kich hoat bibliography khi report/references.bib co muc da xac minh trong CITATION_LEDGER.md
+% \bibliographystyle{ieeetr}
+% \bibliography{references}
+
+\end{document}
