@@ -38,7 +38,7 @@ class ReleasePreparation(unittest.TestCase):
     def test_notebooks_compile_empty_outputs_and_share_profile(self):
         profile=dict(schema='ct1-development-release-v1',release='NOT_GRANTED',source_commit='a'*40,
             plan_sha256='b'*64,source_sha256={'safeshift/__init__.py':'c'*64},images=80,slots=240,job_cap=4,job_wall_seconds=5400)
-        for mode in ('qualification','development','continuation'):
+        for mode in ('preflight','qualification','development','continuation'):
             blob=render(profile,mode);self.assertEqual(blob,render(profile,mode))
             for cell in json.loads(blob)['cells']:
                 if cell['cell_type']=='code':

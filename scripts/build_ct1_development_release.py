@@ -14,6 +14,9 @@ CHILD=PREFLIGHT_CHILD.replace('from safeshift.evaluation.ct1_e2_preparation impo
     'from safeshift.evaluation.ct1_development_release import preflight')
 
 def profile_for(repo,commit,plan_sha256):
+    import re
+    if not re.fullmatch('[0-9a-f]{40}',commit) or git(repo,'rev-parse',commit).decode().strip()!=commit:
+        raise ValueError('EXACT_SOURCE_COMMIT')
     paths=git(repo,'ls-tree','-r','--name-only',commit).decode().splitlines()
     old=json.loads(git(repo,'show',f'{commit}:configs/ct1_e2/successor_source_inventory.v2.json'))['files']
     inventory=sorted(set(old)|{p for p in paths if p.startswith(('safeshift/','scripts/')) and p.endswith('.py')})
@@ -48,8 +51,8 @@ subprocess.run([sys.executable,'-I','-B','-c',child],input=json.dumps([str(repo)
     entry="""
 from safeshift.evaluation.ct1_development_release import input_preflight, native_entrypoint
 print(json.dumps(input_preflight('/kaggle/input',profile),sort_keys=True))
-native_entrypoint(MODE,profile)
-""".replace('MODE',repr(mode))
+"""
+    if mode!='preflight':entry+='native_entrypoint('+repr(mode)+',profile)\n'
     return notebook([('intro','markdown',f'# CT1 Development80 · {mode}\nPREPARED_NOT_RUN · NOT_GRANTED. '
         'Gate source/Inputs riêng; live entry dừng trước load. Không có quyền chạy. '
         'GT giữ local. Source/plan không cần Owner sửa cell. Launcher supervisor live còn BLOCKED; không READY_FOR_OWNER_EXECUTION.\n'),
@@ -66,7 +69,7 @@ def main():
         if sha256(raw)!=digest:raise ValueError('SOURCE_CHANGED')
         dest=source/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
     (source/SOURCE_MARKER).write_bytes(json_bytes(profile))
-    for mode in ('qualification','development','continuation'):
+    for mode in ('preflight','qualification','development','continuation'):
         (a.output/f'CT1_Development80_{mode}.ipynb').write_bytes(render(profile,mode))
     (a.output/'profile.json').write_bytes(json_bytes(profile))
 
