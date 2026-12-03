@@ -179,6 +179,63 @@ class DirectCheckpointTests(unittest.TestCase):
             with ct1_direct.VerifiedCheckpoint(self.root, self.root, deadline=900):
                 self.fail('slow read admitted')
 
+    def eintr_lifecycle(self, phase, delay):
+        clock = [1.0]
+        reads = []
+        descriptors = []
+        original_open = os.open
+        session = ct1_direct.VerifiedCheckpoint(self.root, self.root,
+                    deadline=900, phase_seconds=360)
+        def opened(*args, **kwargs):
+            fd = original_open(*args, **kwargs)
+            descriptors.append(fd)
+            return fd
+        def interrupted(fd, vectors, offset):
+            if session._phase == phase:
+                reads.append((fd, offset))
+                if len(reads) == 1:
+                    clock[0] += delay
+                    raise InterruptedError('synthetic EINTR')
+            return self.preadv(fd, vectors, offset)
+        try:
+            with (patch.object(os, 'O_DIRECT', 0, create=True),
+                  patch.object(os, 'preadv', interrupted, create=True),
+                  patch.object(os, 'open', side_effect=opened),
+                  patch.object(time, 'monotonic', side_effect=lambda: clock[0]),
+                  patch.dict(sys.modules, {'torch':SimpleNamespace(bfloat16=object(),
+                    frombuffer=lambda payload, **_: SimpleNamespace(reshape=lambda shape:bytes(payload)))})):
+                with session:
+                    if phase == 'materialize':
+                        handle = session.open(self.shard)
+                        self.assertEqual(handle.get_tensor('a'), self.values['a'])
+        finally:
+            self.assertTrue(session._buffer.closed)
+            self.assertFalse(session._handles)
+            self.assertFalse(session._live)
+            self.assertTrue(descriptors)
+            for fd in descriptors:
+                with self.assertRaises(OSError): os.fstat(fd)
+            stats = session.telemetry()['io'][phase][self.shard.name]
+            self.assertEqual(stats['interrupted'], 1)
+            self.assertEqual(stats['io_seconds'], delay)
+            if delay > ct1_direct.READ_SECONDS:
+                self.assertEqual(len(reads), 1, 'expired EINTR must not retry')
+                self.assertEqual(stats['returned'], 0)
+            else:
+                self.assertEqual(len(reads), 2)
+                self.assertEqual(reads[0], reads[1], 'retry must retain the same FD and offset')
+                self.assertGreater(stats['returned'], 0)
+
+    def test_long_eintr_verify_and_materialize_denied_without_retry(self):
+        for phase in ('verify', 'materialize'):
+            with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, 'DEADLINE'):
+                self.eintr_lifecycle(phase, 31)
+
+    def test_short_eintr_verify_and_materialize_retry_within_budget(self):
+        for phase in ('verify', 'materialize'):
+            with self.subTest(phase=phase):
+                self.eintr_lifecycle(phase, 1)
+
     def test_candidate_uses_the_sealed_index_without_a_second_open(self):
         original = qwen.read
 

@@ -191,6 +191,7 @@ class VerifiedCheckpoint:
                             count = os.preadv(fd, [dest], start + filled)
                 except InterruptedError:
                     stats["interrupted"] += 1
+                    memory.check_deadline(min(self.deadline, began + READ_SECONDS))
                     continue
                 finally:
                     stats["io_seconds"] += time.monotonic() - began
