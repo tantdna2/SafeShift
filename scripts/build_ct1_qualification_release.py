@@ -11,6 +11,7 @@ from scripts.build_ct1_evidence_notebooks import notebook
 
 
 def render(profile):
+    recovering=profile.get('qualification_release_kind')=='RECOVERY_V2'
     # Hash-only source checking uses the existing import-closed isolated child.
     binding=f"import time\ncell_started=time.monotonic()\nprofile={pformat(profile)}\nseal={sha256(json_bytes(profile))!r}\n"
     discovery="""from pathlib import Path
@@ -40,18 +41,28 @@ subprocess.run([sys.executable,'-I','-B',str(repo/'scripts/run_ct1_qualification
         scope='PREPARED_CONDITIONAL / BLOCKED. Current release pin absent: do not run/upload.'
     else:
         if type(pin) is not str or not re.fullmatch('[a-f0-9]{64}',pin):raise ValueError('QUALIFICATION_RELEASE_PIN')
-        scope=f'BOUND_QUALIFICATION_ONLY_RELEASE · pin {pin[:16]}. Owner-run qualification-only authorized under the bound exact-source audit and release receipt; verify this exact notebook/source binding before use. Owner runs once, then Stop Session before collection.'
+        state='BOUND_QUALIFICATION_RECOVERY_RELEASE' if recovering else 'BOUND_QUALIFICATION_ONLY_RELEASE'
+        scope=f'{state} · pin {pin[:16]}. Owner-run qualification-only authorized under the bound exact-source audit and release receipt; verify this exact notebook/source binding before use. Owner runs once, then Stop Session before collection.'
     scope+=" One job≤5400s inclusive, first locked image, exactly3 A/D/F calls if gates pass. No development/retry/continuation/TEST authority. Same-job VM gates are pending and fail-closed before weights/calls. GT never attached.\n"
+    if recovering:
+        source_state='Source Dataset /2 is required; /1 remains historical code.' if pin is not None else 'Source Dataset /2 is planned after exact audit/Root binding; current /1 contains historical code.'
+        scope+='Recovery V2: V2 cancelled/calls UNKNOWN and V3 pre-load error remain charged 2×5400s; one new job makes 3 of 4 reserved jobs (16200s), no refund or automatic retry. '+source_state+'\n'
     return notebook([('scope','markdown','# CT1 · Qualification only\n'+scope),
                      ('binding','code',binding),('discovery','code',discovery),('sealed-launch','code',run)])
 
 
-def build(commit,asset_profile,plan_raw,output,release_raw=None):
+def build(commit,asset_profile,plan_raw,output,release_raw=None,recovery_history_raw=None):
     output=Path(output);output.mkdir(exist_ok=False)
     asset=json.loads(plan_raw);asset['source_commit']=commit;new_plan=json_bytes(asset)
     profile=profile_for(ROOT,commit,sha256(new_plan),asset_profile['envelope_sha256'])
     profile.update(qualification_release_sha256=None,qualification_scope='ONE_JOB_FIRST_IMAGE_THREE_ADF_ONLY',
                    asset_binding={k:asset_profile[k] for k in ('schema','source_commit','plan_sha256','envelope_sha256')})
+    from safeshift.fulltrain import ct1_qualification_recovery as recovery
+    if recovery_history_raw is not None:
+        history=recovery.history(json.loads(recovery_history_raw));recovery_history_raw=json_bytes(history)
+        profile.update(qualification_release_kind=recovery.KIND,
+                       qualification_recovery_history_sha256=sha256(recovery_history_raw),
+                       qualification_dataset_sources=recovery.INPUTS)
     if release_raw is not None:
         from safeshift.fulltrain.ct1_qualification_release import authority
         profile['qualification_release_sha256']=sha256(release_raw)
@@ -63,9 +74,11 @@ def build(commit,asset_profile,plan_raw,output,release_raw=None):
         dest=source/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
     (source/'qualification-plan.json').write_bytes(new_plan)
     (source/'ct1-development-source.v1.json').write_bytes(json_bytes(profile))
-    if release_raw is not None:(source/'ct1-qualification-release.v1.json').write_bytes(release_raw)
+    if recovery_history_raw is not None:(source/recovery.HISTORY).write_bytes(recovery_history_raw)
+    if release_raw is not None:(source/(recovery.MARKER if recovery_history_raw is not None else 'ct1-qualification-release.v1.json')).write_bytes(release_raw)
     (output/'profile.json').write_bytes(json_bytes(profile))
-    (output/'SafeShift_CT1_QualificationOnly.ipynb').write_bytes(render(profile))
+    name='SafeShift_CT1_QualificationRecovery.ipynb' if recovery_history_raw is not None else 'SafeShift_CT1_QualificationOnly.ipynb'
+    (output/name).write_bytes(render(profile))
     return profile
 
 
@@ -73,8 +86,10 @@ def main():
     p=ArgumentParser(description=__doc__);p.add_argument('--commit',required=True);p.add_argument('--asset-profile',type=Path,required=True)
     p.add_argument('--asset-plan',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--root-verified-release-receipt',type=Path)
+    p.add_argument('--recovery-history',type=Path)
     a=p.parse_args();build(a.commit,json.loads(a.asset_profile.read_bytes()),a.asset_plan.read_bytes(),a.output,
-        a.root_verified_release_receipt.read_bytes() if a.root_verified_release_receipt else None)
+        a.root_verified_release_receipt.read_bytes() if a.root_verified_release_receipt else None,
+        a.recovery_history.read_bytes() if a.recovery_history else None)
 
 
 if __name__=='__main__':main()

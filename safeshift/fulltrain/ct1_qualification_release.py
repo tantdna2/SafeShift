@@ -18,9 +18,14 @@ from safeshift.fulltrain import ct1_development_live as live
 from safeshift.pilot.artifacts import safe
 
 RELEASE_MARKER='ct1-qualification-release.v1.json'
+DISCOVERY_EVIDENCE_ROOT=Path('/kaggle/working')
 
 
 def authority(profile,plan_raw,receipt_raw):
+    if profile.get('qualification_release_kind') is not None:
+        from safeshift.fulltrain import ct1_qualification_recovery as recovery
+        if profile['qualification_release_kind']!=recovery.KIND:raise PermissionError('QUALIFICATION_RELEASE_KIND')
+        return recovery.authority(profile,plan_raw,receipt_raw)
     pin=profile.get('qualification_release_sha256')
     if (type(pin) is not str or not re.fullmatch('[a-f0-9]{64}',pin)
             or profile.get('qualification_scope')!='ONE_JOB_FIRST_IMAGE_THREE_ADF_ONLY'):
@@ -48,6 +53,18 @@ def authority(profile,plan_raw,receipt_raw):
                 or not re.fullmatch('[a-f0-9]{64}',row['receipt_sha256'])):
             raise PermissionError('QUALIFICATION_MISSING_EVIDENCE:'+name)
     return value,slots
+
+
+def discovery_failure(error,attempt,profile):
+    """Best-effort bounded pre-native custody; never invent a journal admission."""
+    import hashlib
+    if not DISCOVERY_EVIDENCE_ROOT.is_dir():raise ValueError('QUALIFICATION_DISCOVERY_EVIDENCE_ROOT_MISSING')
+    target=safe(DISCOVERY_EVIDENCE_ROOT,'qualification-discovery-failure-'+attempt+'.json')
+    publish_slot(target,dict(schema='ct1-qualification-discovery-failure-v1',attempt_id=attempt,
+        source_commit=profile['source_commit'],release_sha256=profile['qualification_release_sha256'],
+        phase='DISCOVERY_BEFORE_SUPERVISION',error_type=type(error).__name__,errno=getattr(error,'errno',None),
+        message_sha256=hashlib.sha256(str(error).encode()).hexdigest(),model_calls=0,
+        journal_admission='UNVERIFIED_DISCOVERY_DID_NOT_RETURN_CONFIG',provider_job_refund=False))
 
 
 def filesystem_preflight(working,scratch,operation):
@@ -102,26 +119,39 @@ def main(argv=None):
         raise PermissionError('QUALIFICATION_BLOCKED_NO_VERIFIED_RELEASE_PIN')
     from safeshift.evaluation.ct1_development_release import unique_marker,IMAGE_MARKER
     image_marker=unique_marker('/kaggle/input',IMAGE_MARKER)
-    release_marker=unique_marker('/kaggle/input',RELEASE_MARKER)
+    from safeshift.fulltrain import ct1_qualification_recovery as recovery
+    recovering=profile.get('qualification_release_kind')==recovery.KIND
+    release_marker=unique_marker('/kaggle/input',recovery.MARKER if recovering else RELEASE_MARKER)
     plan_raw=checked(read_regular(profile_path.parent/'qualification-plan.json',65536),profile['plan_sha256'])
     asset_raw=checked(read_regular(image_marker.parent/'plan.json',65536),profile['asset_binding']['plan_sha256'])
     old=json.loads(asset_raw);new=json.loads(plan_raw)
     if {k:v for k,v in old.items() if k!='source_commit'}!={k:v for k,v in new.items() if k!='source_commit'}:
         raise ValueError('QUALIFICATION_UNCHANGED_COHORT_REQUIRED')
     release,slots=authority(profile,plan_raw,read_regular(release_marker,65536))
+    if recovering:
+        history_raw=read_regular(profile_path.parent/recovery.HISTORY,65536)
+        checked(history_raw,profile['qualification_recovery_history_sha256'])
+        if json_bytes(release['prior_attempts'])!=history_raw:raise PermissionError('QUALIFICATION_RECOVERY_HISTORY_FILE')
     if a.mode=='qualification':
         live.control.deadlines(a.cell_started,time.monotonic())
-        cfg=live._discover_config(profile,a.profile,'qualification',attempt_id=release['attempt_id'],
-                                 input_binding=profile['asset_binding'],plan_raw=plan_raw)
+        try:
+            cfg=live._discover_config(profile,a.profile,'qualification',attempt_id=release['attempt_id'],
+                                     input_binding=profile['asset_binding'],plan_raw=plan_raw)
+        except Exception as error:
+            try:discovery_failure(error,release['attempt_id'],profile)
+            except Exception:pass  # Missing/full target FS must not mask the original discovery failure.
+            raise
         publish_slot(Path(cfg['journal']).parent/'qualification-admission.json',
             dict(release_sha256=profile['qualification_release_sha256'],attempt_id=release['attempt_id'],
-                 required_stop_session=True,collection_status='PENDING_OPERATOR_TERMINAL_AND_STOP_SESSION'))
+                 required_stop_session=True,collection_status='PENDING_OPERATOR_TERMINAL_AND_STOP_SESSION',
+                 provider_budget=recovery.budget() if recovering else None))
         result=live._supervise(cfg,profile,a.cell_started,launcher='scripts/run_ct1_qualification.py',export_deadline=a.cell_started+5385)
         jobs=live.measured_jobs(cfg['journal'],profile)
         if len(jobs)!=1 or jobs[0]['qualification']['consumed_calls']>3:raise ValueError('QUALIFICATION_CALL_OR_JOB_CAP')
         publish_slot(Path(cfg['journal']).parent/'qualification-status.json',
             dict(jobs=jobs,expected_calls=3,complete=jobs[0]['qualification']['measured_calls']==3,
-                 collection='NOT_COLLECTED_REQUIRES_OPERATOR_STOP_SESSION_RECEIPT',development='NOT_GRANTED'))
+                 collection='NOT_COLLECTED_REQUIRES_OPERATOR_STOP_SESSION_RECEIPT',development='NOT_GRANTED',
+                 provider_budget=recovery.budget() if recovering else None))
         return result
     cfg=json.loads(read_regular(Path(a.config),65536))
     if cfg.get('attempt_id')!=release['attempt_id']:raise PermissionError('QUALIFICATION_PHASE_IDENTITY')
