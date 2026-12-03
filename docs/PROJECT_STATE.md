@@ -16,7 +16,7 @@
   trần64 KiB trên token record hợp lệ. Candidate R3 tách slot-data512 KiB khỏi
   controller64 KiB, expanded ZIP96 MiB/nén32 MiB, thêm token-boundary roundtrip
   và bốn kiểm tra phòng thủ; chờ focused Neon R3 exact-HEAD audit.
-- Notebook successor R2 chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
+- Notebook successor R3 chuẩn bị PREPARED_NOT_RUN, source-commit/hash-bound,
   inventory253 file và config Qwen3; commit notebook tách source.
   Kiểm toàn import closure trước project import. Code/native composition/
   notebook còn chờ audit độc lập đúng HEAD. Không chạy model/ảnh/GT/TEST,

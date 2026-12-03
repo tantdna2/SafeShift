@@ -83,7 +83,7 @@ project import, rồi dùng sealed in-memory source loader, chặn module chưa 
 Notebook tự tìm checkout từ cwd/parents, không cần sửa cell/path hoặc private
 artifact. Đây là preflight chỉ đọc, không launcher Kaggle hay READY_FOR_GPU.
 
-Notebook R1 gắn source `aa3ad8b` đã được thay bằng notebook R2 ở commit riêng;
+Notebook R1/R2 giữ trong lịch sử, được thay bằng notebook R3 ở commit riêng;
 source mới nằm trong `profile.source_commit`. Inventory253 file bắt buộc được
 khóa trong implementation freeze, gồm config Qwen3 và relative import closure;
 public preflight từ chối khóa thừa, thiếu inventory, path alias và sai kiểu/hash.
