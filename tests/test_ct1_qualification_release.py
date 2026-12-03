@@ -18,7 +18,7 @@ def synthetic_authority():
                                       asset_binding={'plan_sha256':sha256(plan)})
     first=live.admit(plan,plan_sha256=sha256(plan),source_commit=SOURCE)[0]
     scope=dict(source_commit=SOURCE,plan_sha256=sha256(plan),implementation_sha256='c'*64,envelope_sha256='d'*64,
-        image_sha256=first.image_sha256,case_id=first.case_id,arms=['A','D','F'],jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification',
+        image_sha256=first.image_sha256,case_id=first.case_id,arms=['A','D','F'],jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification',no_retry=True,
         platform='PRIVATE_KAGGLE_OWNER_UI',asset_plan_sha256=sha256(plan),uploaded_asset_images=80)
     evidence={k:dict(status=v,reference='SYNTHETIC_CPU_FIXTURE_NOT_EXTERNAL_EVIDENCE',receipt_sha256='e'*64)
               for k,v in dict(rights='CLEARED_FOR_PRIVATE_KAGGLE_QUALIFICATION',exact_source_audit='PASS',
@@ -64,6 +64,10 @@ main(['--mode','qualification','--profile',sys.argv[2],'--cell-started','0'])
         proof=json.loads((op/'qualification-filesystem.json').read_bytes())
         self.assertEqual(len(proof['proofs']),2);self.assertEqual(proof['model_calls'],0)
         self.assertEqual(list(work.iterdir()),[]);self.assertEqual(list(scratch.iterdir()),[])
+        from safeshift.fulltrain.ct1_development_custody import publish_directory
+        with patch('safeshift.fulltrain.ct1_development_custody.publish_directory',side_effect=OSError(22,'SYNTHETIC_UNSUPPORTED')):
+            with self.assertRaises(OSError):qual.filesystem_preflight(work,scratch,op)
+        self.assertTrue((op/'qualification-filesystem-failure.json').exists());self.assertEqual(list(work.iterdir()),[])
 
     def test_worker_reuses_native_loader_and_captures_exactly_first_three(self):
         from safeshift.fulltrain import ct1_native,ct1_smoke,gpu_driver,supervision
@@ -96,6 +100,21 @@ main(['--mode','qualification','--profile',sys.argv[2],'--cell-started','0'])
         with patch.object(qual,'filesystem_preflight',side_effect=OSError('SYNTHETIC_FS_UNSUPPORTED')),patch.object(live,'_phase') as phase:
             with self.assertRaises(OSError):qual._phase('probe',dict(mode='qualification',journal=str(self.root/'j'),scratch=str(self.root/'s'),operation=str(self.root/'op')),{},123)
             phase.assert_not_called()
+
+    def test_export_failure_keeps_journal_and_measured_partial_timing_before_outer_cap(self):
+        from safeshift.fulltrain import supervision,ct1_development_custody
+        from tests.test_ct1_development_live import closed
+        profile,plan,_=synthetic_authority();journal=self.root/'journal';live.initialize(journal,profile,plan)
+        cfg=dict(journal=str(journal),repo=str(ROOT),scratch=str(self.root/'scratch'),attempt_id='synthetic-export',mode='qualification',profile='SYNTHETIC')
+        def run(command,**kw):
+            receipt=closed();publish_slot(kw['receipt'],receipt);return receipt
+        start=time.monotonic()
+        with patch.object(supervision,'run',side_effect=run),patch.object(supervision,'parent_deadline',side_effect=lambda *a:nullcontext()),\
+             patch.object(live.os,'set_blocking',create=True),patch.object(ct1_development_custody,'export_journal',side_effect=OSError('SYNTHETIC_EXPORT_FAILURE')):
+            with self.assertRaises(OSError):live._supervise(cfg,profile,start,export_deadline=start+5385)
+        receipt=json.loads((self.root/'synthetic-export-export-timing.json').read_bytes())
+        self.assertEqual(receipt['status'],'PARTIAL_OR_FAILED');self.assertEqual(receipt['cutoff'],start+5385)
+        self.assertGreaterEqual(receipt['export_ms'],0);self.assertTrue((journal/'admissions/001/closure.json').exists())
 
     def test_child_public_entry_single_reservation_no_repeat_or_path_swap(self):
         from safeshift.evaluation import ct1_development_release as release

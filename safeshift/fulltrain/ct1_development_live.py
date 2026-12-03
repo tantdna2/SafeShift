@@ -300,7 +300,7 @@ def _phase(phase,cfg,profile,deadline,loaded_fd=None,loaded_by=None):
                 worker_deadline=deadline,expected_input=lookup[slot.case_id,slot.arm],request_root=op/'requests'):break
 
 
-def _supervise(cfg,profile,cell_started,*,launcher='scripts/run_ct1_development.py'):
+def _supervise(cfg,profile,cell_started,*,launcher='scripts/run_ct1_development.py',export_deadline=None):
     from safeshift.fulltrain import provision, supervision
     repo=Path(cfg['repo']);scratch=Path(cfg['scratch'])
     if scratch.exists():
@@ -335,18 +335,28 @@ def _supervise(cfg,profile,cell_started,*,launcher='scripts/run_ct1_development.
                         cell_started=cell_started,launch=launch)
     from safeshift.fulltrain.ct1_development_custody import export_journal
     from safeshift.pilot.artifacts import export,verify_archive
-    with supervision.parent_deadline(cell_started+5400,'development_export'):
-        archive=Path(cfg['journal']).parent/(cfg['attempt_id']+'-journal.zip')
-        digest=export_journal(cfg['journal'],profile,archive)
-        publish_slot(Path(cfg['journal']).parent/'ct1-development-parent.v2.json',
-            dict(schema='ct1-development-parent-v2',archive=archive.name,archive_sha256=digest,
-                 profile_sha256=sha256(json_bytes(profile)),collection='REQUIRES_OPERATOR_TERMINAL_RECONCILIATION'))
-        # Operational capsule never enters cumulative continuation journal.
-        files=list((Path(cfg['journal']).parent/'operations'/cfg['attempt_id']).rglob('*'))
-        if len(files)>2048 or sum(p.stat().st_size for p in files if p.is_file())>128*2**20:
-            raise ValueError('DEVELOPMENT_OPERATIONAL_BOUND')
-        capsule=Path(cfg['journal']).parent/(cfg['attempt_id']+'-operations.zip')
-        export(Path(cfg['journal']).parent/'operations'/cfg['attempt_id'],capsule);verify_archive(capsule)
+    export_started=time.monotonic()
+    cutoff=cell_started+5400 if export_deadline is None else min(export_deadline,cell_started+5400)
+    export_status='PARTIAL_OR_FAILED'
+    try:
+        with supervision.parent_deadline(cutoff,'development_export'):
+            archive=Path(cfg['journal']).parent/(cfg['attempt_id']+'-journal.zip')
+            digest=export_journal(cfg['journal'],profile,archive)
+            publish_slot(Path(cfg['journal']).parent/'ct1-development-parent.v2.json',
+                dict(schema='ct1-development-parent-v2',archive=archive.name,archive_sha256=digest,
+                     profile_sha256=sha256(json_bytes(profile)),collection='REQUIRES_OPERATOR_TERMINAL_RECONCILIATION'))
+            # Operational capsule never enters cumulative continuation journal.
+            files=list((Path(cfg['journal']).parent/'operations'/cfg['attempt_id']).rglob('*'))
+            if len(files)>2048 or sum(p.stat().st_size for p in files if p.is_file())>128*2**20:
+                raise ValueError('DEVELOPMENT_OPERATIONAL_BOUND')
+            capsule=Path(cfg['journal']).parent/(cfg['attempt_id']+'-operations.zip')
+            export(Path(cfg['journal']).parent/'operations'/cfg['attempt_id'],capsule);verify_archive(capsule)
+            export_status='COMPLETE'
+    finally:
+        with supervision.parent_deadline(min(cell_started+5400,time.monotonic()+1),'development_export_receipt'):
+            publish_slot(Path(cfg['journal']).parent/(cfg['attempt_id']+'-export-timing.json'),dict(
+                status=export_status,export_ms=round((time.monotonic()-export_started)*1000),cutoff=cutoff,
+                inclusive_cell_wall_ms=round((time.monotonic()-cell_started)*1000)))
     return result
 
 

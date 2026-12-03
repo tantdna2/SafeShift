@@ -16,15 +16,39 @@ def examples():
     minimum=dict(schema_version=2,entities=[],observations=[],domain=dict(status='unknown',selected=None,cues=[],relevance=''),
                  assessment=dict(unassessed_people=True,unassessed_scene=True,overflow=False))
     rows=[('minimum_unknown',minimum)]
+    normal=deepcopy(lookup['OPEN_FLAME_negative'])
+    rows.append(('S1_minimal_normal_visual_witness',normal))
     for label,key in [('typical','OPEN_FLAME_positive'),('multiple_witnesses','MULTI_HIT_02_AND03'),
                       ('unknown','OPEN_FLAME_unknown'),('domain_conflict','DOMAIN_conflict')]:rows.append((label,lookup[key]))
-    for n in (6,12):
+    for n in (6,8,12):
         large=dict(schema_version=2,entities=[dict(id=i,kind='person') for i in range(1,n+1)],
             observations=[dict(id=i,subject=i,part='body',predicate='person_collapsed',state='unknown',visibility='partial',
                 region='unknown',target=None,cue=('Synthetic occluded person '+str(i)+' x y z '*30)[:160],relation_detail=None) for i in range(1,n+1)],
             domain=dict(status='unknown',selected=None,cues=[],relevance=''),
             assessment=dict(unassessed_people=True,unassessed_scene=True,overflow=True))
         rows.append((f'entity_heavy_{n}_people_near_field_bounds',large))
+        natural=deepcopy(large)
+        sentences=[
+            'The person is partly hidden by equipment, so their posture cannot be assessed reliably.',
+            'The lower body is outside the visible frame and the nearby railing obscures the torso.',
+            'Another worker overlaps the subject, preventing a clear view of their head and shoulders.',
+            'The person is distant and the surrounding pipework blocks a reliable view of the body.',
+            'The subject stands behind machinery and only a small portion of the upper body is visible.',
+        ]
+        natural['entities'][0]['kind']='scene'
+        for i,obs in enumerate(natural['observations']):
+            obs['cue']=sentences[i%len(sentences)];obs['subject']=max(2,i+1)
+        natural['domain']=deepcopy(lookup['DOMAIN_conflict']['domain'])
+        domains=['oil_chemical','power','metallurgy','coal_conveyor','tunnel']
+        natural['domain']['cues']=[dict(domain=d,entity=1,region='upper_center',visibility='partial',
+            cue='Industrial structures are partly visible, but their function is unclear from this viewpoint.') for d in domains]
+        natural['domain']['relevance']=('The visible structural context supports several competing industrial settings. '
+            'Equipment and walkways are partly obscured, so no single setting can be selected from the image alone. '
+            'The domain remains unresolved independently of any proposed hazard classification.')
+        rows.append((f'S{3 if n==6 else 4 if n==8 else 5}_natural_{n}_entities_observations_conflict',natural))
+    relation=deepcopy(lookup['PLASTIC_BAG_compound'])
+    relation['assessment']=dict(unassessed_people=True,unassessed_scene=True,overflow=True)
+    rows.append(('S6_relation_heavy_enum_packet',relation))
     return rows
 
 
@@ -43,12 +67,13 @@ def measure(snapshot):
     for label,obj in examples():
         # Production preserves tokenizer.decode's exact raw string; no serializer
         # normalizes it. Both explicit styles below are separate possible strings.
-        for style,raw in [('compact',json.dumps(obj,ensure_ascii=False,separators=(',',':')).encode()),('pretty_fixture',json_bytes(obj))]:
+        for style,raw in [('compact',json.dumps(obj,ensure_ascii=False,separators=(',',':')).encode()),
+                          ('ordinary_spaces',json.dumps(obj,ensure_ascii=False,separators=(', ',': ')).encode()),('pretty_fixture',json_bytes(obj))]:
             parsed=parse_facts(raw);valid=parsed.status=='SUCCESS'
             tokens=len(tokenizer.encode(raw.decode(),add_special_tokens=False))
             rows.append(dict(id=label,serialization=style,raw_sha256=sha256(raw),bytes=len(raw),tokens=tokens,
                 parser_status=parsed.status,error=getattr(parsed,'error',None),within_output_cap=tokens<=768,
-                within_raw_cap=len(raw)<=8192,synthetic=True,model_output=False))
+                with_one_eos_within_cap=tokens+1<=768,within_raw_cap=len(raw)<=8192,synthetic=True,model_output=False))
     return dict(status='MEASURED_TOKENIZER_CPU_ONLY',revision=REVISION,interpreter=sys.executable,
         tokenizer_files={n:sha256((snapshot/n).read_bytes()) for n in ('tokenizer.json','tokenizer_config.json','vocab.json','merges.txt')},
         transformers=transformers.__version__,torch=torch.__version__,python=sys.version,

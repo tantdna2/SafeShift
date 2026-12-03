@@ -30,6 +30,9 @@ kiểm RAM/storage/ABI/driver/CUDA/processor một ảnh ADF và atomic no-repla
 working+scratch trước load. Không standalone GPU preflight job. Scratch dưới/tmp,
 output chỉ bounded journal/operations/status, không runtime/venv/checkpoint copy.
 Worker cần probe process closure + FS proof, giữ watchdog600/ready900/export125.
+Export qualification kết thúc trước cell-start+5385s, chừa15s trước outer5400s;
+receipt export_ms/status ghi cả thành công và partial/failure khi filesystem còn
+ghi được. Driver580.178.04 vẫn fail-closed; environment failure tiêu job, không refund.
 Mỗi call raw tokens→raw durable→cleanup→bounded VRAM memory như R2.
 Final status phân biệt đủ3 measured và incomplete; collection vẫn PENDING cho tới
 Operator xác minh terminal và Stop Session receipt. Không biến CPU mock thành native.

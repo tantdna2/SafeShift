@@ -29,7 +29,7 @@ def authority(profile,plan_raw,receipt_raw):
     scope=dict(source_commit=profile['source_commit'],plan_sha256=profile['plan_sha256'],
         implementation_sha256=profile['implementation_sha256'],envelope_sha256=profile['envelope_sha256'],
         image_sha256=slots[0].image_sha256,case_id=slots[0].case_id,arms=['A','D','F'],
-        jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification',
+        jobs=1,max_calls=3,job_seconds=5400,total_campaign_jobs=4,mode='qualification',no_retry=True,
         platform='PRIVATE_KAGGLE_OWNER_UI',asset_plan_sha256=profile['asset_binding']['plan_sha256'],uploaded_asset_images=80)
     if (set(value)!={'schema','attempt_id','scope','evidence','prior_attempts'}
             or value['schema']!='ct1-qualification-release-v1' or value['scope']!=scope
@@ -55,17 +55,23 @@ def filesystem_preflight(working,scratch,operation):
     from safeshift.fulltrain.ct1_development_custody import publish_directory
     proofs=[]
     for base in (Path(working),Path(scratch)):
-        with tempfile.TemporaryDirectory(prefix='qualification-fs-',dir=base) as name:
-            root=Path(name);source=root/'source';source.mkdir()
-            with (source/'proof').open('wb') as stream:
-                stream.write(b'fsync-proof');stream.flush();__import__('os').fsync(stream.fileno())
-            target=root/'target';target.mkdir()
-            try:publish_directory(source,target)
-            except FileExistsError:pass
-            else:raise ValueError('QUALIFICATION_ATOMIC_OVERWRITE')
-            target.rmdir();publish_directory(source,target)
-            if (target/'proof').read_bytes()!=b'fsync-proof':raise ValueError('QUALIFICATION_ATOMIC_READBACK')
-            proofs.append(dict(filesystem_device=base.stat().st_dev,atomic_noreplace='PASS'))
+        try:
+            with tempfile.TemporaryDirectory(prefix='qualification-fs-',dir=base) as name:
+                root=Path(name);source=root/'source';source.mkdir()
+                with (source/'proof').open('wb') as stream:
+                    stream.write(b'fsync-proof');stream.flush();__import__('os').fsync(stream.fileno())
+                target=root/'target';target.mkdir()
+                try:publish_directory(source,target)
+                except FileExistsError:pass
+                else:raise ValueError('QUALIFICATION_ATOMIC_OVERWRITE')
+                target.rmdir();publish_directory(source,target)
+                if (target/'proof').read_bytes()!=b'fsync-proof':raise ValueError('QUALIFICATION_ATOMIC_READBACK')
+                proofs.append(dict(filesystem_device=base.stat().st_dev,atomic_noreplace='PASS'))
+        except Exception as error:
+            publish_slot(Path(operation)/'qualification-filesystem-failure.json',dict(
+                completed_proofs=proofs,status='FAILED_PRE_MODEL',error_type=type(error).__name__,
+                errno=getattr(error,'errno',None),message=str(error)[:500],model_calls=0))
+            raise
     publish_slot(Path(operation)/'qualification-filesystem.json',dict(proofs=proofs,model_calls=0))
 
 
@@ -109,7 +115,7 @@ def main(argv=None):
         publish_slot(Path(cfg['journal']).parent/'qualification-admission.json',
             dict(release_sha256=profile['qualification_release_sha256'],attempt_id=release['attempt_id'],
                  required_stop_session=True,collection_status='PENDING_OPERATOR_TERMINAL_AND_STOP_SESSION'))
-        result=live._supervise(cfg,profile,a.cell_started,launcher='scripts/run_ct1_qualification.py')
+        result=live._supervise(cfg,profile,a.cell_started,launcher='scripts/run_ct1_qualification.py',export_deadline=a.cell_started+5385)
         jobs=live.measured_jobs(cfg['journal'],profile)
         if len(jobs)!=1 or jobs[0]['qualification']['consumed_calls']>3:raise ValueError('QUALIFICATION_CALL_OR_JOB_CAP')
         publish_slot(Path(cfg['journal']).parent/'qualification-status.json',
