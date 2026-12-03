@@ -25,6 +25,7 @@ def synthetic_authority():
                   owner_run_authority='ONE_JOB_THREE_ADF_CALLS',operator_history='NO_PRIOR_CONSUMED_OR_UNKNOWN').items()}
     receipt=json_bytes(dict(schema='ct1-qualification-release-v1',attempt_id='ct1-qualification-0123456789ab',scope=scope,evidence=evidence,prior_attempts=[]))
     profile['qualification_release_sha256']=sha256(receipt)
+    profile['qualification_scope']='ONE_JOB_FIRST_IMAGE_THREE_ADF_ONLY'
     return profile,plan,receipt
 
 
@@ -35,6 +36,7 @@ class Qualification(unittest.TestCase):
     def test_synthetic_scope_and_denied_receipts(self):
         profile,plan,raw=synthetic_authority();value,slots=qual.authority(profile,plan,raw)
         self.assertEqual(len(slots),240);self.assertEqual(value['scope']['max_calls'],3)
+        self.assertEqual(live.binding(profile)['native'],'QUALIFICATION_ONLY_RELEASE_PINNED')
         for key,bad in [('max_calls',4),('jobs',2),('mode','development'),('image_sha256','f'*64),('job_seconds',5401)]:
             altered=json.loads(raw);altered['scope'][key]=bad;new=json_bytes(altered)
             with self.assertRaises(PermissionError):qual.authority({**profile,'qualification_release_sha256':sha256(new)},plan,new)

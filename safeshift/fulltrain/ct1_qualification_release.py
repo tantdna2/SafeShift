@@ -22,7 +22,8 @@ RELEASE_MARKER='ct1-qualification-release.v1.json'
 
 def authority(profile,plan_raw,receipt_raw):
     pin=profile.get('qualification_release_sha256')
-    if type(pin) is not str or not re.fullmatch('[a-f0-9]{64}',pin):
+    if (type(pin) is not str or not re.fullmatch('[a-f0-9]{64}',pin)
+            or profile.get('qualification_scope')!='ONE_JOB_FIRST_IMAGE_THREE_ADF_ONLY'):
         raise PermissionError('QUALIFICATION_BLOCKED_NO_VERIFIED_RELEASE_PIN')
     value=json.loads(checked(receipt_raw,pin))
     slots=live.admit(plan_raw,plan_sha256=profile['plan_sha256'],source_commit=profile['source_commit'])

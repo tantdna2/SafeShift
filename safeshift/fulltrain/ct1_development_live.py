@@ -21,10 +21,12 @@ ROUTE = 'CT1_DEVELOPMENT80_DIRECT_V2'
 
 
 def binding(profile):
-    return dict(schema=ROUTE, profile_sha256=sha256(json_bytes(profile)),
+    qualification=profile.get('qualification_scope')=='ONE_JOB_FIRST_IMAGE_THREE_ADF_ONLY'
+    return dict(schema='CT1_QUALIFICATION_ONLY_V1' if qualification else ROUTE, profile_sha256=sha256(json_bytes(profile)),
                 source_commit=profile['source_commit'], plan_sha256=profile['plan_sha256'],
                 implementation_sha256=profile['implementation_sha256'],
-                envelope_sha256=profile['envelope_sha256'], native='NOT_GRANTED')
+                envelope_sha256=profile['envelope_sha256'],
+                native='QUALIFICATION_ONLY_RELEASE_PINNED' if qualification and profile.get('qualification_release_sha256') else 'NOT_GRANTED')
 
 
 def initialize(root, profile, plan_raw):
