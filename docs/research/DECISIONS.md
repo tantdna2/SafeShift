@@ -1046,3 +1046,21 @@ ghi provenance là lựa chọn đặc tả để phản biện theo quyền đ�
 v1 giữ các policy chưa đủ căn cứ ở trạng thái blocked/conditional. Nghiệm
 thu subset CPU không giải quyết toàn bộ C1 và không cho phép thay GT hoặc
 suy kết luận khoa học.
+
+## DEC-20261203-OWNER-CT1-QUALIFICATION-UNCAPPED
+
+Owner trực tiếp: “sửa lại là số job là bao nhiêu cũng được”, sau báo cáo sửa
+v7 và trần4 job lịch sử. Chỉ bỏ trần tổng số job kỹ thuật qualification/recovery
+hiện hành, biểu diễn OWNER_UNCAPPED/limit=null; không hỏi lại ngân sách tổng job.
+Mỗi release vẫn đúng1 attempt mới, Owner tự chạy, <=5400s inclusive, ảnh đầu
+đã khóa, tối đa3 A/D/F calls; không automatic retry/development80/continuation/
+TEST hoặc thay science. Giữ mọi2/3/5/6/7 record, UNKNOWN/cancel/error/reservation,
+không refund/reset hay tái dùng receipt2+1. Literal4 trong quyết định02/12 và
+scorer/development lịch sử giữ nguyên trong phạm vi cũ.
+
+Nguồn nguyên văn và phạm vi ở
+[Owner amendment](OWNER_CT1_QUALIFICATION_UNCAPPED_20261203.md), route/spec mới
+[qualification V3](THESIS_CT1_QUALIFICATION_UNCAPPED_V3.md). Chỉ thị được chuyển
+qua Orca task `task_77edfe0b3f55`, dispatch `ctx_d72e1efc3611`. Phase1 chỉ chuẩn
+bị code/test/spec/conditional packet pinNULL và commit cục bộ, chờ auditor khác
+writer rồi Root binding/publication/no-run handoff; không cấp agent Run hoặc merge.
