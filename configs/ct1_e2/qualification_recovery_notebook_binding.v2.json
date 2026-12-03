@@ -5,12 +5,13 @@
     "schema": "ct1-development-release-v2",
     "source_commit": "188552ae21f8604b33895c24331a7b992c6f8c69"
   },
+  "exact_source_audit_sha256": "6a40efc0d9019ccfa94953bd2ae9021396bea6c592d6e53d83415597ac1f6738",
   "history_sha256": "75e220f76f094cbc0c5581fcba2aa2670f41a7a59bb3084f9342569f17f9a73c",
   "model_calls": 0,
   "notebook": "notebooks/SafeShift_CT1_QualificationRecovery.ipynb",
-  "notebook_sha256": "5dc3f65a282010c5305204c64a888eb12aebf40c9b6f35c246fd555d0bbf1c9e",
+  "notebook_sha256": "6ddfa571e9b31296760d39e557db8ad0cc8e4b6a4da9275bd51abeff91400cee",
   "plan_sha256": "c7213127e78ea4a1157dd47c1f8dfa3c81cf9cb2d6df95b56617c211aed4fb7c",
-  "profile_sha256": "d73360270ddf4c4faf650c513e69dae46a6c2aa4d66ee9f622551d597e43f787",
+  "profile_sha256": "2f54719ad9cd0c559ecc68461a57d3357c7e35997e301baa940c3416b5228412",
   "provider_budget": {
     "campaign_jobs_cap": 4,
     "new_provider_jobs": 1,
@@ -19,8 +20,8 @@
     "total_reserved_jobs": 3,
     "total_reserved_seconds": 16200
   },
-  "release": "CONDITIONAL_RECOVERY_AUDIT_PENDING_NO_PIN",
-  "release_pin": null,
+  "release": "BOUND_RECOVERY_PENDING_FINAL_BYTE_AUDIT",
+  "release_pin": "f55bf3bfc1b476d86c2a9598db54478bb780bb4378bc0c08788dc72b75338e03",
   "schema": "ct1-qualification-recovery-notebook-binding-v2",
   "source_commit": "a3ebc554f990eaf3ab3da70761d6086f26158701",
   "source_files": 298
