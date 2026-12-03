@@ -25,7 +25,9 @@ class SkillIntegrity(unittest.TestCase):
         r=mod.verify(self.root);self.assertEqual((r["skills"],r["files"]),(11,22))
         (self.root/"docs/research/thesis_writing_skills.lock.json").unlink()
         shutil.rmtree(self.root/".agents/skills/safeshift-latex-writing")
-        r=mod.verify(self.root);self.assertEqual((r["skills"],r["payload_bytes"]),(10,35138))
+        with self.assertRaisesRegex(ValueError, "extension lock"):
+            mod.verify(self.root)
+        r=mod.verify(self.root,legacy_only=True);self.assertEqual((r["skills"],r["payload_bytes"]),(10,35138))
 
     def test_changed_legacy_or_candidate_rejected(self):
         for name in ("safeshift-citation-management","safeshift-latex-writing"):

@@ -11,6 +11,10 @@ Build và QA theo [cơ chế MiKTeX có guard](../report/BUILD.md); trạng thá
 HEAD/audit/PR trong báo cáo bàn giao, chưa có quyền merge từ task này.
 CT1–CT3/E2, dữ liệu/protocol và mọi trạng thái khoa học dưới đây giữ nguyên;
 không GPU/Kaggle/inference/TEST hoặc can thiệp session đang hoạt động.
+Fresh-session skill smoke Codex/Antigravity đã PASS; guarded main có PDF18
+trang PASS. Fixture nhiều trang dừng đúng gate ignored longtable, còn BLOCKED;
+không cài package hoặc miễn lỗi. Các sửa audit và exact HEAD phải được kiểm
+độc lập trước nghiệm thu, PR218 giữ Draft, chưa merge.
 
 ## Hiện hành — Chuẩn bị CT1–CT3 sau PR #136, 27/11/2026
 

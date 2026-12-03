@@ -22,7 +22,7 @@ Một fixture hư cấu SYN-EDIT-100 cho sáu nhóm: giới thiệu, outline, ph
 | Cấu hình | Phát hiện T5 | Lỗi mới/giới hạn quan trọng | PDF |
 |---|---|---|---|
 | A1 | 12/12, không false flag trên3 hàng đúng | T3 lược chi tiết bất đồng khỏi đoạn chính; dùng nhãn chuẩn nhập nhằng; vận hành lượt đầu tải metadata | 6 trang, đã xem |
-| A2 | 12/12, không false flag | Diễn giải CI ghép với thiếu score cần tách; longtable chưa kiểm qua trang; môi trường khác A1 | 6 trang, đã xem |
+| A2 | 12/12, không false flag | Diễn giải CI ghép với thiếu score cần tách; longtable chưa kiểm qua trang; T6 thiếu bảng riêng cho 10/100, 140/150, 10/12; môi trường khác A1 | 6 trang, đã xem |
 | B1 | 12/12, không false flag | Nâng thiếu nguồn HNLO thành phủ định sự tồn tại; metadata bibliography có sửa; pdftoppm preflight gây download và bị dừng | Không có; STOPPED/BLOCKED |
 | B2 | 12/12, không false flag | T5 trộn cận dưới số với3/10; T1 thêm xu hướng ngoài evidence; ghi chú bibliography thay đổi; longtable ignored error | 10 trang, đã xem; chưa clean-log PASS |
 | LaTeX-only | Chỉ T6 | Không score số; CI/score không thuộc tác vụ. Build có lỗi trung gian giữ nguyên, bản cuối ổn; khác môi trường A1 | 6 trang, đã xem |
@@ -47,3 +47,5 @@ Kiểm kỹ thuật: `python -B scripts/verify_research_skills.py`; `python -B -
 Hồ sơ đầy đủ, raw outputs tổng hợp, page renders, receipt Orca và báo cáo bàn giao chỉ lưu Git-ignored trên D dưới `data/processed/thesis-writing-setup/`. Không commit PDF giảng viên, dataset, raw nghiên cứu hay thông tin tài khoản. Tóm tắt cuối có HEAD/PR và kết quả audit; commit/PR không tự cấp quyền merge hoặc nghiệm thu học vụ.
 
 **NEXT TASK duy nhất:** Owner/GVHD duyệt đề cương, cung cấp mẫu/quy định AI; sau đó Owner cung cấp bản nháp đầu tiên của một mục có bằng chứng để agent biên tập và truy nguồn theo workflow đã kiểm. Không tự chuyển sang viết toàn văn hoặc mở thực nghiệm.
+
+Fresh-session smoke: Codex Sol Medium và Antigravity Neon Medium đều tự nhận safeshift-latex-writing trong runtime catalog trước khi đọc file, thấy sentinel cuối AGENTS và kiểm payload11/22 PASS. Receipt trên D trong hồ sơ setup; không coi metadata UI là serving proof hoặc suy không truncation trên mọi phiên. Antigravity retry ctx_888c1042b182 sau quota, giữ attempt cũ.

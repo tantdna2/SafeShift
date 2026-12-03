@@ -23,6 +23,6 @@ Mọi khẳng định khoa học xuất hiện trong Khóa luận SafeShift ph�
 
 1. Cấm khẳng định CT1 đã cải thiện recall `Level01` hoặc đã chứng minh nguyên nhân hạ mức là do xung đột PPE.
 2. Cấm khẳng định CT2 "cải thiện an toàn thực tế" hoặc dùng kết quả screening TRAIN để tuyên bố cấu hình vận hành chính thức.
-3. Cấm gộp hoặc so sánh trực tiếp số đo từ `TEST 1.250` (tập đang đóng).
+3. Không có số đo mới từ `TEST 1.250` khi tập còn đóng. TRAIN đã phơi nhiễm và đánh giá xác nhận có vai trò riêng, không mặc định độc lập thống kê: hồ sơ kế thừa ghi 7 cặp exact xuyên split. Giữ full split planned, freeze thiết kế và sensitivity overlap qua custodian theo protocol/quyền trước mọi phép so xác nhận.
 4. Cấm tự nâng trạng thái dữ liệu từ `PROVISIONAL_PRE_FINAL_ADMISSION` thành kết quả Final Admission.
 5. Cấm tuyên bố kết quả PASS của fixture LaTeX tổng hợp là đạt quy chuẩn định dạng của nhà trường.

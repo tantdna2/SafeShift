@@ -7,7 +7,7 @@ Mọi SHA artifact bên dưới là **REPORTED_FROM_TRACKED_DOC**, chưa tái b�
 ## 1. Quy ước cột
 
 - **Mã số (`NumID`):** Khóa duy nhất dùng để đối chiếu khi kiểm định bản thảo.
-- **Tử số / Mẫu số:** Bắt buộc ghi rõ theo đúng support `planned` (không lấy $N=3.763$ làm mẫu số chung cho FNR, FPR hay severe miss).
+- **Tử số / Mẫu số:** Ghi riêng đúng định nghĩa: accuracy/valid coverage dùng planned; recall/FNR/FPR/severe dùng support GT tương ứng (giữ ca lỗi/thiếu); precision lớp dùng số dự đoán lớp, queue precision dùng K_used. Không lấy $N=3.763$ làm mẫu số chung. Mẫu số bằng 0 ghi UNDEFINED/N/A và lý do theo hợp đồng, không tự điền 0.
 - **Trạng thái:** Phản ánh chính xác cờ quản trị (`PROVISIONAL_PRE_FINAL_ADMISSION`, `EXPLORATORY_EXPOSED_TRAIN`, `TEST_1250_CLOSED`, `NOT_MEASURED`).
 
 ## 2. Số liệu tổng hợp hiện có — Cohort và Baseline Full-TRAIN V1
@@ -46,6 +46,17 @@ Nguồn chính: `docs/research/FULL_TRAIN_BENCHMARK_V1.md`
 | NUM-C1 | MiniCPM strict C1 | valid-label coverage 3.558/3.763 = 94,55%; Macro-F1 40,59%; BA 45,04%; U_A/U_N = 0/205; nguồn bảng sensitivity, PROVISIONAL_PRE_FINAL_ADMISSION / EXPLORATORY_EXPOSED_TRAIN |
 | NUM-SUPPORT | Support metallurgy | 9 GT Hazard và 8 GT Level01; dữ liệu lớp/miền theo benchmark hồi cứu, PROVISIONAL_PRE_FINAL_ADMISSION / EXPLORATORY_EXPOSED_TRAIN |
 
+Các dòng sau bổ sung từ đúng bảng “Tổng thể” và “Metric theo lớp” của `FULL_TRAIN_BENCHMARK_V1.md`; phần trăm được **REPORTED_FROM_TRACKED_DOC**, không suy ngược số đếm từ số đã làm tròn. Mọi dòng giữ `PROVISIONAL_PRE_FINAL_ADMISSION` / `EXPLORATORY_EXPOSED_TRAIN`; chưa tái băm artifact hay nâng thành kết quả xác nhận.
+
+| NumID | Sản phẩm | Hazard recall (TP / GT Hazard) | Hazard precision (TP / dự đoán Hazard) | Binary F1 (2PR/(P+R)) | Precision Level01 | Recall / precision Level04 strict C1 |
+|---|---|---|---|---|---|---|
+| NUM-BINARY-Q | Qwen3 Composite V1 | 711/749 = 94,93% | 711/1.154 = 61,61% | 74,72% | 163/(163+2+0+104) = 163/269 = 60,59% | N/A |
+| NUM-BINARY-I | InternVL3.5 Grammar V2 | 729/749 = 97,33% | 729/2.261 = 32,24% | 48,44% | 103/(103+1+0+141) = 103/245 = 42,04% | N/A |
+| NUM-BINARY-M | MiniCPM Normalization V1 | 477/749 = 63,68% | 477/637 = 74,88% | 68,83% | 120/(120+1+0+24) = 120/145 = 82,76% | N/A |
+| NUM-BINARY-C1 | MiniCPM strict C1 | 477/749 = 63,68% | 477/637 = 74,88% | 68,83% | 120/(120+1+0+24) = 120/145 = 82,76% | Recall 2.649/3.014 = 87,89%; precision 2.649/(147+120+5+2.649) = 2.649/2.921 = 90,69% |
+
+Tử/mẫu precision lớp và Level04 được chép/cộng từ đúng cột dự đoán trong confusion nguồn, không suy ngược từ phần trăm đã làm tròn. Phần trăm giữ cách hiển thị hai chữ số của bảng nguồn. Binary F1 dùng công thức với P/R chưa làm tròn. Sổ seed này không tự trở thành bảng kết quả toàn văn.
+
 ## 3. Số liệu tổng hợp hiện có — CT2 Screening CPU trên Full-TRAIN
 
 Nguồn chính: `docs/research/THESIS_CT123_PREPARATION.md` (§Kết quả screening TRAIN)
@@ -65,7 +76,7 @@ Nguồn chính: `docs/research/THESIS_CT123_PREPARATION.md` (§Kết quả scree
 | `NUM-CT2-06` | $M=6.372, K=376$ | Random / InternVL nhị phân / InternVL severity / MiniCPM nhị phân | 6,05 / 7,80 / 20,75 / 8,25 | 2,45 / 4,55 / 12,30 / 3,80 | Trung bình 20 seed | `PROVISIONAL_PRE_FINAL_ADMISSION` / `EXPLORATORY_EXPOSED_TRAIN` | Ch. 5.3.1 |
 | `NUM-CT2-07` | $M=6.372, K=1.133$ | Random / InternVL nhị phân / InternVL severity / MiniCPM nhị phân | 16,65 / 23 / 23 / 18,45 | 6,50 / 13 / 13 / 7,60 | Mốc đối chiếu cờ thô 1.133 ca | `PROVISIONAL_PRE_FINAL_ADMISSION` / `EXPLORATORY_EXPOSED_TRAIN` | Ch. 5.3.1 |
 
-Các tỷ lệ 61,84%, 43,46%, 85,51%, 10,74% và các residual/chênh paired là **DERIVED_FROM_SOURCE_COUNTS**, làm tròn ở đầu ra. Các giá trị trung bình seed là số ca trung bình, không phải số hồ sơ lẻ.
+Các tỷ lệ 61,84% (303/490), 43,46% (1.310/3.014), 85,51% (1.310/1.532), 10,74% (20,20/188), 61,00% (122/200), 70,87% (73/103), 58,02% (47/81) và các residual/chênh paired là **DERIVED_FROM_SOURCE_COUNTS**, làm tròn ở đầu ra. Các giá trị trung bình seed là số ca trung bình, không phải số hồ sơ lẻ.
 
 ## 4. Ô trống có kiểm soát cho các phần chưa đo
 

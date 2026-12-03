@@ -1,7 +1,7 @@
 param(
     [string]$Source = "report/fixtures/synthetic_thesis_fixture.tex",
     [string]$OutputDir = "data/processed/thesis-build/run-new",
-    [ValidateSet("xelatex", "lualatex", "pdflatex")]
+    [ValidateSet("xelatex")]
     [string]$Engine = "xelatex",
     [ValidateSet("auto", "bibtex", "none")]
     [string]$BibBackend = "auto",
@@ -16,11 +16,6 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $resolvedOut = if ([System.IO.Path]::IsPathRooted($OutputDir)) { $OutputDir } else { Join-Path $repoRoot $OutputDir }
-
-# Fail closed before creating anything if target output directory already contains files
-if ((Test-Path $resolvedOut) -and ((Get-ChildItem -Path $resolvedOut -Force | Measure-Object).Count -gt 0)) {
-    throw "Refusing to overwrite non-empty output directory: $resolvedOut"
-}
 
 $resolvedTmp = if ($ScratchDir -ne "") {
     if ([System.IO.Path]::IsPathRooted($ScratchDir)) { $ScratchDir } else { Join-Path $repoRoot $ScratchDir }

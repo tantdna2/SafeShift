@@ -12,11 +12,11 @@ Design principles:
   `Libraries/MiKTeX/App/app.cpp` `ExamineArgs` lines 192-227) on EVERY MiKTeX
   executable call (probes, offline format init, engine passes, bibtex, and
   dvipdfmx output-driver), plus `--disable-installer --disable-write18` on TeX
-  engine invocations.
+  source-processing invocations (version probes use only the common flags).
 - Isolates MiKTeX UserConfig/UserData/UserInstall/fontconfig cache, empty local
   MIKTEX_REPOSITORY barrier, TEMP/TMP/TMPDIR, aux files, full logs and PDF
   output under an allowed project scratch directory on drive D; refuses
-  existing non-empty output directories.
+  existing output directories.
 - Captures FULL stdout/stderr for every child step and audits all child/MiKTeX
   logs for maintenance, downloader, installer or `--enable-installer` events.
 - Treats `ignored error:` diagnostics as explicit `BLOCKED_IGNORED_TEX_ERROR`
@@ -31,7 +31,6 @@ import argparse
 import hashlib
 import json
 import os
-import platform
 import re
 import shutil
 import subprocess
@@ -55,14 +54,6 @@ MIKTEX_COMMON_FLAGS: tuple[str, ...] = (
 MIKTEX_ENGINE_EXTRA_FLAGS: tuple[str, ...] = (
     "--disable-installer",
     "--disable-write18",
-)
-
-MIKTEX_DVIPDFMX_DRIVER = (
-    "miktex-dvipdfmx.exe "
-    "--miktex-disable-installer "
-    "--miktex-disable-maintenance "
-    "--miktex-disable-diagnose "
-    "-q -E"
 )
 
 MIKTEX_GUARD_SOURCE_COMMIT = "10f6b6ff48447dd84b51e65356892c76bd266d9c"
@@ -136,7 +127,7 @@ def sha256_file(path: Path) -> str | None:
 
 def resolve_path(path_arg: str, base: Path) -> Path:
     p = Path(path_arg)
-    return p if p.is_absolute() else (base / p).resolve()
+    return (base / p).resolve()
 
 
 def default_allowed_output_roots(repo_root: Path = REPO_ROOT) -> list[Path]:
@@ -180,34 +171,31 @@ def validate_output_and_scratch_paths(
             errors.append(f"{label} escapes allowed project scratch roots ({roots_str}): {target}")
 
     if out_resolved.exists():
-        if not out_resolved.is_dir():
-            errors.append(f"output_dir exists and is not a directory: {out_resolved}")
-        elif any(out_resolved.iterdir()):
-            errors.append(
-                f"output_dir already exists and is non-empty (refusing overwrite to preserve evidence): {out_resolved}"
-            )
+        errors.append(f"output_dir already exists (empty or non-empty): {out_resolved}")
+    if scr_resolved != out_resolved / "_tmp":
+        errors.append("scratch_dir must be the private _tmp directory of this run")
     return errors
 
 
-def discover_tool(name: str, tex_bin: Path | None) -> Path | None:
-    exe_names = [f"{name}.exe", name] if os.name == "nt" else [name]
-    if tex_bin is not None:
-        for exe in exe_names:
-            candidate = tex_bin / exe
-            if candidate.is_file():
-                return candidate
-    env_bin = os.environ.get("SAFESHIFT_TEX_BIN")
-    if env_bin:
-        env_path = Path(env_bin)
-        for exe in exe_names:
-            candidate = env_path / exe
-            if candidate.is_file():
-                return candidate
-    for exe in exe_names:
-        found = shutil.which(exe)
-        if found:
-            return Path(found)
-    return None
+def resolve_miktex_bin(path: Path, need_bibtex: bool) -> tuple[Path, Path]:
+    if not path.is_absolute():
+        raise ValueError("MiKTeX bin must be absolute")
+    path = path.resolve()
+    if os.name == "nt" and path.drive.upper() != "D:":
+        raise ValueError("MiKTeX bin must be on drive D")
+    if re.search(r'[%!&|<>^"\r\n]', str(path)):
+        raise ValueError("Unsupported shell metacharacter in output-driver path")
+    root = infer_miktex_install_root(path / "xelatex.exe")
+    if root is None or path not in (root / "miktex/bin", root / "miktex/bin/x64"):
+        raise ValueError(f"Unrecognized MiKTeX bin layout: {path}")
+    names = ["xelatex.exe", "miktex-dvipdfmx.exe"]
+    if need_bibtex:
+        names.append("bibtex.exe")
+    for name in names:
+        candidate = path / name
+        if candidate.resolve() != candidate or not candidate.is_file():
+            raise ValueError(f"Missing or redirected MiKTeX binary: {candidate}")
+    return path, root
 
 
 def infer_miktex_install_root(engine_path: Path) -> Path | None:
@@ -271,8 +259,11 @@ def build_engine_command(
         f"-aux-directory={aux_dir}",
         f"-output-directory={output_dir}",
     ]
-    if engine_name == "xelatex":
-        cmd.append(f"-output-driver={MIKTEX_DVIPDFMX_DRIVER}")
+    if engine_name != "xelatex":
+        raise ValueError("Only XeLaTeX is supported")
+    driver = engine_path.with_name("miktex-dvipdfmx.exe").as_posix()
+    driver_command = subprocess.list2cmdline([driver, *MIKTEX_COMMON_FLAGS, "-q", "-E"])
+    cmd.append(f"-output-driver={driver_command}")
     cmd.append(source_tex.name)
     return cmd
 
@@ -340,7 +331,7 @@ def make_isolated_env(
     miktex_install_root: Path,
     source_dir: Path,
     report_dir: Path,
-    tex_bin: Path | None,
+    tex_bin: Path,
 ) -> dict[str, str]:
     env = os.environ.copy()
     tmp_str = str(sandbox_paths["tmp"])
@@ -362,39 +353,10 @@ def make_isolated_env(
     env["XDG_CACHE_HOME"] = str(sandbox_paths["fontcache"])
 
     sep = ";" if os.name == "nt" else ":"
-    env["BIBINPUTS"] = f"{source_dir}{sep}{report_dir}{sep}" + env.get("BIBINPUTS", "")
-    env["TEXINPUTS"] = f"{source_dir}{sep}{report_dir}{sep}" + env.get("TEXINPUTS", "")
-    if tex_bin is not None:
-        env["PATH"] = f"{tex_bin}{sep}" + env.get("PATH", "")
+    env["BIBINPUTS"] = f"{source_dir}{sep}{report_dir}{sep}"
+    env["TEXINPUTS"] = f"{source_dir}{sep}{report_dir}{sep}"
+    env["PATH"] = str(tex_bin)
     return env
-
-
-def probe_miktex_toolchain(
-    engine_path: Path,
-    env: dict[str, str],
-    logs_dir: Path,
-) -> tuple[str, str, dict[str, Any]]:
-    """Verify MiKTeX toolchain using guarded triple-flag probe; fail closed otherwise."""
-    if infer_miktex_install_root(engine_path) is None:
-        return (
-            "unknown",
-            "NOT_MIKTEX_LAYOUT",
-            {
-                "step": "probe_toolchain",
-                "command": [],
-                "returncode": -1,
-                "error": "Engine binary is not inside a recognized MiKTeX installation layout; refusing unguarded probe.",
-            },
-        )
-    cmd = build_miktex_probe_command(engine_path)
-    step = run_step("probe_engine_version", cmd, cwd=logs_dir, env=env, logs_dir=logs_dir, timeout=30)
-    stdout_text = Path(step["stdout_log"]).read_text(encoding="utf-8", errors="replace")
-    stderr_text = Path(step["stderr_log"]).read_text(encoding="utf-8", errors="replace")
-    combined = stdout_text + "\n" + stderr_text
-    first_line = next((ln.strip() for ln in combined.splitlines() if ln.strip()), "")
-    if step["returncode"] == 0 and "miktex" in combined.lower():
-        return ("miktex", first_line, step)
-    return ("unknown", first_line, step)
 
 
 def run_step(
@@ -407,33 +369,31 @@ def run_step(
 ) -> dict[str, Any]:
     logs_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.monotonic()
-    proc = subprocess.run(
-        cmd,
-        cwd=str(cwd),
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-    )
-    elapsed = round(time.monotonic() - t0, 3)
     stdout_path = logs_dir / f"{label}.stdout.log"
     stderr_path = logs_dir / f"{label}.stderr.log"
-    stdout_path.write_text(proc.stdout or "", encoding="utf-8")
-    stderr_path.write_text(proc.stderr or "", encoding="utf-8")
+    error = None
+    with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
+        try:
+            proc = subprocess.run(cmd, cwd=str(cwd), env=env, stdout=stdout,
+                                  stderr=stderr, timeout=timeout)
+            returncode = proc.returncode
+        except (subprocess.SubprocessError, OSError, ValueError) as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            returncode = -1
+    elapsed = round(time.monotonic() - t0, 3)
     return {
         "step": label,
         "command": cmd,
         "cwd": str(cwd),
-        "returncode": proc.returncode,
+        "returncode": returncode,
+        "error": error,
         "elapsed_seconds": elapsed,
         "stdout_log": str(stdout_path),
         "stdout_sha256": sha256_file(stdout_path),
-        "stdout_line_count": len((proc.stdout or "").splitlines()),
+        "stdout_line_count": len(stdout_path.read_bytes().splitlines()),
         "stderr_log": str(stderr_path),
         "stderr_sha256": sha256_file(stderr_path),
-        "stderr_line_count": len((proc.stderr or "").splitlines()),
+        "stderr_line_count": len(stderr_path.read_bytes().splitlines()),
     }
 
 
@@ -453,13 +413,13 @@ def analyze_tex_log(log_path: Path) -> dict[str, Any]:
     undefined_cites = [ln for ln in lines if "Citation `" in ln and "undefined" in ln]
     missing_chars = [ln for ln in lines if "Missing character:" in ln]
     overfull_hbox = [ln for ln in lines if "Overfull \\hbox" in ln]
-    rerun_warnings = [ln for ln in lines if "Rerun to get" in ln]
+    rerun_warnings = [ln for ln in lines if re.search(r"\b(?:rerun (?:to get|LaTeX)|(?:please|must) (?:\(re\)run|rerun))\b", ln, re.I)]
     c_style_err = re.compile(r"^.+:\d+:\s+.+")
-    ignored_errors = [ln for ln in lines if ": ignored error:" in ln]
+    ignored_errors = [ln for ln in lines if "ignored error:" in ln.lower()]
     fatal_errors = [
         ln
         for ln in lines
-        if ": ignored error:" not in ln
+        if "ignored error:" not in ln.lower()
         and (
             "Fatal error occurred" in ln
             or ln.startswith("! ")
@@ -675,7 +635,7 @@ def evaluate_technical_build_status(
     """
     hard_failures: list[str] = []
     if not overall_ok:
-        hard_failures.append("one or more child steps exited non-zero")
+        hard_failures.append("guarded step sequence did not complete")
     if not pdf_exists:
         hard_failures.append("output PDF was not created")
     if log_summary.get("fatal_error_count", 1) != 0:
@@ -684,6 +644,8 @@ def evaluate_technical_build_status(
         hard_failures.append(f"undefined_reference_count={log_summary.get('undefined_reference_count')}")
     if log_summary.get("undefined_citation_count", 1) != 0:
         hard_failures.append(f"undefined_citation_count={log_summary.get('undefined_citation_count')}")
+    if log_summary.get("rerun_warning_count", 0):
+        hard_failures.append("final pass requested a rerun")
     if log_summary.get("missing_character_count", 1) != 0:
         hard_failures.append(f"missing_character_count={log_summary.get('missing_character_count')}")
     if (not allow_overfull) and log_summary.get("overfull_hbox_count", 1) != 0:
@@ -705,7 +667,7 @@ def evaluate_technical_build_status(
     return ("TECH_BUILD_PASS", [])
 
 
-def evaluate_automated_qa_status(qa_summary: dict[str, Any] | None) -> tuple[str, list[str]]:
+def evaluate_automated_qa_status(qa_summary: dict[str, Any] | None, required_probes=CORE_VIETNAMESE_PROBES) -> tuple[str, list[str]]:
     """Gate automated PyMuPDF QA results (font embedding, rendering, Vietnamese text, crossrefs)."""
     if qa_summary is None:
         return ("NOT_REQUESTED", [])
@@ -731,7 +693,9 @@ def evaluate_automated_qa_status(qa_summary: dict[str, Any] | None) -> tuple[str
         failures.append("unresolved '??' or '[?]' found in extracted text")
 
     probe_hits = qa_summary.get("vietnamese_probe_hits") or {}
-    missing_probes = [k for k, v in probe_hits.items() if not v]
+    missing_probes = [key for key in required_probes if probe_hits.get(key) is not True]
+    if set(probe_hits) != set(required_probes):
+        failures.append("Vietnamese probes do not match the required key set")
     if missing_probes:
         failures.append(f"missing Vietnamese probes in extracted text: {missing_probes}")
 
@@ -757,16 +721,23 @@ def evaluate_final_status(
     return ("BUILD_PASS", True)
 
 
+def source_manifest(report_dir: Path) -> dict[str, str | None]:
+    # Hash the complete local report input set, including both build entrypoints.
+    return {p.relative_to(report_dir).as_posix(): sha256_file(p)
+            for p in sorted(report_dir.rglob("*"))
+            if p.is_file() and p.suffix.lower() in {".tex", ".bib", ".py", ".ps1", ".sty", ".cls", ".bst"}}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="SafeShift guarded LaTeX build & PyMuPDF PDF QA runner (fail-closed, D-isolated)."
     )
     parser.add_argument("--source", default=str(DEFAULT_SOURCE), help="Path to main .tex file (repo-relative or absolute).")
     parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR), help="New, empty Git-ignored output directory under project data/processed on D.")
-    parser.add_argument("--engine", default="xelatex", choices=["xelatex", "lualatex", "pdflatex"], help="TeX engine (default: xelatex).")
+    parser.add_argument("--engine", default="xelatex", choices=["xelatex"], help="TeX engine (default: xelatex).")
     parser.add_argument("--bib-backend", default="auto", choices=["auto", "bibtex", "none"], help="Bibliography backend.")
-    parser.add_argument("--tex-bin", default=None, help="Directory containing TeX binaries (optional; auto-discovered if omitted).")
-    parser.add_argument("--scratch-dir", default=None, help="Override TEMP/TMP/TMPDIR directory (defaults to <output-dir>/_tmp).")
+    parser.add_argument("--tex-bin", default=None, help="Directory containing TeX binaries (or set SAFESHIFT_TEX_BIN).")
+    parser.add_argument("--scratch-dir", default=None, help="Private TEMP/TMP/TMPDIR directory (must equal <output-dir>/_tmp).")
     parser.add_argument("--dpi", type=int, default=150, help="PNG render DPI for full-page PyMuPDF QA.")
     parser.add_argument("--qa", action="store_true", help="Run automated PyMuPDF font, text extraction and full-page PNG QA (gates final status).")
     parser.add_argument("--require-full-vi-probes", action="store_true", help="Require full synthetic Vietnamese diacritic + bibliography probes in QA.")
@@ -774,8 +745,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     source_tex = resolve_path(args.source, REPO_ROOT)
-    if not source_tex.is_file():
-        print(f"ERROR: source .tex file not found: {source_tex}", file=sys.stderr)
+    report_dir = (REPO_ROOT / "report").resolve()
+    if (not source_tex.is_file() or source_tex.suffix != ".tex" or not is_path_within(source_tex, report_dir)
+            or (os.name == "nt" and source_tex.drive.upper() != "D:")):
+        print(f"ERROR: expected a trusted report .tex file on D: {source_tex}", file=sys.stderr)
         return 2
 
     output_dir = resolve_path(args.output_dir, REPO_ROOT)
@@ -787,19 +760,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ERROR: {err}", file=sys.stderr)
         return 4
 
-    tex_bin = Path(args.tex_bin).resolve() if args.tex_bin else None
-    engine_path = discover_tool(args.engine, tex_bin)
-    if engine_path is None:
-        print(f"ERROR: TeX engine '{args.engine}' not found. Pass --tex-bin or set SAFESHIFT_TEX_BIN.", file=sys.stderr)
+    try:
+        tex_bin, miktex_install_root = resolve_miktex_bin(
+            Path(args.tex_bin or os.environ.get("SAFESHIFT_TEX_BIN", "")), args.bib_backend != "none")
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 3
-
-    miktex_install_root = infer_miktex_install_root(engine_path)
-    if miktex_install_root is None:
-        print(
-            f"ERROR: Fail-closed — '{engine_path}' is not in a recognized MiKTeX layout; refusing unguarded execution.",
-            file=sys.stderr,
-        )
-        return 5
+    engine_path = tex_bin / "xelatex.exe"
+    bibtex_path = tex_bin / "bibtex.exe"
 
     # Best-effort heuristic snapshot of two known MiKTeX C-drive dirs BEFORE subprocesses
     c_dirs_to_watch: list[Path] = []
@@ -815,85 +783,73 @@ def main(argv: list[str] | None = None) -> int:
     # Create fresh D-drive output/aux/logs/sandbox
     aux_dir = output_dir / "aux"
     logs_dir = output_dir / "logs"
-    output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        output_dir.mkdir(parents=True, exist_ok=False)
+        scratch_tmp.mkdir(exist_ok=False)
+    except OSError as exc:
+        print(f"ERROR: could not claim private run directories: {exc}", file=sys.stderr)
+        return 4
     aux_dir.mkdir(parents=True, exist_ok=True)
     logs_dir.mkdir(parents=True, exist_ok=True)
     sandbox_paths = prepare_miktex_d_sandbox(output_dir, scratch_tmp, miktex_install_root)
 
-    report_dir = (REPO_ROOT / "report").resolve()
     env = make_isolated_env(sandbox_paths, miktex_install_root, source_tex.parent, report_dir, tex_bin)
-
+    source_before = source_manifest(report_dir)
     steps: list[dict[str, Any]] = []
-    toolchain, engine_version, probe_step = probe_miktex_toolchain(engine_path, env, logs_dir)
-    steps.append(probe_step)
-    if toolchain != "miktex":
-        print("ERROR: Fail-closed — guarded MiKTeX probe failed.", file=sys.stderr)
-        return 5
-
-    overall_ok = True
     job_name = source_tex.stem
     aux_file = aux_dir / f"{job_name}.aux"
     log_file = aux_dir / f"{job_name}.log"
     blg_file = aux_dir / f"{job_name}.blg"
     pdf_file = output_dir / f"{job_name}.pdf"
+    fmt_dir = sandbox_paths["fmt_dir"]
 
-    # Guarded BibTeX version probe (only if bib_backend != none and bibtex exists)
+    def checked(label, command, cwd, tex_log=None, bib_log=None, timeout=180):
+        step = run_step(label, command, cwd, env, logs_dir, timeout)
+        steps.append(step)
+        archived = None
+        if tex_log is not None and tex_log.is_file():
+            archived = output_dir / "tex-logs" / f"{label}.log"
+            archived.parent.mkdir(exist_ok=True)
+            shutil.copyfile(tex_log, archived)
+        app_logs = output_dir / "app-logs" / label
+        shutil.copytree(sandbox_paths["miktex_log_dir"], app_logs)
+        audit = scan_child_logs_for_violations(logs_dir, app_logs, archived, bib_log)
+        step["audit"] = audit
+        inspected = [Path(step["stdout_log"]), Path(step["stderr_log"])]
+        if archived:
+            inspected.append(archived)
+        step["ignored_error_files"] = [str(path) for path in inspected if
+            "ignored error:" in path.read_text(encoding="utf-8", errors="replace").lower()]
+        return (step["returncode"] == 0 and audit["violation_count"] == 0
+                and not step["ignored_error_files"] and (tex_log is None or archived is not None))
+
+    def probe(label, binary, marker):
+        ok = checked(label, build_miktex_probe_command(binary), logs_dir, timeout=30)
+        lines = Path(steps[-1]["stdout_log"]).read_text(encoding="utf-8", errors="replace").splitlines()
+        version = next((line for line in lines if line.strip()), "UNKNOWN")
+        return ok and marker in version.lower(), version
+
+    overall_ok, engine_version = probe("probe_engine_version", engine_path, "miktex-xetex")
+    toolchain = "miktex" if overall_ok else "unknown"
     bibtex_version = "NOT_INVOKED"
-    bibtex_path = discover_tool("bibtex", tex_bin) if args.bib_backend != "none" else None
-    if bibtex_path is not None:
-        bib_probe = run_step(
-            "probe_bibtex_version",
-            build_miktex_probe_command(bibtex_path),
-            cwd=logs_dir,
-            env=env,
-            logs_dir=logs_dir,
-            timeout=30,
-        )
-        steps.append(bib_probe)
-        bib_out = Path(bib_probe["stdout_log"]).read_text(encoding="utf-8", errors="replace")
-        bibtex_version = next((ln.strip() for ln in bib_out.splitlines() if ln.strip()), "UNKNOWN")
-        overall_ok = overall_ok and (bib_probe["returncode"] == 0)
-
-    # Step 0: Build xelatex.fmt directly offline with ALL guards so xelatex never spawns miktex-makefmt
-    if overall_ok and args.engine == "xelatex":
-        fmt_cmd = build_miktex_init_fmt_command(engine_path, "xelatex", "xelatex.ini", sandbox_paths["fmt_dir"])
-        s0 = run_step("init_xelatex_fmt_offline", fmt_cmd, cwd=sandbox_paths["tmp"], env=env, logs_dir=logs_dir, timeout=180)
-        steps.append(s0)
-        overall_ok = overall_ok and (s0["returncode"] == 0) and (sandbox_paths["fmt_dir"] / "xelatex.fmt").is_file()
-
-    engine_cmd = build_engine_command(engine_path, source_tex, aux_dir, output_dir, toolchain, args.engine)
-
-    # Pass 1
+    if overall_ok and args.bib_backend != "none":
+        overall_ok, bibtex_version = probe("probe_bibtex_version", bibtex_path, "miktex-bibtex")
     if overall_ok:
-        s1 = run_step("engine_pass_1", engine_cmd, cwd=source_tex.parent, env=env, logs_dir=logs_dir)
-        steps.append(s1)
-        overall_ok = overall_ok and (s1["returncode"] == 0)
+        fmt_cmd = build_miktex_init_fmt_command(engine_path, "xelatex", "xelatex.ini", fmt_dir)
+        overall_ok = checked("init_xelatex_fmt_offline", fmt_cmd, scratch_tmp, fmt_dir / "xelatex.log")
+        overall_ok = overall_ok and (fmt_dir / "xelatex.fmt").is_file()
 
-    # Bibliography pass
     ran_bibtex = False
-    if overall_ok and args.bib_backend in ("auto", "bibtex"):
-        need_bib = (args.bib_backend == "bibtex") or aux_requests_bibtex(aux_file)
-        if need_bib:
-            if bibtex_path is None:
-                steps.append({"step": "bibtex", "returncode": 127, "error": "bibtex binary not found"})
-                overall_ok = False
-            else:
-                bib_cmd = build_bibtex_command(bibtex_path, job_name, toolchain)
-                sb = run_step("bibtex", bib_cmd, cwd=aux_dir, env=env, logs_dir=logs_dir)
-                steps.append(sb)
+    for number in range(1, 4):
+        if not overall_ok:
+            break
+        engine_cmd = build_engine_command(engine_path, source_tex, aux_dir, output_dir, toolchain)
+        overall_ok = checked(f"engine_pass_{number}", engine_cmd, source_tex.parent, log_file)
+        if number == 1 and overall_ok and args.bib_backend != "none":
+            if args.bib_backend == "bibtex" or aux_requests_bibtex(aux_file):
                 ran_bibtex = True
-                overall_ok = overall_ok and (sb["returncode"] == 0)
-
-    # Pass 2 & Pass 3
-    if overall_ok:
-        s2 = run_step("engine_pass_2", engine_cmd, cwd=source_tex.parent, env=env, logs_dir=logs_dir)
-        steps.append(s2)
-        overall_ok = overall_ok and (s2["returncode"] == 0)
-
-    if overall_ok:
-        s3 = run_step("engine_pass_3", engine_cmd, cwd=source_tex.parent, env=env, logs_dir=logs_dir)
-        steps.append(s3)
-        overall_ok = overall_ok and (s3["returncode"] == 0)
+                overall_ok = checked("bibtex", build_bibtex_command(bibtex_path, job_name, toolchain),
+                                     aux_dir, bib_log=blg_file)
 
     c_after = [snapshot_directory_latest_mtime(p) for p in c_dirs_to_watch]
     c_watch = [
@@ -919,7 +875,12 @@ def main(argv: list[str] | None = None) -> int:
 
     use_full_probes = args.require_full_vi_probes or ("synthetic_thesis_fixture" in source_tex.name)
     required_probes = FULL_FIXTURE_VIETNAMESE_PROBES if use_full_probes else CORE_VIETNAMESE_PROBES
-    qa_summary = run_pymupdf_qa(pdf_file, output_dir, args.dpi, required_probes) if args.qa else None
+    qa_summary = None
+    if args.qa:
+        try:
+            qa_summary = run_pymupdf_qa(pdf_file, output_dir, args.dpi, required_probes)
+        except (OSError, RuntimeError, ValueError) as exc:
+            qa_summary = {"pdf_exists": pdf_file.is_file(), "error": str(exc)}
 
     tech_status, tech_reasons = evaluate_technical_build_status(
         overall_ok=overall_ok,
@@ -929,11 +890,19 @@ def main(argv: list[str] | None = None) -> int:
         c_watch_unchanged=c_watch_all_unchanged,
         allow_overfull=args.allow_overfull,
     )
-    qa_status, qa_failures = evaluate_automated_qa_status(qa_summary)
+    if any(step["ignored_error_files"] for step in steps) and not any(
+            step["returncode"] or step["audit"]["violation_count"] for step in steps) and c_watch_all_unchanged:
+        tech_status = "BLOCKED_IGNORED_TEX_ERROR"
+        tech_reasons = ["Stopped on ignored error; see step log paths"]
+    source_after = source_manifest(report_dir)
+    if source_after != source_before:
+        tech_status = "TECH_BUILD_FAIL"
+        tech_reasons.append("project source manifest changed during run")
+    qa_status, qa_failures = evaluate_automated_qa_status(qa_summary, required_probes)
     final_status, final_ok = evaluate_final_status(tech_status, qa_status, qa_requested=args.qa)
 
     receipt = {
-        "schema_version": "safeshift.latex_build_receipt.v3",
+        "schema_version": "safeshift.latex_build_receipt.v4",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "status": final_status,
         "technical_build_status": tech_status,
@@ -949,6 +918,9 @@ def main(argv: list[str] | None = None) -> int:
         "guard_source_commit": MIKTEX_GUARD_SOURCE_COMMIT,
         "guard_source_reference": MIKTEX_GUARD_SOURCE_REF,
         "source_tex": str(source_tex),
+        "source_manifest_before": source_before,
+        "source_manifest_after": source_after,
+        "format_sha256": sha256_file(fmt_dir / "xelatex.fmt"),
         "source_sha256": sha256_file(source_tex),
         "output_dir": str(output_dir),
         "aux_dir": str(aux_dir),
@@ -965,7 +937,7 @@ def main(argv: list[str] | None = None) -> int:
         "safeguards": {
             "miktex_common_flags_all_calls": list(MIKTEX_COMMON_FLAGS),
             "miktex_engine_extra_flags": list(MIKTEX_ENGINE_EXTRA_FLAGS),
-            "xelatex_output_driver": MIKTEX_DVIPDFMX_DRIVER if args.engine == "xelatex" else None,
+            "xelatex_output_driver": str(tex_bin / "miktex-dvipdfmx.exe"),
             "fail_closed_unknown_toolchain": True,
             "refuse_nonempty_output_dir": True,
             "no_poppler_wrappers_used": True,
@@ -973,6 +945,7 @@ def main(argv: list[str] | None = None) -> int:
             "isolated_d_roots": {k: str(v) for k, v in sandbox_paths.items()},
         },
         "env_pinned": {
+            "PATH": env["PATH"],
             "TEMP": env["TEMP"],
             "TMP": env["TMP"],
             "TMPDIR": env["TMPDIR"],
@@ -990,7 +963,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "tool_versions": {
             "python": sys.version.split()[0],
-            "platform": platform.platform(),
+            "platform": sys.platform,
             "engine": engine_version,
             "bibtex": bibtex_version,
             "qa_backend": "PyMuPDF (fitz)" if args.qa else "NOT_RUN",

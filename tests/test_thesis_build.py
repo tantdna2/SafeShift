@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import subprocess
+from unittest.mock import patch
 import os
 import re
 import tempfile
@@ -138,6 +141,11 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
         self.assertEqual(len(driver_args), 1)
         for flag in EXPECTED_COMMON_FLAGS:
             self.assertIn(flag, driver_args[0])
+        spaced_bin = (REPO_ROOT / "bin with spaces").resolve()
+        quoted = self.mod.build_engine_command(
+            spaced_bin / "xelatex.exe", Path("main.tex"), Path("aux"), Path("out"), "miktex")
+        self.assertIn(f'-output-driver="{spaced_bin.as_posix()}/miktex-dvipdfmx.exe" ', quoted[-2])
+
 
     def test_bibtex_command_carries_all_three_common_flags_and_disable_installer(self) -> None:
         cmd = self.mod.build_bibtex_command(Path("bibtex.exe"), "job", toolchain="miktex")
@@ -151,14 +159,6 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             self.mod.build_bibtex_command(Path("bibtex"), "job", toolchain="unknown")
-
-        with tempfile.TemporaryDirectory() as td:
-            fake_bin = Path(td) / "xelatex.exe"
-            fake_bin.write_text("", encoding="utf-8")
-            toolchain, info, step = self.mod.probe_miktex_toolchain(fake_bin, os.environ.copy(), Path(td))
-            self.assertEqual(toolchain, "unknown")
-            self.assertEqual(info, "NOT_MIKTEX_LAYOUT")
-            self.assertEqual(step["command"], [])
 
         src = BUILD_SCRIPT.read_text(encoding="utf-8")
         self.assertNotIn('[str(engine_path), "--version"]', src)
@@ -213,8 +213,9 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
             (fake_install / "fonts" / "opentype").mkdir(parents=True)
             sandbox = self.mod.prepare_miktex_d_sandbox(out_dir, tmp_dir, fake_install)
             env = self.mod.make_isolated_env(
-                sandbox, fake_install, Path("report/fixtures"), Path("report"), tex_bin=None
+                sandbox, fake_install, Path("report/fixtures"), Path("report"), tex_bin=base / "bin"
             )
+            self.assertEqual(env["PATH"], str(base / "bin"))
             self.assertEqual(env["TEMP"], str(tmp_dir))
             self.assertEqual(env["TMP"], str(tmp_dir))
             self.assertEqual(env["TMPDIR"], str(tmp_dir))
@@ -276,6 +277,130 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
         self.assertEqual(final_st, "BLOCKED_IGNORED_TEX_ERROR")
         self.assertFalse(ok)
 
+    def test_bin_never_falls_back_to_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary_dir = root / "miktex/bin/x64"
+            binary_dir.mkdir(parents=True)
+            (root / "tex").mkdir()
+            for name in ("xelatex.exe", "miktex-dvipdfmx.exe"):
+                (binary_dir / name).touch()
+            (root / "bibtex.exe").touch()
+            with patch.dict(os.environ, PATH=str(root), SAFESHIFT_TEX_BIN=str(root)):
+                with self.assertRaisesRegex(ValueError, "bibtex.exe"):
+                    self.mod.resolve_miktex_bin(binary_dir, True)
+            if os.name == "nt":
+                with self.assertRaisesRegex(ValueError, "drive D"):
+                    self.mod.resolve_miktex_bin(Path("C:/outside"), False)
+
+    def test_unsupported_engines_rejected_before_subprocess(self):
+        for engine in ("pdflatex", "lualatex"):
+            with self.assertRaises(SystemExit), patch.object(subprocess, "run") as run:
+                self.mod.main(["--engine", engine])
+            run.assert_not_called()
+
+    def test_existing_empty_output_and_shared_tmp_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            existing = root / "empty"
+            existing.mkdir()
+            self.assertTrue(self.mod.validate_output_and_scratch_paths(existing, existing / "_tmp", [root]))
+            self.assertTrue(self.mod.validate_output_and_scratch_paths(root / "new", existing, [root]))
+
+    def test_output_claim_lost_after_preflight(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "run"
+            original_mkdir = Path.mkdir
+
+            def mkdir_with_race(path, *args, **kwargs):
+                if path == out:
+                    original_mkdir(path)
+                    (path / "evidence").write_bytes(b"original")
+                return original_mkdir(path, *args, **kwargs)
+
+            with (patch.object(self.mod, "default_allowed_output_roots", return_value=[root]),
+                  patch.object(self.mod, "resolve_miktex_bin", return_value=(root, root)),
+                  patch.object(Path, "mkdir", mkdir_with_race),
+                  patch.object(subprocess, "run") as run):
+                self.assertEqual(self.mod.main(["--output-dir", str(out)]), 4)
+                run.assert_not_called()
+            self.assertEqual(list(out.iterdir()), [out / "evidence"])
+            self.assertEqual((out / "evidence").read_bytes(), b"original")
+
+    def test_source_outside_report_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = Path(tmp) / "outside.tex"
+            outside.write_text("fixture")
+            with patch.object(subprocess, "run") as run:
+                self.assertEqual(self.mod.main(["--source", str(outside)]), 2)
+                run.assert_not_called()
+
+    def test_synthetic_guarded_sequence(self):
+        for scenario, terminal in [
+            ("timeout", "probe_engine_version"), ("launch", "probe_engine_version"),
+            ("format", "init_xelatex_fmt_offline"), ("early", "engine_pass_1"),
+            ("violation", "engine_pass_1"), ("final rerun", "engine_pass_3"),
+            ("changed source", "engine_pass_3"), ("clean", "engine_pass_3"),
+        ]:
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                report = root / "report"
+                report.mkdir()
+                source = report / "entry.tex"
+                source.write_text("fixture")
+                out = root / "data/processed/run"
+                binary = root / "miktex/bin/x64"
+                binary.mkdir(parents=True)
+                (root / "tex").mkdir()
+                for name in ("xelatex.exe", "miktex-dvipdfmx.exe"):
+                    (binary / name).touch()
+
+                def simulate(command, *, cwd, stdout, stderr, **kwargs):
+                    label = Path(stdout.name).name.split(".")[0]
+                    if label == "probe_engine_version":
+                        stdout.write(b"MiKTeX-XeTeX mock")
+                        stderr.write(b"captured stderr")
+                        if scenario == "timeout":
+                            raise subprocess.TimeoutExpired(command, 30)
+                        if scenario == "launch":
+                            raise OSError("process creation failed")
+                    elif label.startswith("init_"):
+                        fmt = out / "_miktex/data/miktex/data/le/xetex"
+                        (fmt / "xelatex.log").write_text("ignored error: test" if scenario == "format" else "ok")
+                        (fmt / "xelatex.fmt").touch()
+                    else:
+                        final = label == "engine_pass_3"
+                        diag = "Rerun to get cross-references right."
+                        if scenario == "early":
+                            diag = "ignored error: test"
+                        elif scenario == "violation":
+                            stderr.write(b"installing package example")
+                        elif final and scenario != "final rerun":
+                            diag = "done"
+                        (out / "aux/entry.log").write_text(diag)
+                        if final:
+                            (out / "entry.pdf").touch()
+                            if scenario == "changed source":
+                                source.write_text("changed")
+                    return subprocess.CompletedProcess(command, 0)
+
+                with patch.object(self.mod, "REPO_ROOT", root), patch.object(subprocess, "run", side_effect=simulate):
+                    result = self.mod.main(["--source", str(source), "--tex-bin", str(binary),
+                                            "--output-dir", str(out), "--bib-backend", "none"])
+                receipt = json.loads((out / "build_receipt.json").read_text(encoding="utf8"))
+                self.assertEqual(result, 0 if scenario == "clean" else 1)
+                last = receipt["steps"][-1]
+                self.assertEqual(last["step"], terminal)
+                if scenario in ("early", "format"):
+                    self.assertEqual(receipt["status"], "BLOCKED_IGNORED_TEX_ERROR")
+                    self.assertTrue(last["ignored_error_files"])
+                if scenario == "timeout":
+                    self.assertIn("TimeoutExpired", last["error"])
+                    self.assertEqual(Path(last["stderr_log"]).read_bytes(), b"captured stderr")
+                if scenario == "final rerun":
+                    self.assertIn("final pass requested a rerun", receipt["technical_build_reasons"])
+
     def test_requested_qa_failures_gate_final_status(self) -> None:
         good_qa = {
             "pdf_exists": True,
@@ -283,7 +408,7 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
             "rendered_page_count": 11,
             "fonts_summary": {"font_count": 15, "all_embedded": True},
             "unresolved_question_marks_in_text": False,
-            "vietnamese_probe_hits": {"Mục lục": True, "ă â đ ê ô ơ ư": True},
+            "vietnamese_probe_hits": dict.fromkeys(self.mod.CORE_VIETNAMESE_PROBES, True),
         }
         qa_st, failures = self.mod.evaluate_automated_qa_status(good_qa)
         self.assertEqual(qa_st, "AUTOMATED_QA_PASS")
@@ -302,6 +427,10 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
             self.mod.evaluate_final_status("TECH_BUILD_PASS", qa_st2, qa_requested=True),
             ("QA_FAIL", False),
         )
+
+        for incomplete in ({}, {"Mục lục": True}):
+            status, _ = self.mod.evaluate_automated_qa_status(dict(good_qa, vietnamese_probe_hits=incomplete))
+            self.assertEqual(status, "AUTOMATED_QA_FAIL")
 
         # Missing embedded font must fail QA
         bad_font = dict(good_qa, fonts_summary={"font_count": 15, "all_embedded": False})

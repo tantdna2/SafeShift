@@ -21,10 +21,10 @@ Bảng này thống nhất thuật ngữ tiếng Anh – tiếng Việt và ranh
 | Canonical label (`Level01`–`Level04`) | Nhãn hợp lệ theo bộ bốn mức | **Không dùng cụm "nhãn chuẩn"** vì dễ nhầm với Ground Truth. Nhãn hợp lệ chỉ nói về định dạng, không đồng nghĩa dự đoán đúng. |
 | Ground Truth (GT) | Nhãn tham chiếu (GT) | Nhãn gốc của InspecSafe-V1 dùng để chấm; giữ bất biến và tuyệt đối không dùng để chọn nguồn hay xếp hạng hàng đợi. |
 | Hazard / Normal | Nguy cơ (`Level01`–`Level03`) / Bình thường (`Level04`) | Phép gom nhị phân phục vụ đánh giá bỏ sót nguy cơ và báo động giả. |
-| False-safe (Hazard FNR) | Bỏ sót nguy cơ thành bình thường (`Hazard` $\rightarrow$ `Normal`) | Mẫu số là toàn bộ GT Hazard (749 trên TRAIN). Không lấy tổng N làm mẫu số. |
+| False-safe / Hazard FNR | False-safe là biến cố dự đoán `Normal` cho GT `Hazard`; số false-safe là số ca; Hazard FNR là tỷ lệ | Hazard FNR = số false-safe / support GT Hazard (749 trên TRAIN). Không đồng nhất biến cố, số đếm và tỷ lệ; không lấy tổng N làm mẫu số. |
 | Severe miss | Bỏ sót nguy cơ nghiêm trọng (`Level01` $\rightarrow$ `Level04`) | Tập con của false-safe; mẫu số là toàn bộ GT `Level01` (490 trên TRAIN). |
 | False Positive Rate (FPR) | Tỷ lệ báo động giả (`Normal` $\rightarrow$ `Hazard`) | Mẫu số là toàn bộ GT Normal (3.014 trên TRAIN). |
-| Precision / Recall / Coverage | Giữ nguyên *precision*, *recall*, *độ phủ nhãn hợp lệ (coverage)* kèm công thức | Không dịch *precision* thành "độ chính xác" (*accuracy*). Luôn nêu tử số và mẫu số `planned`. |
+| Precision / Recall / Coverage | Giữ nguyên *precision*, *recall*, *độ phủ nhãn hợp lệ (coverage)* kèm công thức | Precision lớp = TP lớp / số dự đoán lớp đó; recall lớp = TP lớp / support GT lớp trong planned, giữ ca lỗi/thiếu trong support; valid coverage = số nhãn hợp lệ / planned. Queue precision với false-safe = số false-safe vào hàng / K_used. Không dùng chung mẫu số planned cho mọi chỉ số. Mẫu số bằng 0: ghi UNDEFINED/N/A và lý do theo hợp đồng, không tự đổi thành 0 hay bỏ dòng. Không dịch precision thành accuracy. |
 | `SUCCESS` / `INVALID` / `TECHNICAL_ERROR` / `NOT_ATTEMPTED` | Giữ nguyên mã trạng thái trong bảng kỹ thuật; giải nghĩa tiếng Việt ở thân bài | Không loại âm thầm ca `INVALID` hoặc ca lỗi khỏi mẫu số `planned` hoặc support GT. |
 | Strict C1 sensitivity | Phân tích độ nhạy theo định dạng C1 nghiêm ngặt | Với MiniCPM, so sánh giữa bản chưa chuẩn hóa (còn 205 `INVALID`) và bản `Normalization V1`. |
 

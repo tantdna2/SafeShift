@@ -1,5 +1,6 @@
 """Verify pinned guidance payloads; stdlib, no network or installed-code execution."""
 from __future__ import annotations
+import argparse
 import hashlib
 import json
 import re
@@ -32,7 +33,7 @@ def read_lock(path,pin):
     require(hashlib.sha256(path.read_bytes()).hexdigest()==pin,f"Unreviewed lock: {path}")
     return json.loads(path.read_text(encoding="utf-8"),object_pairs_hook=unique_object)
 
-def verify(root: Path):
+def verify(root: Path, *, legacy_only=False):
     root=root.resolve()
     for part in ("docs","docs/research",".agents",".agents/skills"):
         check_plain(root/part,True)
@@ -42,7 +43,10 @@ def verify(root: Path):
     legacy_names={e["name"] for e in entries}
     require(len(entries)==len(legacy_names)==10,"Expected original ten")
     ext_path=root/"docs/research/thesis_writing_skills.lock.json"
-    if ext_path.exists():
+    if legacy_only:
+        require(not ext_path.exists(), "Legacy mode requires an original-ten fixture")
+    else:
+        require(ext_path.is_file(), "Missing required extension lock")
         ext=read_lock(ext_path,EXTENSION_LOCK_SHA256)
         require(ext["schema_version"]==1 and ext["bundle_version"]=="1.1.0","Unexpected extension schema")
         require(ext["legacy_lock_sha256"]==LEGACY_LOCK_SHA256,"Legacy provenance changed")
@@ -94,4 +98,8 @@ def verify(root: Path):
     return {"status":"PASS","skills":len(entries),"files":files,"payload_bytes":total,"legacy_skills":10,"legacy_files":20,"extension_skills":len(entries)-10,"agents_bytes":len(agents),"scope":"local payload integrity only; no scientific or upstream security certification"}
 
 if __name__=="__main__":
-    print(json.dumps(verify(Path(__file__).resolve().parents[1]),ensure_ascii=True))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--legacy", action="store_true")
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    args = parser.parse_args()
+    print(json.dumps(verify(args.root, legacy_only=args.legacy),ensure_ascii=True))
