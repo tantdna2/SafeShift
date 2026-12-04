@@ -11,7 +11,7 @@ import unicodedata
 from safeshift.data.saved_reports import checked, json_bytes, sha256
 from safeshift.evaluation import ct1_e2 as v1
 from safeshift.evaluation.ct1_successor_contract import (
-    ARMS, DEVELOPMENT_N, FACTS_PARSER, ROOT, WIRE_V3_PARSER, checked_contract,
+    ARMS, DEVELOPMENT_N, FACTS_PARSER, ROOT, WIRE_V3_PARSER, WIRE_V4_PARSER, checked_contract,
 )
 from safeshift.fulltrain.qwen_semantics import fields, parse_classification, strict_json
 
@@ -114,7 +114,10 @@ def _parse(raw, contract):
     try:
         if type(raw) is not bytes or len(raw) > 8192:
             raise ValueError("FACTS_BYTE_LIMIT")
-        if contract.facts_parser == WIRE_V3_PARSER:
+        if contract.facts_parser == WIRE_V4_PARSER:
+            from safeshift.evaluation.ct1_successor_wire import decode_facts_wire_v4
+            p = decode_facts_wire_v4(raw)
+        elif contract.facts_parser == WIRE_V3_PARSER:
             from safeshift.evaluation.ct1_successor_wire import decode_facts_wire_v3
             p = decode_facts_wire_v3(raw)
         else:
@@ -317,7 +320,7 @@ def lock_panel(plan_raw, ledger_raw, *, plan_sha256, ledger_sha256, source_commi
     plan = strict_json(checked(plan_raw, plan_sha256).decode("utf-8"))
     version = plan.pop('successor_contract_version', 1)
     contract = checked_contract(version=version)
-    if version in (2, 3) and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
+    if version in (2, 3, 4) and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
         raise ValueError('SUCCESSOR_FORMAT_RUNTIME_HASH')
     slots = _plan_slots(plan, plan_sha256, contract)
     if plan["source_commit"] != source_commit:raise ValueError("SUCCESSOR_SOURCE_LOCK")

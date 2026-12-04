@@ -12,6 +12,7 @@ from safeshift.fulltrain.qwen_semantics import strict_json, PARSER_VERSION
 ROOT = Path(__file__).resolve().parents[2]
 FACTS_PARSER = "ct1-successor-facts-v2.1"
 WIRE_V3_PARSER = "ct1-successor-facts-v3-wire"
+WIRE_V4_PARSER = "ct1-successor-facts-v4-wire"
 SPEC_FILES = {
     "docs/research/THESIS_CT1_E2_SUCCESSOR_SPEC.v2.md": "c6a91c250901649d65a186a5400b6762437a1f318b953b0a8c701970d6dbf2cc",
     "configs/ct1_e2/successor_rules.v2.json": "c098a21d2544bf437bfd6d137893a7e576770756bf1b01db091774634e6dbb98",
@@ -40,7 +41,7 @@ class Contract:
                 "prompt_sha256": {a: sha256(p) for a, p in prompts.items()},
                 "policy_sha256": sha256(self.registry), "facts_schema_sha256": sha256(self.schema),
                 "generation": _pilot48_generation(ROOT)}
-        if self.version == 3:
+        if self.version in (3, 4):
             base["facts_parser"] = self.facts_parser
             base["facts_wire_schema_sha256"] = sha256(self.wire_schema)
         return base
@@ -55,9 +56,9 @@ def load_successor_contract(*, version=1):
     """No root/policy/domain override; local ignored provenance is never opened."""
     for path, digest in SPEC_FILES.items():
         _read(path, digest)
-    if version not in (1, 2, 3) or type(version) is not int:
+    if version not in (1, 2, 3, 4) or type(version) is not int:
         raise ValueError('SUCCESSOR_CONTRACT_VERSION')
-    freezes = {1: (IMPLEMENTATION_FREEZE, IMPLEMENTATION_SHA), 2: (FORMAT_FREEZE, FORMAT_SHA), 3: (WIRE_V3_FREEZE, WIRE_V3_SHA)}
+    freezes = {1: (IMPLEMENTATION_FREEZE, IMPLEMENTATION_SHA), 2: (FORMAT_FREEZE, FORMAT_SHA), 3: (WIRE_V3_FREEZE, WIRE_V3_SHA), 4: (WIRE_V4_FREEZE, WIRE_V4_SHA)}
     path, freeze_digest = freezes[version]
     freeze = strict_json(_read(path, freeze_digest))
     if freeze["status"] != "PREPARED_NOT_RUN" or freeze["release"] != "NOT_GRANTED":
@@ -71,14 +72,15 @@ def load_successor_contract(*, version=1):
         raise ValueError("SUCCESSOR_ARMS")
     wire_schema = None
     facts_parser = FACTS_PARSER
-    if version == 3:
-        if freeze.get("facts_parser") != WIRE_V3_PARSER:
+    if version in (3, 4):
+        expected_parser = WIRE_V4_PARSER if version == 4 else WIRE_V3_PARSER
+        if freeze.get("facts_parser") != expected_parser:
             raise ValueError("SUCCESSOR_WIRE_PARSER_CONTRACT")
         ws = freeze.get("facts_wire_schema")
         if type(ws) is not dict or set(ws) != {"path", "sha256"}:
             raise ValueError("SUCCESSOR_WIRE_SCHEMA_CONTRACT")
         wire_schema = _read(ws["path"], ws["sha256"])
-        facts_parser = WIRE_V3_PARSER
+        facts_parser = expected_parser
     return Contract(_read("configs/ct1_e2/successor_rules.v2.json", SPEC_FILES["configs/ct1_e2/successor_rules.v2.json"]),
                     _read("configs/ct1_e2/successor_facts.schema.v2.json", SPEC_FILES["configs/ct1_e2/successor_facts.schema.v2.json"]),
                     prompts, freeze_digest, version=version, facts_parser=facts_parser, wire_schema=wire_schema)
@@ -94,3 +96,5 @@ FORMAT_FREEZE = 'configs/ct1_e2/successor_implementation_freeze.v2.json'
 FORMAT_SHA = 'ff4a6f29a674af42c32d9b13e60ad16d4ca928c4fbe0354ef85b46e74b15ab4b'
 WIRE_V3_FREEZE = 'configs/ct1_e2/successor_implementation_freeze.v3.json'
 WIRE_V3_SHA = 'bb94811ab24180e311abcec7f41a9c3478a0c3ef1e16e4a344e7ef85194f4b70'
+WIRE_V4_FREEZE = 'configs/ct1_e2/successor_implementation_freeze.v4.json'
+WIRE_V4_SHA = '6c23ff02ad9ad17b5c79ae033120b682b6928dbad276e280bdc029dc5a34db4f'

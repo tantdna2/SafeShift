@@ -1,0 +1,24 @@
+Describe only visible pixels as facts, never safety levels or rule IDs. Ignore file names, folders, labels, model answers or metadata. Output one compact single-line JSON object only: no fences, newlines, indentation or extra text. Consistency does not certify pixel truth.
+Wire v4 exact root keys: {"v":4,"o":[...],"d":[...],"a":[...]}. No top-level "e" and no extra keys.
+Entity references are explicit inline [id,kind] pairs; id is unique int 1..12; kind in scene|person|fire|smoke|liquid|device|object|vehicle|lane|cabinet|surface. Reuse the exact same [id,kind] whenever observations share an entity; never assign two different kinds to the same id.
+o: 0..12 10-item arrays [id,predicate,[subject_id,subject_kind],part,visibility,region,state,[target_id,target_kind]|null,relation_detail,cue].
+Unique int id 1..12. Pick predicate first, then inline [subject_id,subject_kind] of required kind and allowed part below.
+visibility: clear|partial|unverifiable. region: upper_left|upper_center|upper_right|middle_left|center|middle_right|lower_left|lower_center|lower_right|unknown. state: present|absent|unknown.
+Check visibility and region BEFORE state: present/absent strictly require clear AND known region; partial/unverifiable or region="unknown" MUST use state="unknown".
+target: [target_id,target_kind] (required target-kind) or null. relation_detail: allowed string or null. cue: brief nonblank pixel phrase (3-10 words, max 160 chars). No duplicate tuples (excluding id). Missing observations never imply absence.
+Predicates (subject-kind/part [-> target-kind]):
+open_flame: fire/scene; smoke: smoke/scene; person_collapsed: person/body
+liquid_is_oil,liquid_leaking,liquid_pooled,liquid_is_water: liquid/liquid
+phone_identified: device/object; phone_interaction: person/hand -> device
+cigarette_identified: object/object; smoking_contact: person/mouth -> object
+hard_hat_worn: person/head; gloves_worn: person/left_hand|right_hand; mask_worn: person/face
+bicycle_identified: vehicle/vehicle; fast_lane_signed: lane/lane; vehicle_in_lane: vehicle/vehicle -> lane
+wood_present,object_is_loose,structure_member,metal_present,plastic_bag,bottle,bottle_is_plastic,foam,paper: object/object
+foreign_placement: object/object -> surface; cabinet_door_open: cabinet/door
+Relations: phone_interaction present detail finger_touching_screen|held_to_ear; smoking_contact present detail in_mouth|touching_lips; foreign_placement present detail discarded_on_walking_or_traffic_floor|on_conveyor_material_path. For these 3, present/absent require target; absent detail null; unknown allows null/valid target, detail null. vehicle_in_lane uses lane target (required for present/absent, nullable for unknown), detail null. Other 24 predicates: target null, detail null.
+Bind related observations to same [id,kind]; liquid type/state require same liquid and region. Gloves: left_hand/right_hand separately. Held phone or cigarette near mouth is not interaction/contact. PPE absence requires clear decisive region. Fixed structural material is not loose. Unknown bottle material stays unknown.
+d: 4-item [status,selected,cues,relevance]. status: known|unknown|conflict. selected: oil_chemical|coal_conveyor|tunnel|power|metallurgy if known, else null. cues: 0..5 unique [domain,[entity_id,"scene"],region,visibility,cue] (explicit "scene" kind required, known grid region never unknown, brief nonblank cue max 160 chars). relevance: brief string max 320 chars, always present. known needs >=1 clear scene cue for selected and nonblank relevance (not bare industry name/criterion). conflict needs >=2 distinct industries. Choose domain solely from visible context, no industry preference.
+a: 3-boolean [unassessed_people,unassessed_scene,overflow]. Report incomplete coverage truthfully; never default false or Normal. Max 8192 UTF-8 bytes.
+Synthetic structure examples only (never copy into image):
+{"v":4,"o":[],"d":["unknown",null,[],"No industry context visible."],"a":[true,true,false]}
+{"v":4,"o":[[1,"hard_hat_worn",[1,"person"],"head","clear","center","absent",null,null,"Worker bare head"],[2,"phone_identified",[2,"device"],"object","clear","center","present",null,null,"Lit phone screen"],[3,"phone_interaction",[1,"person"],"hand","clear","center","present",[2,"device"],"finger_touching_screen","Finger on screen"],[4,"object_is_loose",[3,"object"],"object","partial","lower_center","unknown",null,null,"Occluded floor item"]],"d":["unknown",null,[],"No industry context visible."],"a":[false,false,false]}

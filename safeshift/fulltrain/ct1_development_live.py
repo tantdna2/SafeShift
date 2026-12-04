@@ -494,7 +494,10 @@ def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',workin
         raise ValueError('DEVELOPMENT_SCRATCH_OUTPUT_SEPARATION')
     scratch=Path(tempfile.mkdtemp(prefix=attempt+'-',dir=scratch_root));info=scratch.stat()
     kind=profile.get('qualification_release_kind')
-    envelope_path=repo/'qualification-envelope.v6.json' if kind=='OWNER_UNCAPPED_V6' else repo/'qualification-envelope.v5.json' if kind=='OWNER_UNCAPPED_V5' else data/'offline-envelope.json'
+    envelope_path=(repo/'qualification-envelope.v7.json' if kind=='OWNER_UNCAPPED_V7'
+                   else repo/'qualification-envelope.v6.json' if kind=='OWNER_UNCAPPED_V6'
+                   else repo/'qualification-envelope.v5.json' if kind=='OWNER_UNCAPPED_V5'
+                   else data/'offline-envelope.json')
     return dict(repo=str(repo),journal=str(journal),scratch=str(scratch),scratch_identity=[info.st_dev,info.st_ino],images=str(data/'images'),
         envelope=str(envelope_path),runtime=str(runtime),software=str(software.parent),
         software_sha256=software_sha,checkpoint=str(checkpoint),lock=lock,drivers=['580.178.04'],

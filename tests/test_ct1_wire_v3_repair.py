@@ -191,7 +191,7 @@ class Contract3AndRouteV6(unittest.TestCase):
         with self.assertRaises(ValueError):
             checked_contract(version=True)
         with self.assertRaises(ValueError):
-            checked_contract(version=4)
+            checked_contract(version=5)
 
         # Replay + scoring on synthetic 80-case contract3 wire-v3 panel (no GT leakage, Q no-hit BLOCKED_SPEC)
         p, plan_raw, _ = synthetic_authority()

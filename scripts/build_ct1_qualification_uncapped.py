@@ -29,6 +29,9 @@ def render(profile):
     if r['version']==6:
         source_state=('Source Dataset /6 is required' if profile['qualification_release_sha256'] is not None
                       else 'Source Dataset /6 is conditional on publication')+'; /5 and notebook v13 are historical. V11/V13 consumed/measured3 each (V13 ERROR, F768 cap/no-EOS INVALID preserved). QuickSaves1/4/8/10/12 are separate. StopSession/allocation/billing UNCONFIRMED. Versioned compact wire-v3 F contract3 lossless to canonical v2; strict A/D/F output verdict required after export. '
+    if r['version']==7:
+        source_state=('Source Dataset /7 is required' if profile['qualification_release_sha256'] is not None
+                      else 'Source Dataset /7 is conditional on publication')+'; /6 and notebook v15 are historical. V11/V13/V15 consumed/measured3 each (V15 ERROR, F59 EOS INVALID SUBJECT_KIND_OR_REFERENCE preserved). QuickSaves1/4/8/10/12/14 are separate. StopSession/allocation/billing UNCONFIRMED. Versioned compact inline-entity wire-v4 F contract4 lossless to canonical v2; strict A/D/F output verdict required after export. '
     intro=(f"# CT1 qualification V{r['version']}\n"+state+'\nOWNER_UNCAPPED aggregate technical job count (limit=null); '
            'this packet binds ONE new Owner job only, <=5400s inclusive, first locked image, up to3 A/D/F calls. '
            'No automatic retry/development/continuation/TEST. Prior versions2/3/5/6/7 remain preserved, canceled calls/allocation/billing UNKNOWN. '
@@ -49,21 +52,23 @@ def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,au
     r=q.route(version=version)
     snapshot=q.history(history_raw,version=version)
     plan=strict_json(plan_raw);plan['source_commit']=commit;new_plan=json_bytes(plan)
-    if version in (5,6):
+    if version in (5,6,7):
         if envelope_raw is None or tokenizer_evidence_raw is None:raise ValueError('NEW_ENVELOPE_AND_TOKENIZER_EVIDENCE_REQUIRED')
-        c_ver=3 if version==6 else 2
+        c_ver=4 if version==7 else 3 if version==6 else 2
         plan.update(successor_contract_version=c_ver,runtime_sha256=sha256(json_bytes(q.checked_contract(version=c_ver).runtime())))
         new_plan=json_bytes(plan)
     profile=profile_for(ROOT,commit,sha256(new_plan),asset_profile['envelope_sha256'])
     profile['source_sha256'][q.AMENDMENT]=sha256(git(ROOT,'show',f'{commit}:{q.AMENDMENT}'))
     if version>=4:
-        repair=q.TRUNCATION_REPAIR if version==6 else q.FORMAT_REPAIR if version==5 else q.REPAIR
+        repair=q.REFERENCE_REPAIR if version==7 else q.TRUNCATION_REPAIR if version==6 else q.FORMAT_REPAIR if version==5 else q.REPAIR
         profile['source_sha256'][repair]=sha256(git(ROOT,'show',f'{commit}:{repair}'))
-        if version==6:
+        if version>=6:
             profile['source_sha256'][q.FORMAT_REPAIR]=sha256(git(ROOT,'show',f'{commit}:{q.FORMAT_REPAIR}'))
+        if version>=7:
+            profile['source_sha256'][q.TRUNCATION_REPAIR]=sha256(git(ROOT,'show',f'{commit}:{q.TRUNCATION_REPAIR}'))
         profile['qualification_writer_session']=snapshot['writer_session']
-    if version in (5,6):
-        c_ver=3 if version==6 else 2
+    if version in (5,6,7):
+        c_ver=4 if version==7 else 3 if version==6 else 2
         profile.update(successor_contract_version=c_ver,implementation_sha256=q.checked_contract(version=c_ver).implementation_sha256,
             envelope_sha256=sha256(envelope_raw),qualification_envelope_sha256=sha256(envelope_raw),
             qualification_tokenizer_evidence_sha256=sha256(tokenizer_evidence_raw))
@@ -79,7 +84,7 @@ def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,au
         dest=source/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
     (source/'qualification-plan.json').write_bytes(new_plan)
     (source/r['history']).write_bytes(history_raw)
-    if version in (5,6):
+    if version in (5,6,7):
         (source/f'qualification-envelope.v{version}.json').write_bytes(envelope_raw)
         (source/f'qualification-tokenizer-evidence.v{version}.json').write_bytes(tokenizer_evidence_raw)
         slots=q.live.admit(new_plan,plan_sha256=profile['plan_sha256'],source_commit=commit)
@@ -103,7 +108,7 @@ def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,au
 
 def main():
     p=ArgumentParser(description=__doc__);p.add_argument('--commit',required=True)
-    p.add_argument('--version',type=int,choices=(3,4,5,6),default=3)
+    p.add_argument('--version',type=int,choices=(3,4,5,6,7),default=3)
     p.add_argument('--envelope',type=Path)
     p.add_argument('--tokenizer-evidence',type=Path)
     for name in ('asset-profile','asset-plan','history','output'):p.add_argument('--'+name,type=Path,required=True)
