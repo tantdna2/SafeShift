@@ -59,6 +59,8 @@ def build(commit,asset_profile,plan_raw,history_raw,output,*,release_raw=None,au
     if version>=4:
         repair=q.TRUNCATION_REPAIR if version==6 else q.FORMAT_REPAIR if version==5 else q.REPAIR
         profile['source_sha256'][repair]=sha256(git(ROOT,'show',f'{commit}:{repair}'))
+        if version==6:
+            profile['source_sha256'][q.FORMAT_REPAIR]=sha256(git(ROOT,'show',f'{commit}:{q.FORMAT_REPAIR}'))
         profile['qualification_writer_session']=snapshot['writer_session']
     if version in (5,6):
         c_ver=3 if version==6 else 2
