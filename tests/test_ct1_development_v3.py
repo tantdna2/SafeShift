@@ -8,7 +8,9 @@ negative security/custody/allowlist cases, budget sensitivity, real stdlib child
 supervision, and deterministic closed notebook preflight.
 """
 
+import base64
 from dataclasses import asdict
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -1531,6 +1533,457 @@ class TestDevelopmentV3Preparation(unittest.TestCase):
         self.assertEqual(timing["status"], "PARTIAL_OR_FAILED")
         self.assertTrue(any("SUPERVISED_PARENT_DEADLINE_DEV_V3_JOURNAL" in e for e in timing["export_errors"]))
         self.assertFalse((j_root / f"{att}-journal.zip").exists())
+
+    def test_parent_transport_b64_roundtrip_q21_continuation_over_64kib_and_readonly_mount(self):
+        """Strict ASCII Base64 parent transport roundtrips Q21, multi-job continuations, >64 KiB archives, and RO mounts."""
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        base = q21["v3_profile"]
+        slots = fx["slots"]
+        scratch_root = self.root / "separate_scratch"
+        scratch_root.mkdir()
+
+        # 1. Q21 initial parent transport (NO raw .zip in mount!).
+        q21_mount = self.root / "q21_b64_mount"
+        q21_manifest = v3.write_parent_transport_b64(
+            q21["archive"],
+            q21_mount,
+            parent_profile_sha256=q21["q21_profile_sha"],
+            expected_archive_sha256=q21["archive_sha"],
+        )
+        self.assertEqual(q21_manifest["schema"], v3.PARENT_TRANSPORT_SCHEMA)
+        self.assertEqual(q21_manifest["encoding"], v3.PARENT_TRANSPORT_ENCODING)
+        self.assertEqual(q21_manifest["archive"], q21["archive"].name)
+        self.assertEqual(q21_manifest["transport"], q21["archive"].name + ".b64")
+        self.assertEqual(q21_manifest["archive_sha256"], q21["archive_sha"])
+        self.assertFalse((q21_mount / q21["archive"].name).exists())
+
+        q21_parent_val = {
+            "schema": "ct1-development-parent-v2",
+            "profile_sha256": q21["q21_profile_sha"],
+            "archive": q21["archive"].name,
+            "archive_sha256": q21["archive_sha"],
+        }
+        (q21_mount / "ct1-development-parent.v2.json").write_bytes(json_bytes(q21_parent_val))
+
+        # Verify exclusive no-overwrite on write_parent_transport_b64.
+        with self.assertRaises(FileExistsError):
+            v3.write_parent_transport_b64(
+                q21["archive"],
+                q21_mount,
+                parent_profile_sha256=q21["q21_profile_sha"],
+                expected_archive_sha256=q21["archive_sha"],
+            )
+
+        # Read-only input mount test (on Linux chmod 0555; on Windows verify no files written into mount).
+        if sys.platform == "linux":
+            os.chmod(q21_mount, 0o555)
+        try:
+            mount_before = sorted(p.name for p in q21_mount.iterdir())
+            att2 = "ct1-dev80-818181818181"
+            b2 = make_four_receipt_bundle(
+                base,
+                mode="development",
+                attempt_id=att2,
+                parent_archive_sha=q21["archive_sha"],
+                parent_profile_sha=q21["q21_profile_sha"],
+                owner_ref="synthetic-b64-job2",
+                operator_ref="synthetic-b64-stop-q21",
+            )
+            prof2, _, _, _, _ = builder.activate_profile_v3(
+                ROOT,
+                base["preparation_source_commit"],
+                mode="development",
+                plan_raw=fx["plan_v5_raw"],
+                release_raw=b2["release_raw"],
+                collection_raw=b2["collection_raw"],
+                resource_raw=b2["resource_raw"],
+                audit_raw=b2["audit_raw"],
+                parent_archive_sha256=q21["archive_sha"],
+                parent_profile_sha256=q21["q21_profile_sha"],
+                base_profile=base,
+            )
+            prof2_sha = sha256(json_bytes(prof2))
+            j2_root = self.root / "b64_job2"
+            j2_dir = j2_root / "journal"
+            owned_parent_tmp = None
+            with v3.materialize_parent_archive(
+                q21_mount,
+                q21_parent_val,
+                scratch_root=scratch_root,
+                expected_archive_sha256=q21["archive_sha"],
+                expected_profile_sha256=q21["q21_profile_sha"],
+                allow_raw_zip=False,
+            ) as (mat_zip, src_kind, marker):
+                self.assertEqual(src_kind, "base64_transport")
+                self.assertEqual(marker, q21_manifest)
+                self.assertTrue(mat_zip.is_relative_to(scratch_root))
+                self.assertEqual(sha256(mat_zip.read_bytes()), q21["archive_sha"])
+                owned_parent_tmp = mat_zip.parent
+                v3.restore_journal_v3(
+                    mat_zip, q21["archive_sha"], j2_dir, prof2, b2["collection_raw"], sha256(b2["collection_raw"]), mode="development"
+                )
+            # Owned temp scratch MUST be cleaned up on context exit, and mount MUST remain untouched!
+            self.assertFalse(owned_parent_tmp.exists())
+            self.assertEqual(sorted(p.name for p in q21_mount.iterdir()), mount_before)
+        finally:
+            if sys.platform == "linux":
+                os.chmod(q21_mount, 0o755)
+
+        # 2. Multi-job synthetic continuation chain (Job 2 -> Job 3 -> Job 4) using ONLY .b64 parent transport!
+        now = [500.0]
+
+        def run_job(j_dir, prof, att, mode, slice_slots):
+            def _launch(phase, cutoff, ready_by, op):
+                now[0] += 3.0
+                if phase == "worker":
+                    for s in slice_slots:
+                        txt = '{"safety_level":"Level04"}' if s.arm in ("A", "D") else F_WIRE5_UNKNOWN_EMPTY
+                        write_synthetic_slot_raw(j_dir / "calls" / f"{s.ordinal:03}", s, att, txt)
+                rec = closed_receipt(0)
+                publish_slot(op / f"{phase}-supervisor.json", rec)
+                return rec
+
+            return v3._orchestrate_v3(j_dir, prof, attempt_id=att, mode=mode, cell_started=now[0] - 1.0, launch=_launch, clock=lambda: now[0])
+
+        run_job(j2_dir, prof2, att2, "development", slots[:80])
+        j2_zip = j2_root / f"{att2}-journal.zip"
+        j2_sha = v3.export_journal_v3(j2_dir, prof2, j2_zip)
+
+        prev_zip, prev_sha, prev_prof_sha = j2_zip, j2_sha, prof2_sha
+        for step, (att_n, slot_slice) in enumerate(
+            [("ct1-dev80-828282828282", slots[80:160]), ("ct1-dev80-838383838383", slots[160:240])], start=3
+        ):
+            mount_n = self.root / f"cont_b64_mount_{step}"
+            v3.write_parent_transport_b64(
+                prev_zip,
+                mount_n,
+                parent_profile_sha256=prev_prof_sha,
+                expected_archive_sha256=prev_sha,
+            )
+            parent_v3_val = {
+                "schema": "ct1-development-parent-v3",
+                "profile_sha256": prev_prof_sha,
+                "archive": prev_zip.name,
+                "archive_sha256": prev_sha,
+            }
+            (mount_n / v3.PARENT_MARKER).write_bytes(json_bytes(parent_v3_val))
+            bn = make_four_receipt_bundle(
+                base,
+                mode="continuation",
+                attempt_id=att_n,
+                parent_archive_sha=prev_sha,
+                parent_profile_sha=prev_prof_sha,
+                owner_ref=f"synthetic-b64-job{step}",
+                operator_ref=f"synthetic-b64-stop-job{step - 1}",
+            )
+            profn, _, _, _, _ = builder.activate_profile_v3(
+                ROOT,
+                base["preparation_source_commit"],
+                mode="continuation",
+                plan_raw=fx["plan_v5_raw"],
+                release_raw=bn["release_raw"],
+                collection_raw=bn["collection_raw"],
+                resource_raw=bn["resource_raw"],
+                audit_raw=bn["audit_raw"],
+                parent_archive_sha256=prev_sha,
+                parent_profile_sha256=prev_prof_sha,
+                base_profile=base,
+            )
+            jn_root = self.root / f"b64_job{step}"
+            jn_dir = jn_root / "journal"
+            with v3.materialize_parent_archive(
+                mount_n,
+                parent_v3_val,
+                scratch_root=scratch_root,
+                expected_archive_sha256=prev_sha,
+                expected_profile_sha256=prev_prof_sha,
+                allow_raw_zip=False,
+            ) as (mat_zip, src_kind, _):
+                self.assertEqual(src_kind, "base64_transport")
+                self.assertEqual(sha256(mat_zip.read_bytes()), prev_sha)
+                v3.restore_journal_v3(
+                    mat_zip, prev_sha, jn_dir, profn, bn["collection_raw"], sha256(bn["collection_raw"]), mode="continuation"
+                )
+            proj_n, _ = run_job(jn_dir, profn, att_n, "continuation", slot_slice)
+            self.assertEqual(proj_n.job_count, step)
+            prev_zip = jn_root / f"{att_n}-journal.zip"
+            prev_sha = v3.export_journal_v3(jn_dir, profn, prev_zip)
+            prev_prof_sha = sha256(json_bytes(profn))
+        self.assertEqual(proj_n.records_count, 240)
+
+        # 3. Large archive (>64 KiB encoded Base64) proving reader uses PARENT_TRANSPORT_ENCODED_LIMIT, NOT 64 KiB cap!
+        large_zip = self.root / "large-continuation-journal.zip"
+        # Truly incompressible deterministic bytes (64 KiB) -> ZIP > 64 KiB -> Base64 > 85 KiB > 65,536 byte controller cap!
+        incompressible = b"".join(hashlib.sha256(i.to_bytes(4, "big")).digest() for i in range(2048))
+        with ZipFile(large_zip, "w", compression=ZIP_DEFLATED) as zf:
+            zf.writestr("payload.bin", incompressible)
+        large_raw = large_zip.read_bytes()
+        large_sha = sha256(large_raw)
+        self.assertGreater(len(large_raw), 55 * 1024)
+        large_mount = self.root / "large_b64_mount"
+        large_manifest = v3.write_parent_transport_b64(
+            large_zip,
+            large_mount,
+            parent_profile_sha256=prof2_sha,
+            expected_archive_sha256=large_sha,
+        )
+        self.assertGreater(large_manifest["transport_bytes"], 65536)
+        large_parent_val = {
+            "schema": "ct1-development-parent-v3",
+            "profile_sha256": prof2_sha,
+            "archive": large_zip.name,
+            "archive_sha256": large_sha,
+        }
+        decoded_large, kind_large, _ = v3.resolve_parent_archive_bytes(
+            large_mount,
+            large_parent_val,
+            expected_archive_sha256=large_sha,
+            expected_profile_sha256=prof2_sha,
+            allow_raw_zip=False,
+        )
+        self.assertEqual(kind_large, "base64_transport")
+        self.assertEqual(decoded_large, large_raw)
+
+    def test_parent_transport_rejects_kaggle_extracted_dir_ambiguity_invalid_b64_tamper_bounds_and_main_pre_job(self):
+        """Reject Kaggle auto-extracted directory, ambiguity, orphan .b64, bad Base64/tamper/schema/bounds/alias, before job reservation."""
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        base = q21["v3_profile"]
+        parent_val = {
+            "schema": "ct1-development-parent-v2",
+            "profile_sha256": q21["q21_profile_sha"],
+            "archive": q21["archive"].name,
+            "archive_sha256": q21["archive_sha"],
+        }
+
+        def make_valid_mount(name):
+            m = self.root / name
+            manifest = v3.write_parent_transport_b64(
+                q21["archive"],
+                m,
+                parent_profile_sha256=q21["q21_profile_sha"],
+                expected_archive_sha256=q21["archive_sha"],
+            )
+            (m / "ct1-development-parent.v2.json").write_bytes(json_bytes(parent_val))
+            return m, manifest
+
+        # 1. Exact Kaggle backend auto-extracted layout (`<stem>/` with loose files, no .zip / no .b64) -> FORBIDDEN!
+        kaggle_mount = self.root / "kaggle_extracted_parent"
+        extracted_dir = kaggle_mount / q21["archive"].stem
+        extracted_dir.mkdir(parents=True)
+        (extracted_dir / "transport.json").write_bytes(b"{}")
+        (kaggle_mount / "ct1-development-parent.v2.json").write_bytes(json_bytes(parent_val))
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_EXTRACTED_DIRECTORY_FORBIDDEN"):
+            v3.resolve_parent_archive_bytes(
+                kaggle_mount,
+                parent_val,
+                expected_archive_sha256=q21["archive_sha"],
+                expected_profile_sha256=q21["q21_profile_sha"],
+            )
+
+        # 2. Prove main() rejects Kaggle-extracted parent BEFORE input_preflight, job_dir, restore, or job reservation!
+        att = "ct1-dev80-909090909090"
+        b_live = make_four_receipt_bundle(
+            base,
+            mode="development",
+            attempt_id=att,
+            parent_archive_sha=q21["archive_sha"],
+            parent_profile_sha=q21["q21_profile_sha"],
+        )
+        src_dir = self.root / "capsule_main_src"
+        prof_live = make_mini_capsule(
+            src_dir,
+            {
+                **base,
+                "release": "OWNER_LIVE_PINNED",
+                "development_release_sha256": sha256(b_live["release_raw"]),
+                "collection_receipt_sha256": sha256(b_live["collection_raw"]),
+                "resource_admission_sha256": sha256(b_live["resource_raw"]),
+                "audit_receipt_sha256": sha256(b_live["audit_raw"]),
+            },
+            fx,
+        )
+        inp_root = self.root / "kaggle_inp_main"
+        parent_in_inp = inp_root / "datasets" / "nguynanhtn" / "ct1-parent"
+        (parent_in_inp / q21["archive"].stem).mkdir(parents=True)
+        (parent_in_inp / q21["archive"].stem / "transport.json").write_bytes(b"{}")
+        (parent_in_inp / "ct1-development-parent.v2.json").write_bytes(json_bytes(parent_val))
+        (parent_in_inp / v3.RELEASE_MARKER).write_bytes(b_live["release_raw"])
+        (parent_in_inp / v3.COLLECTION_MARKER).write_bytes(b_live["collection_raw"])
+        (parent_in_inp / v3.RESOURCE_MARKER).write_bytes(b_live["resource_raw"])
+        (parent_in_inp / v3.AUDIT_MARKER).write_bytes(b_live["audit_raw"])
+        with patch.object(v3, "input_preflight") as inp_mock, patch.object(v3, "restore_journal_v3") as rest_mock:
+            with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_EXTRACTED_DIRECTORY_FORBIDDEN"):
+                v3.main(
+                    [
+                        "--mode",
+                        "development",
+                        "--profile",
+                        str(src_dir / v3.SOURCE_MARKER),
+                        "--profile-sha256",
+                        sha256(json_bytes(prof_live)),
+                        "--input-root",
+                        str(inp_root),
+                        "--cell-started",
+                        "1.0",
+                    ]
+                )
+            inp_mock.assert_not_called()
+            rest_mock.assert_not_called()
+
+        # 3. Ambiguity: BOTH raw .zip AND .b64/transport marker -> rejected!
+        amb_mount, _ = make_valid_mount("ambiguous_mount")
+        shutil.copy2(q21["archive"], amb_mount / q21["archive"].name)
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_AMBIGUOUS_PARENT_ARCHIVE_AND_TRANSPORT"):
+            v3.resolve_parent_archive_bytes(
+                amb_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+        (amb_mount / q21["archive"].name).unlink()
+        # Stray unrelated .zip alongside transport marker -> also rejected!
+        (amb_mount / "stray.zip").write_bytes(b"PK\x05\x06" + b"\x00" * 18)
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_AMBIGUOUS_PARENT_ARCHIVE_AND_TRANSPORT"):
+            v3.resolve_parent_archive_bytes(
+                amb_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # 4. Orphan .b64 without transport marker -> rejected!
+        orphan_mount, _ = make_valid_mount("orphan_b64_mount")
+        (orphan_mount / v3.PARENT_TRANSPORT_MARKER).unlink()
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_ORPHAN_PARENT_TRANSPORT_WITHOUT_MARKER"):
+            v3.resolve_parent_archive_bytes(
+                orphan_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # 5. Legacy raw ZIP compatibility (`allow_raw_zip=True`) vs strict transport (`allow_raw_zip=False`).
+        raw_mount = self.root / "raw_only_mount"
+        raw_mount.mkdir()
+        shutil.copy2(q21["archive"], raw_mount / q21["archive"].name)
+        raw_bytes, raw_kind, raw_marker = v3.resolve_parent_archive_bytes(
+            raw_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"], allow_raw_zip=True
+        )
+        self.assertEqual(raw_kind, "raw_zip")
+        self.assertIsNone(raw_marker)
+        self.assertEqual(sha256(raw_bytes), q21["archive_sha"])
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_RAW_ZIP_DISALLOWED_TRANSPORT_REQUIRED"):
+            v3.resolve_parent_archive_bytes(
+                raw_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"], allow_raw_zip=False
+            )
+
+        # 6. Missing archive completely -> FileNotFoundError.
+        empty_mount = self.root / "empty_mount"
+        empty_mount.mkdir()
+        with self.assertRaisesRegex(FileNotFoundError, "DEVELOPMENT_V3_PARENT_ARCHIVE_MISSING"):
+            v3.resolve_parent_archive_bytes(
+                empty_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # 7. Invalid Base64 (bad char, whitespace/newline), tampered bytes/SHA, schema/keys/bool/bounds/traversal/extra .b64.
+        bad_b64_mount, manifest = make_valid_mount("bad_b64_char")
+        tfile = bad_b64_mount / manifest["transport"]
+        corrupt_b64 = b"!" + tfile.read_bytes()[1:]
+        tfile.write_bytes(corrupt_b64)
+        (bad_b64_mount / v3.PARENT_TRANSPORT_MARKER).write_bytes(
+            json_bytes({**manifest, "transport_sha256": sha256(corrupt_b64)})
+        )
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_TRANSPORT_BASE64_INVALID"):
+            v3.resolve_parent_archive_bytes(
+                bad_b64_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # Whitespace inside Base64 (matching transport_sha256) rejected by validate=True!
+        ws_mount, manifest = make_valid_mount("bad_b64_ws")
+        ws_file = ws_mount / manifest["transport"]
+        ws_b64 = ws_file.read_bytes()[:-1] + b"\n"
+        ws_file.write_bytes(ws_b64)
+        (ws_mount / v3.PARENT_TRANSPORT_MARKER).write_bytes(json_bytes({**manifest, "transport_sha256": sha256(ws_b64)}))
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_TRANSPORT_BASE64_INVALID"):
+            v3.resolve_parent_archive_bytes(
+                ws_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # Valid Base64 decoding to tampered bytes (same length, matching transport_sha256, wrong archive_sha256) -> rejected!
+        tamper_dec_mount, manifest = make_valid_mount("tamper_decoded")
+        wrong_raw = bytes([q21["archive"].read_bytes()[0] ^ 0xFF]) + q21["archive"].read_bytes()[1:]
+        wrong_b64 = base64.b64encode(wrong_raw)
+        (tamper_dec_mount / manifest["transport"]).write_bytes(wrong_b64)
+        (tamper_dec_mount / v3.PARENT_TRANSPORT_MARKER).write_bytes(
+            json_bytes({**manifest, "transport_sha256": sha256(wrong_b64)})
+        )
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_TRANSPORT_DECODED_SHA_MISMATCH"):
+            v3.resolve_parent_archive_bytes(
+                tamper_dec_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # Tampered transport file without updating marker -> DEVELOPMENT_V3_PARENT_TRANSPORT_BYTES_OR_SHA.
+        tamper_sha_mount, manifest = make_valid_mount("tamper_transport_sha")
+        tf = tamper_sha_mount / manifest["transport"]
+        tf.write_bytes(b"A" + tf.read_bytes()[1:])
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_TRANSPORT_BYTES_OR_SHA"):
+            v3.resolve_parent_archive_bytes(
+                tamper_sha_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # Schema & value rejections: extra key, missing key, duplicate key, bool for int, >32 MiB, traversal, extra .b64.
+        schema_mount, manifest = make_valid_mount("schema_checks")
+        for bad_marker, pattern in [
+            (json_bytes({**manifest, "extra": 1}), "DEVELOPMENT_V3_PARENT_TRANSPORT_SCHEMA"),
+            (json_bytes({k: v for k, v in manifest.items() if k != "encoding"}), "DEVELOPMENT_V3_PARENT_TRANSPORT_SCHEMA"),
+            (b'{"schema":"x","schema":"y"}', "duplicate"),
+            (json_bytes({**manifest, "archive_bytes": True}), "DEVELOPMENT_V3_PARENT_TRANSPORT_VALUES"),
+            (
+                json_bytes(
+                    {
+                        **manifest,
+                        "archive_bytes": v3.PARENT_ARCHIVE_COMPRESSED_LIMIT + 1,
+                        "transport_bytes": 4 * ((v3.PARENT_ARCHIVE_COMPRESSED_LIMIT + 3) // 3),
+                    }
+                ),
+                "DEVELOPMENT_V3_PARENT_TRANSPORT_VALUES",
+            ),
+            (json_bytes({**manifest, "transport": "../escape.b64"}), "DEVELOPMENT_V3_INVALID_BASENAME"),
+            (json_bytes({**manifest, "parent_profile_sha256": "0" * 64}), "DEVELOPMENT_V3_PARENT_TRANSPORT_VALUES"),
+        ]:
+            (schema_mount / v3.PARENT_TRANSPORT_MARKER).write_bytes(bad_marker)
+            with self.assertRaisesRegex(ValueError, pattern):
+                v3.resolve_parent_archive_bytes(
+                    schema_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+                )
+        # Restore marker and add extra .b64 file -> rejected!
+        (schema_mount / v3.PARENT_TRANSPORT_MARKER).write_bytes(json_bytes(manifest))
+        (schema_mount / "extra.b64").write_bytes(b"AAAA")
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_TRANSPORT_AMBIGUOUS_OR_MISSING_B64"):
+            v3.resolve_parent_archive_bytes(
+                schema_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+            )
+
+        # 8. Symlink rejection (real OS symlink on Linux, or wherever permitted).
+        sym_mount, manifest = make_valid_mount("symlink_mount")
+        real_b64 = self.root / "real_outside.b64"
+        shutil.move(sym_mount / manifest["transport"], real_b64)
+        try:
+            os.symlink(real_b64, sym_mount / manifest["transport"])
+        except OSError:
+            if sys.platform == "linux":
+                raise
+        else:
+            with self.assertRaisesRegex(ValueError, r"(DEVELOPMENT_V3_ALIAS|PATH_ALIAS)"):
+                v3.resolve_parent_archive_bytes(
+                    sym_mount, parent_val, expected_archive_sha256=q21["archive_sha"], expected_profile_sha256=q21["q21_profile_sha"]
+                )
+
+        # 9. write_parent_transport_b64 rejects bad ZIP CRC and expected_archive_sha256 mismatch.
+        bad_zip = self.root / "not_a_zip.zip"
+        bad_zip.write_bytes(b"not-a-valid-zip-payload")
+        with self.assertRaises(Exception):
+            v3.write_parent_transport_b64(bad_zip, self.root / "bad_out1", parent_profile_sha256=q21["q21_profile_sha"])
+        with self.assertRaisesRegex(ValueError, "DEVELOPMENT_V3_PARENT_ARCHIVE_SHA_MISMATCH"):
+            v3.write_parent_transport_b64(
+                q21["archive"],
+                self.root / "bad_out2",
+                parent_profile_sha256=q21["q21_profile_sha"],
+                expected_archive_sha256="f" * 64,
+            )
 
 
 if __name__ == "__main__":

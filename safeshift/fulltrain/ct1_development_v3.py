@@ -10,6 +10,9 @@ private Inputs, image reads, heavy imports, scratch, or GPU access.
 """
 
 from argparse import ArgumentParser
+import base64
+import binascii
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from io import BytesIO
 import math
@@ -48,6 +51,24 @@ ROUTE = "CT1_DEVELOPMENT80_Q21_V3"
 SOURCE_MARKER = "ct1-development-source.v3.json"
 HANDOVER_RECORD = "handover.v3.json"
 PARENT_MARKER = "ct1-development-parent.v3.json"
+PARENT_TRANSPORT_MARKER = "ct1-development-parent-transport.v1.json"
+PARENT_TRANSPORT_SCHEMA = "ct1-development-parent-transport-v1"
+PARENT_TRANSPORT_ENCODING = "base64-rfc4648-standard"
+PARENT_TRANSPORT_FIELDS = frozenset(
+    {
+        "schema",
+        "encoding",
+        "archive",
+        "archive_bytes",
+        "archive_sha256",
+        "transport",
+        "transport_bytes",
+        "transport_sha256",
+        "parent_profile_sha256",
+    }
+)
+PARENT_ARCHIVE_COMPRESSED_LIMIT = 32 * 2**20
+PARENT_TRANSPORT_ENCODED_LIMIT = 4 * ((PARENT_ARCHIVE_COMPRESSED_LIMIT + 2) // 3)
 COLLECTION_MARKER = "ct1-development-collection.v3.json"
 RELEASE_MARKER = "ct1-development-release.v3.json"
 RESOURCE_MARKER = "ct1-development-resource-admission.v3.json"
@@ -985,6 +1006,196 @@ def export_journal_v3(root, profile, archive):
     return digest
 
 
+def _check_single_basename(name, label):
+    if (
+        type(name) is not str
+        or not name
+        or "/" in name
+        or "\\" in name
+        or ":" in name
+        or name in (".", "..")
+        or PurePosixPath(name).name != name
+    ):
+        raise ValueError("DEVELOPMENT_V3_INVALID_BASENAME:" + label)
+    return name
+
+
+def write_parent_transport_b64(archive_path, destination_dir, *, parent_profile_sha256, expected_archive_sha256=None):
+    """Encode an immutable parent ZIP as strict ASCII Base64 + versioned transport marker (non-archive for Kaggle)."""
+    archive_path = Path(archive_path)
+    for comp in (*reversed(archive_path.parents), archive_path):
+        _no_alias(comp)
+    raw = read_regular(archive_path, PARENT_ARCHIVE_COMPRESSED_LIMIT)
+    if not raw or len(raw) > PARENT_ARCHIVE_COMPRESSED_LIMIT:
+        raise ValueError("DEVELOPMENT_V3_PARENT_ARCHIVE_SIZE_BOUND")
+    actual_sha = sha256(raw)
+    if expected_archive_sha256 is not None and actual_sha != expected_archive_sha256:
+        raise ValueError("DEVELOPMENT_V3_PARENT_ARCHIVE_SHA_MISMATCH")
+    if not _is_hex64(parent_profile_sha256):
+        raise ValueError("DEVELOPMENT_V3_PARENT_PROFILE_SHA_INVALID")
+    with ZipFile(BytesIO(raw)) as zf:
+        if zf.testzip() is not None:
+            raise ValueError("DEVELOPMENT_V3_PARENT_ARCHIVE_CRC_INVALID")
+    archive_name = _check_single_basename(archive_path.name, "archive")
+    transport_name = _check_single_basename(archive_name + ".b64", "transport")
+    encoded = base64.b64encode(raw)
+    if len(encoded) != 4 * ((len(raw) + 2) // 3) or len(encoded) > PARENT_TRANSPORT_ENCODED_LIMIT:
+        raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_SIZE_BOUND")
+    manifest = {
+        "schema": PARENT_TRANSPORT_SCHEMA,
+        "encoding": PARENT_TRANSPORT_ENCODING,
+        "archive": archive_name,
+        "archive_bytes": len(raw),
+        "archive_sha256": actual_sha,
+        "transport": transport_name,
+        "transport_bytes": len(encoded),
+        "transport_sha256": sha256(encoded),
+        "parent_profile_sha256": parent_profile_sha256,
+    }
+    dest = Path(destination_dir)
+    dest.mkdir(parents=True, exist_ok=True)
+    for comp in (*reversed(dest.parents), dest):
+        if not stat.S_ISDIR(_no_alias(comp).st_mode):
+            raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_DEST_INVALID")
+    transport_dest = safe(dest, transport_name)
+    marker_dest = safe(dest, PARENT_TRANSPORT_MARKER)
+    with transport_dest.open("xb") as stream:
+        stream.write(encoded)
+    with marker_dest.open("xb") as stream:
+        stream.write(json_bytes(manifest))
+    return manifest
+
+
+def resolve_parent_archive_bytes(
+    parent_dir,
+    parent_val,
+    *,
+    expected_archive_sha256,
+    expected_profile_sha256,
+    allow_raw_zip=True,
+):
+    """Strictly resolve parent archive bytes from ASCII Base64 transport or legacy raw ZIP; refuse ambiguity/extraction."""
+    parent_dir = Path(parent_dir)
+    for comp in (*reversed(parent_dir.parents), parent_dir):
+        if not stat.S_ISDIR(_no_alias(comp).st_mode):
+            raise ValueError("DEVELOPMENT_V3_PARENT_DIR_INVALID")
+    if type(parent_val) is not dict:
+        raise ValueError("DEVELOPMENT_V3_PARENT_MARKER_TYPE")
+    archive_name = _check_single_basename(parent_val.get("archive"), "archive")
+    if (
+        parent_val.get("archive_sha256") != expected_archive_sha256
+        or parent_val.get("profile_sha256") != expected_profile_sha256
+        or not _is_hex64(expected_archive_sha256)
+        or not _is_hex64(expected_profile_sha256)
+    ):
+        raise ValueError("DEVELOPMENT_V3_PARENT_IDENTITY_BINDING")
+
+    # Refuse Kaggle backend auto-extracted directory (e.g. `<stem>/` containing loose files).
+    extracted_stem = Path(archive_name).stem
+    if extracted_stem and extracted_stem != archive_name:
+        extracted_path = parent_dir / extracted_stem
+        if os.path.lexists(extracted_path):
+            raise ValueError("DEVELOPMENT_V3_PARENT_EXTRACTED_DIRECTORY_FORBIDDEN:" + extracted_stem)
+
+    raw_path = parent_dir / archive_name
+    marker_path = parent_dir / PARENT_TRANSPORT_MARKER
+    has_raw = os.path.lexists(raw_path)
+    has_marker = os.path.lexists(marker_path)
+    b64_entries = sorted(p for p in parent_dir.iterdir() if p.name.endswith(".b64"))
+    zip_entries = sorted(p for p in parent_dir.iterdir() if p.name.endswith(".zip"))
+
+    if (has_raw or zip_entries) and (has_marker or b64_entries):
+        raise ValueError("DEVELOPMENT_V3_AMBIGUOUS_PARENT_ARCHIVE_AND_TRANSPORT")
+
+    if has_marker:
+        _no_alias(marker_path)
+        marker_raw = read_regular(marker_path, 65536)
+        marker = strict_json(marker_raw)
+        if type(marker) is not dict or set(marker) != PARENT_TRANSPORT_FIELDS:
+            raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_SCHEMA")
+        transport_name = _check_single_basename(marker.get("transport"), "transport")
+        if (
+            marker["schema"] != PARENT_TRANSPORT_SCHEMA
+            or marker["encoding"] != PARENT_TRANSPORT_ENCODING
+            or marker["archive"] != archive_name
+            or marker["archive_sha256"] != expected_archive_sha256
+            or marker["parent_profile_sha256"] != expected_profile_sha256
+            or not transport_name.endswith(".b64")
+            or transport_name in (archive_name, PARENT_TRANSPORT_MARKER)
+            or type(marker["archive_bytes"]) is not int
+            or type(marker["transport_bytes"]) is not int
+            or not 0 < marker["archive_bytes"] <= PARENT_ARCHIVE_COMPRESSED_LIMIT
+            or marker["transport_bytes"] != 4 * ((marker["archive_bytes"] + 2) // 3)
+            or not _is_hex64(marker["transport_sha256"])
+        ):
+            raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_VALUES")
+        if [p.name for p in b64_entries] != [transport_name]:
+            raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_AMBIGUOUS_OR_MISSING_B64")
+        transport_path = safe(parent_dir, transport_name)
+        _no_alias(transport_path)
+        # Use transport-sized bound (NOT 64 KiB controller cap!).
+        encoded = read_regular(transport_path, PARENT_TRANSPORT_ENCODED_LIMIT)
+        if len(encoded) != marker["transport_bytes"] or sha256(encoded) != marker["transport_sha256"]:
+            raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_BYTES_OR_SHA")
+        try:
+            decoded = base64.b64decode(encoded, validate=True)
+        except binascii.Error as error:
+            raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_BASE64_INVALID") from error
+        if len(decoded) != marker["archive_bytes"] or sha256(decoded) != expected_archive_sha256:
+            raise ValueError("DEVELOPMENT_V3_PARENT_TRANSPORT_DECODED_SHA_MISMATCH")
+        return decoded, "base64_transport", marker
+
+    if b64_entries:
+        raise ValueError("DEVELOPMENT_V3_ORPHAN_PARENT_TRANSPORT_WITHOUT_MARKER")
+
+    if has_raw:
+        if not allow_raw_zip:
+            raise ValueError("DEVELOPMENT_V3_RAW_ZIP_DISALLOWED_TRANSPORT_REQUIRED")
+        _no_alias(raw_path)
+        raw = read_regular(safe(parent_dir, archive_name), PARENT_ARCHIVE_COMPRESSED_LIMIT)
+        if sha256(raw) != expected_archive_sha256:
+            raise ValueError("DEVELOPMENT_V3_PARENT_ARCHIVE_SHA_MISMATCH")
+        return raw, "raw_zip", None
+
+    raise FileNotFoundError("DEVELOPMENT_V3_PARENT_ARCHIVE_MISSING:" + archive_name)
+
+
+@contextmanager
+def _materialize_verified_archive_bytes(decoded, archive_name, *, scratch_root):
+    scratch_root = Path(scratch_root)
+    for comp in (*reversed(scratch_root.parents), scratch_root):
+        if not stat.S_ISDIR(_no_alias(comp).st_mode):
+            raise ValueError("DEVELOPMENT_V3_SCRATCH_ROOT_INVALID")
+    archive_name = _check_single_basename(archive_name, "archive")
+    with tempfile.TemporaryDirectory(prefix=".parent-v3-", dir=scratch_root) as owned_tmp:
+        materialized = Path(owned_tmp) / archive_name
+        with materialized.open("xb") as stream:
+            stream.write(decoded)
+        yield materialized
+
+
+@contextmanager
+def materialize_parent_archive(
+    parent_dir,
+    parent_val,
+    *,
+    scratch_root,
+    expected_archive_sha256,
+    expected_profile_sha256,
+    allow_raw_zip=True,
+):
+    """Materialize verified parent ZIP into exclusive guarded temp scratch outside read-only Inputs."""
+    decoded, source_kind, marker = resolve_parent_archive_bytes(
+        parent_dir,
+        parent_val,
+        expected_archive_sha256=expected_archive_sha256,
+        expected_profile_sha256=expected_profile_sha256,
+        allow_raw_zip=allow_raw_zip,
+    )
+    with _materialize_verified_archive_bytes(decoded, parent_val["archive"], scratch_root=scratch_root) as materialized:
+        yield materialized, source_kind, marker
+
+
 def _read_and_validate_archive(archive, archive_sha256, *, expected_schema, expected_profile_sha256):
     """Validate outer SHA, member paths, sizes, CRCs, and transport manifest BEFORE extraction."""
     archive = Path(archive)
@@ -1745,6 +1956,14 @@ def main(argv=None):
         )
         return _phase_v3(args.mode, cfg, profile, args.deadline, args.loaded_fd, args.loaded_by)
 
+    # Validate parent archive/Base64 transport BEFORE input_preflight, heavy runtime checks, job_dir, or job reservation!
+    parent_archive_bytes, _, _ = resolve_parent_archive_bytes(
+        parent_marker.parent,
+        parent_val,
+        expected_archive_sha256=parent_val["archive_sha256"],
+        expected_profile_sha256=parent_val["profile_sha256"],
+    )
+
     input_preflight(input_root, profile, repo)
     data = unique_marker(input_root, IMAGE_MARKER).parent
     software = unique_marker(input_root, "fresh_qwen_software.json")
@@ -1761,18 +1980,23 @@ def main(argv=None):
     if scratch_root.is_relative_to(working.absolute()) or working.absolute().is_relative_to(scratch_root):
         raise ValueError("DEVELOPMENT_V3_SCRATCH_SEPARATION")
     attempt = release["attempt_id"]
-    job_dir = working / attempt
-    job_dir.mkdir(exist_ok=False)
-    journal = job_dir / "journal"
-    restore_journal_v3(
-        safe(parent_marker.parent, parent_val["archive"]),
-        parent_val["archive_sha256"],
-        journal,
-        profile,
-        collection_raw,
-        sha256(collection_raw),
-        mode=args.mode,
-    )
+    with _materialize_verified_archive_bytes(
+        parent_archive_bytes,
+        parent_val["archive"],
+        scratch_root=scratch_root,
+    ) as resolved_archive:
+        job_dir = working / attempt
+        job_dir.mkdir(exist_ok=False)
+        journal = job_dir / "journal"
+        restore_journal_v3(
+            resolved_archive,
+            parent_val["archive_sha256"],
+            journal,
+            profile,
+            collection_raw,
+            sha256(collection_raw),
+            mode=args.mode,
+        )
     scratch = Path(tempfile.mkdtemp(prefix=attempt + "-", dir=scratch_root))
     info = scratch.stat()
     cfg = {
