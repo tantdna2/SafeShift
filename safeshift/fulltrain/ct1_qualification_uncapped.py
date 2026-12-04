@@ -36,11 +36,12 @@ REPAIR='docs/research/OWNER_CT1_V9_REPAIR_20261204.md'
 FORMAT_REPAIR='docs/research/OWNER_CT1_F_SCHEMA_REPAIR_20261204.md'
 TRUNCATION_REPAIR='docs/research/OWNER_CT1_F_TRUNCATION_REPAIR_20261204.md'
 REFERENCE_REPAIR='docs/research/OWNER_CT1_F_REFERENCE_REPAIR_20261204.md'
+DOMAIN_WIRE_REPAIR='docs/research/OWNER_CT1_F_DOMAIN_WIRE_REPAIR_20261204.md'
 
 
 def contract_for(profile):
     rv=route(profile)['version']
-    version=4 if rv==7 else 3 if rv==6 else 2 if rv==5 else 1
+    version=5 if rv==8 else 4 if rv==7 else 3 if rv==6 else 2 if rv==5 else 1
     deny(profile.get('successor_contract_version',1)==version,'CONTRACT_VERSION')
     return checked_contract(version=version)
 
@@ -48,9 +49,9 @@ def contract_for(profile):
 def route(profile=None, *, version=3):
     if profile is not None:
         kind=profile.get('qualification_release_kind')
-        deny(kind in ('OWNER_UNCAPPED_V3','OWNER_UNCAPPED_V4','OWNER_UNCAPPED_V5','OWNER_UNCAPPED_V6','OWNER_UNCAPPED_V7'),'ROUTE_KIND')
+        deny(kind in ('OWNER_UNCAPPED_V3','OWNER_UNCAPPED_V4','OWNER_UNCAPPED_V5','OWNER_UNCAPPED_V6','OWNER_UNCAPPED_V7','OWNER_UNCAPPED_V8'),'ROUTE_KIND')
         version=int(kind[-1])
-    deny(type(version) is int and version in (3,4,5,6,7),'ROUTE_VERSION')
+    deny(type(version) is int and version in (3,4,5,6,7,8),'ROUTE_VERSION')
     return dict(version=version,kind=f'OWNER_UNCAPPED_V{version}',
         schema=f'ct1-qualification-owner-uncapped-release-v{version}',
         marker=f'ct1-qualification-owner-uncapped-release.v{version}.json',
@@ -106,7 +107,7 @@ def finish_qualification(cfg, jobs, snapshot, result):
     failure=phases['failure']
     complete=jobs[0]['qualification']['measured_calls']==3 and failure is None
     verdict=None
-    if snapshot.get('schema') in ('ct1-qualification-history-snapshot-v5','ct1-qualification-history-snapshot-v6','ct1-qualification-history-snapshot-v7'):
+    if snapshot.get('schema') in ('ct1-qualification-history-snapshot-v5','ct1-qualification-history-snapshot-v6','ct1-qualification-history-snapshot-v7','ct1-qualification-history-snapshot-v8'):
         verdict=output_contract_verdict(cfg)
         if not all(v=='SUCCESS' for v in verdict.values()):
             failure=failure or 'REQUIRED_OUTPUT_CONTRACT_INVALID'
@@ -164,9 +165,9 @@ def preflight(repo,profile,profile_sha256):
     if r['version']>=4:
         deny(profile.get('qualification_writer_session')==snapshot['writer_session']
              and re.fullmatch('[a-f0-9-]{36}',snapshot['writer_session']) is not None,'WRITER_IDENTITY')
-        repair_doc=REFERENCE_REPAIR if r['version']==7 else TRUNCATION_REPAIR if r['version']==6 else FORMAT_REPAIR if r['version']==5 else REPAIR
+        repair_doc=DOMAIN_WIRE_REPAIR if r['version']==8 else REFERENCE_REPAIR if r['version']==7 else TRUNCATION_REPAIR if r['version']==6 else FORMAT_REPAIR if r['version']==5 else REPAIR
         deny(sha256(pinned(repo,profile,repair_doc))==snapshot['repair_instruction_sha256'],'REPAIR_INSTRUCTION')
-    if r['version'] in (5,6,7):
+    if r['version'] in (5,6,7,8):
         v=r['version'];c=contract_for(profile)
         raw=checked(read_regular(Path(repo)/f'qualification-envelope.v{v}.json',2*2**20),profile['envelope_sha256'])
         deny(sha256(raw)==profile.get('qualification_envelope_sha256'),'ENVELOPE_BINDING')
@@ -246,7 +247,7 @@ def main(argv=None):
     original=bounded_json(asset_raw);new=bounded_json(plan_raw)
     omitted={'source_commit'} if r['version']<5 else {'source_commit','successor_contract_version','runtime_sha256'}
     deny(json_bytes({k:v for k,v in original.items() if k not in omitted})==json_bytes({k:v for k,v in new.items() if k not in omitted}),'UNCHANGED_COHORT')
-    if r['version'] in (5,6,7):
+    if r['version'] in (5,6,7,8):
         c=contract_for(profile)
         deny(new.get('successor_contract_version')==c.version and new['runtime_sha256']==sha256(json_bytes(c.runtime())),'PLAN_CONTRACT')
     release,_=authority(profile,plan_raw,read_regular(release_marker,2*2**20),read_regular(repo/r['history'],2*2**20),read_regular(repo/r['audit'],2*2**20),repo=repo)

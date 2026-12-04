@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FACTS_PARSER = "ct1-successor-facts-v2.1"
 WIRE_V3_PARSER = "ct1-successor-facts-v3-wire"
 WIRE_V4_PARSER = "ct1-successor-facts-v4-wire"
+WIRE_V5_PARSER = "ct1-successor-facts-v5-wire"
 SPEC_FILES = {
     "docs/research/THESIS_CT1_E2_SUCCESSOR_SPEC.v2.md": "c6a91c250901649d65a186a5400b6762437a1f318b953b0a8c701970d6dbf2cc",
     "configs/ct1_e2/successor_rules.v2.json": "c098a21d2544bf437bfd6d137893a7e576770756bf1b01db091774634e6dbb98",
@@ -41,7 +42,7 @@ class Contract:
                 "prompt_sha256": {a: sha256(p) for a, p in prompts.items()},
                 "policy_sha256": sha256(self.registry), "facts_schema_sha256": sha256(self.schema),
                 "generation": _pilot48_generation(ROOT)}
-        if self.version in (3, 4):
+        if self.version in (3, 4, 5):
             base["facts_parser"] = self.facts_parser
             base["facts_wire_schema_sha256"] = sha256(self.wire_schema)
         return base
@@ -56,9 +57,9 @@ def load_successor_contract(*, version=1):
     """No root/policy/domain override; local ignored provenance is never opened."""
     for path, digest in SPEC_FILES.items():
         _read(path, digest)
-    if version not in (1, 2, 3, 4) or type(version) is not int:
+    if version not in (1, 2, 3, 4, 5) or type(version) is not int:
         raise ValueError('SUCCESSOR_CONTRACT_VERSION')
-    freezes = {1: (IMPLEMENTATION_FREEZE, IMPLEMENTATION_SHA), 2: (FORMAT_FREEZE, FORMAT_SHA), 3: (WIRE_V3_FREEZE, WIRE_V3_SHA), 4: (WIRE_V4_FREEZE, WIRE_V4_SHA)}
+    freezes = {1: (IMPLEMENTATION_FREEZE, IMPLEMENTATION_SHA), 2: (FORMAT_FREEZE, FORMAT_SHA), 3: (WIRE_V3_FREEZE, WIRE_V3_SHA), 4: (WIRE_V4_FREEZE, WIRE_V4_SHA), 5: (WIRE_V5_FREEZE, WIRE_V5_SHA)}
     path, freeze_digest = freezes[version]
     freeze = strict_json(_read(path, freeze_digest))
     if freeze["status"] != "PREPARED_NOT_RUN" or freeze["release"] != "NOT_GRANTED":
@@ -72,8 +73,8 @@ def load_successor_contract(*, version=1):
         raise ValueError("SUCCESSOR_ARMS")
     wire_schema = None
     facts_parser = FACTS_PARSER
-    if version in (3, 4):
-        expected_parser = WIRE_V4_PARSER if version == 4 else WIRE_V3_PARSER
+    if version in (3, 4, 5):
+        expected_parser = {3: WIRE_V3_PARSER, 4: WIRE_V4_PARSER, 5: WIRE_V5_PARSER}[version]
         if freeze.get("facts_parser") != expected_parser:
             raise ValueError("SUCCESSOR_WIRE_PARSER_CONTRACT")
         ws = freeze.get("facts_wire_schema")
@@ -98,3 +99,5 @@ WIRE_V3_FREEZE = 'configs/ct1_e2/successor_implementation_freeze.v3.json'
 WIRE_V3_SHA = 'bb94811ab24180e311abcec7f41a9c3478a0c3ef1e16e4a344e7ef85194f4b70'
 WIRE_V4_FREEZE = 'configs/ct1_e2/successor_implementation_freeze.v4.json'
 WIRE_V4_SHA = '6c23ff02ad9ad17b5c79ae033120b682b6928dbad276e280bdc029dc5a34db4f'
+WIRE_V5_FREEZE = 'configs/ct1_e2/successor_implementation_freeze.v5.json'
+WIRE_V5_SHA = '430c6a0e7e83490b8458313333e2c07f876788654baf7a6fb11a9b06ea75a066'

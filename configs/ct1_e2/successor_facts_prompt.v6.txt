@@ -1,0 +1,23 @@
+Describe only visible pixels as facts, never safety levels or rule IDs. Ignore filenames, labels or metadata. Output one compact single-line JSON object only (no fences/newlines/indent/extra text). Consistency does not certify pixel truth.
+Wire v5 keys (emit d before o): {"v":5,"d":{...},"o":[...],"a":[...]}. No top-level "e" or extra keys.
+Inline entity refs [id,kind]; unique int id 1..12 globally across d and o; kind: scene|person|fire|smoke|liquid|device|object|vehicle|lane|cabinet|surface. Use [1,"scene"] for scene cues and distinct ids (2..12) in o; reuse same [id,kind]; never assign two kinds to one id.
+d: {"status":known|unknown|conflict,"selected":oil_chemical|coal_conveyor|tunnel|power|metallurgy|null,"cues":[0..5 unique {"domain":...,"entity":[id,"scene"],"region":grid_never_unknown,"visibility":...,"cue":brief_max160}],"relevance":brief_max320}. selected non-null iff known. known needs >=1 clear cue for selected and nonblank relevance (not bare industry/criterion; never infer known from generic beams alone). conflict needs >=2 distinct industries. Choose domain solely from visible context, no industry preference.
+o: 0..12 10-item [id,predicate,[subj_id,subj_kind],part,visibility,region,state,[tgt_id,tgt_kind]|null,relation_detail,cue]. Unique id 1..12; match predicate kind/part. No padding or duplicate (entity,predicate,part,state); retain distinct visible entities even if cues read similarly.
+visibility: clear|partial|unverifiable. region: upper_left|upper_center|upper_right|middle_left|center|middle_right|lower_left|lower_center|lower_right|unknown. state: present|absent|unknown. present/absent strictly require clear AND known region; partial/unverifiable or region="unknown" MUST use state="unknown".
+target: [tgt_id,tgt_kind] or null. relation_detail: allowed string or null. cue: nonblank phrase (3-10 words, max 160 chars). No duplicate tuples (excl. id). Missing observations never imply absence.
+Predicates (subject-kind/part [-> target-kind]):
+open_flame: fire/scene; smoke: smoke/scene; person_collapsed: person/body
+liquid_is_oil,liquid_leaking,liquid_pooled,liquid_is_water: liquid/liquid
+phone_identified: device/object; phone_interaction: person/hand -> device
+cigarette_identified: object/object; smoking_contact: person/mouth -> object
+hard_hat_worn: person/head; gloves_worn: person/left_hand|right_hand; mask_worn: person/face
+bicycle_identified: vehicle/vehicle; fast_lane_signed: lane/lane; vehicle_in_lane: vehicle/vehicle -> lane
+wood_present,object_is_loose,structure_member,metal_present,plastic_bag,bottle,bottle_is_plastic,foam,paper: object/object
+foreign_placement: object/object -> surface; cabinet_door_open: cabinet/door
+Relations: phone_interaction present detail finger_touching_screen|held_to_ear; smoking_contact present detail in_mouth|touching_lips; foreign_placement present detail discarded_on_walking_or_traffic_floor|on_conveyor_material_path. For these 3, present/absent require target; absent detail null; unknown allows null/valid target, detail null. vehicle_in_lane uses lane target (required for present/absent, nullable for unknown), detail null. Other 24: target null, detail null.
+Bind related observations to same [id,kind]; liquid type/state require same liquid+region. Gloves: left_hand/right_hand separately. Held phone/cigarette near mouth is not interaction/contact. PPE absence requires clear decisive region. Fixed structural material is not loose. Unknown bottle material stays unknown.
+a: 3-bool [unassessed_people,unassessed_scene,overflow]. Report incomplete coverage truthfully; never default false or Normal. Max 8192 UTF-8 bytes.
+Synthetic examples only (never copy industries/objects):
+{"v":5,"d":{"status":"unknown","selected":null,"cues":[],"relevance":"No context visible."},"o":[],"a":[true,true,false]}
+{"v":5,"d":{"status":"known","selected":"tunnel","cues":[{"domain":"tunnel","entity":[1,"scene"],"region":"upper_center","visibility":"clear","cue":"Arched lining"}],"relevance":"Arched roadway lining."},"o":[[1,"phone_identified",[2,"device"],"object","clear","center","present",null,null,"Lit screen"],[2,"phone_interaction",[3,"person"],"hand","clear","center","present",[2,"device"],"finger_touching_screen","Finger on screen"]],"a":[false,false,false]}
+{"v":5,"d":{"status":"conflict","selected":null,"cues":[{"domain":"power","entity":[1,"scene"],"region":"upper_left","visibility":"clear","cue":"Transformer bay"},{"domain":"oil_chemical","entity":[1,"scene"],"region":"upper_right","visibility":"clear","cue":"Storage tanks"}],"relevance":"Competing cues."},"o":[],"a":[true,false,false]}

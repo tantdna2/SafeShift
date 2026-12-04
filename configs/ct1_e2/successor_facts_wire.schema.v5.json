@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "safeshift.ct1.successor-facts-wire.v5",
+  "title": "CT1 Successor Facts Hybrid Named-Domain Inline-Entity Wire Encoding v5",
+  "description": "Versioned hybrid JSON wire encoding v5 with named canonical domain/cue objects (explicit inline entity [id, kind]) and compact 10-item observation tuples (explicit inline [id, kind] subjects and non-null targets), plus optional representation-only u (unused entities) and k (exact entity-ID permutation) for exact lossless 1-to-1 round-trip to canonical successor_facts.schema.v2.json (schema_version=2). Deterministic first-use traversal is d.cues then o then u regardless of raw JSON object key order. No silent defaults, kind/domain inference, aliases, or missing-field repair.",
+  "type": "object",
+  "$defs": {
+    "entityRef": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        {
+          "enum": [
+            "scene",
+            "person",
+            "fire",
+            "smoke",
+            "liquid",
+            "device",
+            "object",
+            "vehicle",
+            "lane",
+            "cabinet",
+            "surface"
+          ]
+        }
+      ],
+      "items": false
+    }
+  },
+  "properties": {
+    "v": {
+      "const": 5,
+      "description": "Wire encoding version 5; maps losslessly to canonical schema_version=2."
+    },
+    "d": {
+      "type": "object",
+      "description": "Named domain object with exact canonical keys status, selected, cues, relevance.",
+      "properties": {
+        "status": {
+          "enum": [
+            "known",
+            "unknown",
+            "conflict"
+          ]
+        },
+        "selected": {
+          "enum": [
+            "oil_chemical",
+            "coal_conveyor",
+            "tunnel",
+            "power",
+            "metallurgy",
+            null
+          ]
+        },
+        "cues": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "properties": {
+              "domain": {
+                "enum": [
+                  "oil_chemical",
+                  "coal_conveyor",
+                  "tunnel",
+                  "power",
+                  "metallurgy"
+                ]
+              },
+              "entity": {
+                "$ref": "#/$defs/entityRef"
+              },
+              "region": {
+                "enum": [
+                  "upper_left",
+                  "upper_center",
+                  "upper_right",
+                  "middle_left",
+                  "center",
+                  "middle_right",
+                  "lower_left",
+                  "lower_center",
+                  "lower_right"
+                ]
+              },
+              "visibility": {
+                "enum": [
+                  "clear",
+                  "partial",
+                  "unverifiable"
+                ]
+              },
+              "cue": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "domain",
+              "entity",
+              "region",
+              "visibility",
+              "cue"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "relevance": {
+          "type": "string",
+          "maxLength": 320
+        }
+      },
+      "required": [
+        "status",
+        "selected",
+        "cues",
+        "relevance"
+      ],
+      "additionalProperties": false
+    },
+    "o": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "Compact observation tuples [id, predicate, [subject_id, subject_kind], part, visibility, region, state, [target_id, target_kind]|null, relation_detail, cue].",
+      "items": {
+        "type": "array",
+        "minItems": 10,
+        "maxItems": 10,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          {
+            "enum": [
+              "bicycle_identified",
+              "bottle",
+              "bottle_is_plastic",
+              "cabinet_door_open",
+              "cigarette_identified",
+              "fast_lane_signed",
+              "foam",
+              "foreign_placement",
+              "gloves_worn",
+              "hard_hat_worn",
+              "liquid_is_oil",
+              "liquid_is_water",
+              "liquid_leaking",
+              "liquid_pooled",
+              "mask_worn",
+              "metal_present",
+              "object_is_loose",
+              "open_flame",
+              "paper",
+              "person_collapsed",
+              "phone_identified",
+              "phone_interaction",
+              "plastic_bag",
+              "smoke",
+              "smoking_contact",
+              "structure_member",
+              "vehicle_in_lane",
+              "wood_present"
+            ]
+          },
+          {
+            "$ref": "#/$defs/entityRef"
+          },
+          {
+            "enum": [
+              "scene",
+              "body",
+              "head",
+              "face",
+              "left_hand",
+              "right_hand",
+              "hand",
+              "mouth",
+              "liquid",
+              "object",
+              "vehicle",
+              "lane",
+              "door"
+            ]
+          },
+          {
+            "enum": [
+              "clear",
+              "partial",
+              "unverifiable"
+            ]
+          },
+          {
+            "enum": [
+              "upper_left",
+              "upper_center",
+              "upper_right",
+              "middle_left",
+              "center",
+              "middle_right",
+              "lower_left",
+              "lower_center",
+              "lower_right",
+              "unknown"
+            ]
+          },
+          {
+            "enum": [
+              "present",
+              "absent",
+              "unknown"
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/entityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "enum": [
+              null,
+              "finger_touching_screen",
+              "held_to_ear",
+              "in_mouth",
+              "touching_lips",
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          }
+        ],
+        "items": false
+      }
+    },
+    "a": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "Assessment tuple [unassessed_people, unassessed_scene, overflow] mapping 1-to-1 to canonical assessment.",
+      "prefixItems": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "boolean"
+        }
+      ],
+      "items": false
+    },
+    "u": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "Optional representation-only unused entity pairs [id, kind] strictly disjoint from all inline references in d.cues and o; omitted in ordinary generation when empty.",
+      "items": {
+        "$ref": "#/$defs/entityRef"
+      }
+    },
+    "k": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "description": "Optional representation-only exact permutation of all declared entity IDs (used union u) when canonical entity array order differs from deterministic d.cues->o->u first-use order; omitted when unnecessary.",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 12
+      }
+    }
+  },
+  "required": [
+    "v",
+    "d",
+    "o",
+    "a"
+  ],
+  "additionalProperties": false,
+  "$comment": "Strict stdlib decoder enforces exact required keys (v,d,o,a) and optional keys subset of (u,k), exact named domain/cue object keys, exact observation/assessment tuple arities, strict Python types (no bool-as-int, float-as-int, or int-as-bool), global kind consistency across d.cues and o, strict used/u disjointness, exact k permutation equality, <=12 total unique entities, 8192 UTF-8 byte bound on both raw wire and mapped canonical JSON, and unchanged canonical successor_facts.schema.v2.json plus cross-reference/duplicate/kind/part/target/conflict validation."
+}

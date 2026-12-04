@@ -1,0 +1,538 @@
+{
+  "amendment_sha256": "c5f97a9156c17e5116df9c2ebb8e94c2df02c10af125dd16cfdf81b7adbd5a86",
+  "kernel_id": 149294497,
+  "predecessor_sha256": "4a668aba0d732226580408e0e14ae57846bd1e86468e8523ff5c18973c0cf33d",
+  "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+  "quick_save_no_run_versions": [
+    1,
+    4,
+    8,
+    10,
+    12,
+    14,
+    16
+  ],
+  "records": [
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-c4acca836ad6",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "log": {
+          "bytes": 0,
+          "reference": "owner-version3-failure/v2.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "metadata": {
+          "bytes": 1011,
+          "reference": "owner-version3-failure/v2-metadata.json",
+          "sha256": "5e8eba4c44619a1770ccd1fa72532b72488e5fe354aae6cd2105b96298e7e361"
+        },
+        "notebook": {
+          "bytes": 45151,
+          "reference": "owner-version3-failure/v2-notebook.ipynb",
+          "sha256": "b2567e77d483676e94e56e079c20adfd588c270c47050a326df3275e5cd8616d"
+        },
+        "summary": {
+          "bytes": 629,
+          "reference": "owner-version3-failure/v2-summary.json",
+          "sha256": "16a3d3b7ce1ef1f7c29c9b2b32e2ae889f1ca07ab34f6fa853290da5dc516270"
+        }
+      },
+      "kernel_id": 149294497,
+      "model_call_evidence": "UNKNOWN_NO_REFUND",
+      "model_calls": "UNKNOWN",
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "refund": false,
+      "release_sha256": "fd8dce2e57f0d006e396d32230ac4edfd3c810d22ef320d64fce3effe5f164e8",
+      "reserved_seconds": 5400,
+      "source_commit": "72b95ef51f4cdb51a8fbb1e73806d36c84deb76c",
+      "status": "CANCEL_ACKNOWLEDGED",
+      "version": 2
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-c4acca836ad6",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "log": {
+          "bytes": 14443,
+          "reference": "owner-version3-failure/v3.log",
+          "sha256": "8927f27e2886cf262ce94a383645d3c148862189c9500a4bac192431d5928e75"
+        },
+        "metadata": {
+          "bytes": 1011,
+          "reference": "owner-version3-failure/v3-metadata.json",
+          "sha256": "f7e7cf39439ffed5fef8014d6b20aa642700be906ae14764b014d894bde2d756"
+        },
+        "notebook": {
+          "bytes": 45179,
+          "reference": "owner-version3-failure/v3-notebook.ipynb",
+          "sha256": "0a0ceac0e2a11f673c7e921913a0a37419562e579c306591fe6e53ab5dc949d2"
+        },
+        "summary": {
+          "bytes": 620,
+          "reference": "owner-version3-failure/v3-summary.json",
+          "sha256": "87c180db0d721386ac4cd96a44745245ea9fb2d95c65806c9530188a88d90254"
+        }
+      },
+      "kernel_id": 149294497,
+      "model_call_evidence": "PRE_LOAD_DISCOVERY_FAILURE_TRACE",
+      "model_calls": 0,
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "refund": false,
+      "release_sha256": "fd8dce2e57f0d006e396d32230ac4edfd3c810d22ef320d64fce3effe5f164e8",
+      "reserved_seconds": 5400,
+      "source_commit": "72b95ef51f4cdb51a8fbb1e73806d36c84deb76c",
+      "status": "ERROR",
+      "version": 3
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-9fdac3482d7d",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "log": {
+          "bytes": 0,
+          "reference": "owner-version7-failure/v5.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "metadata": {
+          "bytes": 1011,
+          "reference": "owner-version7-failure/v5-metadata.json",
+          "sha256": "60adf403907b457e8b9e2cfdbbf67a546b3b49b1027717d9983178289f1be94f"
+        },
+        "notebook": {
+          "bytes": 46096,
+          "reference": "owner-version7-failure/v5-notebook.ipynb",
+          "sha256": "3a00cc7e12e5408d97505551fbd144bd3d8f690d82c28b3d2bf3c1777f8ff596"
+        },
+        "summary": {
+          "bytes": 326,
+          "reference": "owner-version7-failure/v5-summary.json",
+          "sha256": "b15552e445629313d8fdba387e63a3613bb99ae8be655bdfd664a2c79e1a8be1"
+        }
+      },
+      "kernel_id": 149294497,
+      "model_call_evidence": "UNKNOWN_NO_REFUND",
+      "model_calls": "UNKNOWN",
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "refund": false,
+      "release_sha256": "f55bf3bfc1b476d86c2a9598db54478bb780bb4378bc0c08788dc72b75338e03",
+      "reserved_seconds": 5400,
+      "source_commit": "a3ebc554f990eaf3ab3da70761d6086f26158701",
+      "status": "CANCEL_ACKNOWLEDGED",
+      "version": 5
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-9fdac3482d7d",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "log": {
+          "bytes": 2,
+          "reference": "owner-version7-failure/v6.log",
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "metadata": {
+          "bytes": 1011,
+          "reference": "owner-version7-failure/v6-metadata.json",
+          "sha256": "645b843f69e338a193c835702c2453bf7db20ef2fe10fea71fed96c302cf629e"
+        },
+        "notebook": {
+          "bytes": 46096,
+          "reference": "owner-version7-failure/v6-notebook.ipynb",
+          "sha256": "3a00cc7e12e5408d97505551fbd144bd3d8f690d82c28b3d2bf3c1777f8ff596"
+        },
+        "summary": {
+          "bytes": 326,
+          "reference": "owner-version7-failure/v6-summary.json",
+          "sha256": "295d35148ffc70a728d008aea23960ae278ef3069d626ce596762cdc24a34150"
+        }
+      },
+      "kernel_id": 149294497,
+      "model_call_evidence": "UNKNOWN_NO_REFUND",
+      "model_calls": "UNKNOWN",
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "refund": false,
+      "release_sha256": "f55bf3bfc1b476d86c2a9598db54478bb780bb4378bc0c08788dc72b75338e03",
+      "reserved_seconds": 5400,
+      "source_commit": "a3ebc554f990eaf3ab3da70761d6086f26158701",
+      "status": "CANCEL_ACKNOWLEDGED",
+      "version": 6
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-9fdac3482d7d",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "log": {
+          "bytes": 16414,
+          "reference": "owner-version7-failure/v7.log",
+          "sha256": "16f399ae7ea9bdddc304a982d9baa7dca952fe391b8f9d8d49490b279cd2cb9f"
+        },
+        "metadata": {
+          "bytes": 1011,
+          "reference": "owner-version7-failure/v7-metadata.json",
+          "sha256": "f952799519f4072824d37266205e2cf22b6b8ea79fc35dbfee19709d278cfd35"
+        },
+        "notebook": {
+          "bytes": 46096,
+          "reference": "owner-version7-failure/v7-notebook.ipynb",
+          "sha256": "3a00cc7e12e5408d97505551fbd144bd3d8f690d82c28b3d2bf3c1777f8ff596"
+        },
+        "summary": {
+          "bytes": 3109,
+          "reference": "owner-version7-failure/v7-summary.json",
+          "sha256": "396f41005abe305cd3e60e509b5a9ca50e4f1a6df7850c929fd24472154fa22e"
+        }
+      },
+      "kernel_id": 149294497,
+      "model_call_evidence": "SETUP_ONLY_NO_PROBE_OR_WORKER_TRACE",
+      "model_calls": 0,
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "refund": false,
+      "release_sha256": "f55bf3bfc1b476d86c2a9598db54478bb780bb4378bc0c08788dc72b75338e03",
+      "reserved_seconds": 5400,
+      "source_commit": "a3ebc554f990eaf3ab3da70761d6086f26158701",
+      "status": "ERROR",
+      "version": 7
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-bbd899991ab3",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "custody": {
+          "bytes": 11762,
+          "reference": "owner-version9-results/OUTPUT_CUSTODY.json",
+          "sha256": "10ed21879f453dfcae11fd219810815af48c057e90274a7e25b13cbdcad1f088"
+        },
+        "log": {
+          "bytes": 2567,
+          "reference": "owner-version9-results/v9.log",
+          "sha256": "3f01ddf08165fe1aa2ea6850bf02b21c43f3d2330afc9cd323ac3f05b7365205"
+        },
+        "metadata": {
+          "bytes": 1026,
+          "reference": "owner-version9-results/v9-metadata.json",
+          "sha256": "1dfd29b17ff559fdc456d1180728f02bfd4b6ac8e6944f2b4796ced92b73f69c"
+        },
+        "notebook": {
+          "bytes": 47193,
+          "reference": "owner-version9-results/v9-notebook.ipynb",
+          "sha256": "b7ce4d5c829264c7596609010107f812eb670ffbd45242ef6b93c6717b2e69ed"
+        },
+        "qualification_status": {
+          "bytes": 672,
+          "reference": "owner-version9-results/outputs/ct1-qualification-bbd899991ab3/qualification-status.json",
+          "sha256": "423efd5ace2ad17e0adc5002b47a6a9407ef03e26b9d38e57935d64e6aae7631"
+        },
+        "summary": {
+          "bytes": 7842,
+          "reference": "owner-version9-results/INSPECTION.json",
+          "sha256": "a7de7a76985070547861b386e01a9be824bb81c6cc48b9da9821e1edb3852444"
+        },
+        "verified_result": {
+          "bytes": 6484,
+          "reference": "owner-version9-results/VERIFIED_RESULT.json",
+          "sha256": "ac096d7c4564b1860a3f2aa4ccda98c47d81c9ca9e2dab09d7f02d09b8609bb2"
+        }
+      },
+      "kernel_id": 149294497,
+      "model_call_evidence": "VERIFIED_JOURNAL_AND_RAW_ZERO_CALLS",
+      "model_calls": 0,
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "qualification_complete": false,
+      "refund": false,
+      "release_sha256": "58b76c51958cbb4dbe780b60cd3ff24d63a4e16b3a0bcca2af502d123b550cd3",
+      "reserved_seconds": 5400,
+      "source_commit": "6c540127673a49079a4b7315decad14c5f91b5ec",
+      "status": "COMPLETE",
+      "stop_session": "UNCONFIRMED_NO_NEW_RECEIPT",
+      "version": 9
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-962d4dcfd993",
+      "billing": "UNKNOWN",
+      "content_verdict": {
+        "A": "SUCCESS",
+        "D": "SUCCESS",
+        "F": "INVALID"
+      },
+      "evidence": {
+        "INDEPENDENT_RESULT_REVIEW.json": {
+          "bytes": 6799,
+          "reference": "owner-version11-results/audit/INDEPENDENT_RESULT_REVIEW.json",
+          "sha256": "e3e6e2538b3a898f44d4a3b36f2fbb3050363f7799fa531f6eff208f43674a5f"
+        },
+        "OUTPUT_CUSTODY.json": {
+          "bytes": 15629,
+          "reference": "owner-version11-results/OUTPUT_CUSTODY.json",
+          "sha256": "10dfba53dfd4cd8f9d61878cebb61397b5385184cbe1a20930c3aa78c70213af"
+        },
+        "VERIFIED_RESULT.json": {
+          "bytes": 5351,
+          "reference": "owner-version11-results/VERIFIED_RESULT.json",
+          "sha256": "ba5e349397152fdb29d49ceb2ec4d50ccee913170e8e8b919f0cf8e715a1e6b4"
+        },
+        "qualification-status.json": {
+          "bytes": 714,
+          "reference": "owner-version11-results/outputs/ct1-qualification-962d4dcfd993/qualification-status.json",
+          "sha256": "daa9a4d1a2664ef2bf50c704eb87cef111f470fe763a5c6ddf58e79890a9be07"
+        },
+        "v11-metadata.json": {
+          "bytes": 1027,
+          "reference": "owner-version11-results/v11-metadata.json",
+          "sha256": "8b70c07c25f12de23eca6013ce2abbb42d13f08672d851a6190b4fe20cc404f9"
+        }
+      },
+      "kernel_id": 149294497,
+      "measured_calls": 3,
+      "model_calls": 3,
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "qualification_complete": false,
+      "refund": false,
+      "reserved_seconds": 5400,
+      "source_commit": "995d408a27278f8abd91ae1d3cedfa907da34cf0",
+      "status": "COMPLETE",
+      "stop_session": "UNCONFIRMED_NO_NEW_RECEIPT",
+      "transport_complete": true,
+      "version": 11
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-398b9dfdad8f",
+      "billing": "UNKNOWN",
+      "content_verdict": {
+        "A": "SUCCESS",
+        "D": "SUCCESS",
+        "F": "INVALID"
+      },
+      "evidence": {
+        "INDEPENDENT_RESULT_REVIEW.json": {
+          "bytes": 170722,
+          "reference": "owner-version13-results/audit/INDEPENDENT_RESULT_REVIEW.json",
+          "sha256": "8d0a91ed7310bfb5bb00b88b3add1398ed9dc1095a438c8427be3832fe4aa795"
+        },
+        "OUTPUT_CUSTODY.json": {
+          "bytes": 15630,
+          "reference": "owner-version13-results/OUTPUT_CUSTODY.json",
+          "sha256": "8d3669f68d006c85e536c3b6846fcdbccf6fade4402208bfa32faccd8f2b93dc"
+        },
+        "VERIFIED_RESULT.json": {
+          "bytes": 6237,
+          "reference": "owner-version13-results/VERIFIED_RESULT.json",
+          "sha256": "b42a6618d7fffe6003b97547b896ca619077ac52c5a296397eaca0db06bd362d"
+        },
+        "f_raw.json": {
+          "bytes": 3420,
+          "reference": "owner-version13-results/outputs/ct1-qualification-398b9dfdad8f/journal/qualification/ct1-qualification-398b9dfdad8f/003/raw.json",
+          "sha256": "3874390f0310cb670dd1f7f75e3a8a090f49dbd30f3c65b6d3135ffd6014a282"
+        },
+        "qualification-status.json": {
+          "bytes": 911,
+          "reference": "owner-version13-results/outputs/ct1-qualification-398b9dfdad8f/qualification-status.json",
+          "sha256": "ed4ef96fe6b38f826c70dacd07f9cb833e0f767f0bf147216d4b93986bd6a63a"
+        },
+        "v13-metadata.json": {
+          "bytes": 1027,
+          "reference": "owner-version13-results/v13-metadata.json",
+          "sha256": "1b7af4e526e8cfb6976a087a0c59a652c89a37a13c1cbaad381ef5da6c12a67d"
+        }
+      },
+      "f_at_cap": true,
+      "f_eos": false,
+      "f_output_tokens": 768,
+      "f_parse_error": "Unterminated string starting at: line 127 column 7 (char 2671)",
+      "kernel_id": 149294497,
+      "measured_calls": 3,
+      "model_calls": 3,
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "qualification_complete": false,
+      "refund": false,
+      "reserved_seconds": 5400,
+      "source_commit": "b57c76ed14c45d61297c6e1c3b93b0a2c36be686",
+      "status": "ERROR",
+      "stop_session": "UNCONFIRMED_NO_NEW_RECEIPT",
+      "transport_complete": true,
+      "version": 13
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-c3bfb505465a",
+      "billing": "UNKNOWN",
+      "content_verdict": {
+        "A": "SUCCESS",
+        "D": "SUCCESS",
+        "F": "INVALID"
+      },
+      "evidence": {
+        "NEON_VERSION15_DIAGNOSIS.json": {
+          "bytes": 15624,
+          "reference": "owner-version15-results/audit/NEON_VERSION15_DIAGNOSIS.json",
+          "sha256": "96b49252b2700db2085dfd441b98d49ed37ae97c9540946f9a47b6644729b033"
+        },
+        "OUTPUT_CUSTODY.json": {
+          "bytes": 15629,
+          "reference": "owner-version15-results/OUTPUT_CUSTODY.json",
+          "sha256": "9eaadc6b48070b1dddf9ba98dd131eb568572ff46611374f4c25e56bade88f0a"
+        },
+        "VERIFIED_RESULT.json": {
+          "bytes": 6655,
+          "reference": "owner-version15-results/VERIFIED_RESULT.json",
+          "sha256": "40a62891d5915b73848901b3772d6f5308aba957c77af0a33aa62e286ae339f5"
+        },
+        "f_raw.json": {
+          "bytes": 575,
+          "reference": "owner-version15-results/outputs/ct1-qualification-c3bfb505465a/journal/qualification/ct1-qualification-c3bfb505465a/003/raw.json",
+          "sha256": "6b7d952986238ba10a1c662e625f8d81d9fa65e5f5471842c173bb805e6b630d"
+        },
+        "qualification-status.json": {
+          "bytes": 910,
+          "reference": "owner-version15-results/outputs/ct1-qualification-c3bfb505465a/qualification-status.json",
+          "sha256": "2e15b5047fbe8f80016da95bd4550e207642edf94b467eb6ee1dabf3bc6f6aa6"
+        },
+        "v15-metadata.json": {
+          "bytes": 1027,
+          "reference": "owner-version15-results/v15-metadata.json",
+          "sha256": "c88c0f4d533c9336e28c6d27eded0fa7eb5fe98dd9cb5a248a6008afc5400733"
+        }
+      },
+      "f_at_cap": false,
+      "f_eos": true,
+      "f_output_tokens": 59,
+      "f_parse_error": "SUBJECT_KIND_OR_REFERENCE",
+      "kernel_id": 149294497,
+      "measured_calls": 3,
+      "model_calls": 3,
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "qualification_complete": false,
+      "refund": false,
+      "reserved_seconds": 5400,
+      "source_commit": "db17cfe7d694cf76dc9637c6d0f6d525c1520835",
+      "status": "ERROR",
+      "stop_session": "UNCONFIRMED_NO_NEW_RECEIPT",
+      "transport_complete": true,
+      "version": 15
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-100f94feb9d5",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "INTERMEDIATE_VERSION_METADATA.json": {
+          "bytes": 4519,
+          "reference": "owner-version19-results/INTERMEDIATE_VERSION_METADATA.json",
+          "sha256": "97e6496a21d97d699db69fba6eb4ab295561b053b2aef606afda0faa16bc03bc"
+        },
+        "v17-historical-notebook.ipynb": {
+          "bytes": 50983,
+          "reference": "owner-version19-results/v17-historical-notebook.ipynb",
+          "sha256": "092dcc7e0e9b62be0527fc8a72745944f1cd3f341b2fc6e2a6644325e223e191"
+        }
+      },
+      "execution_type": "UNDETERMINED_FROM_STATUS_ALONE",
+      "kernel_id": 149294497,
+      "model_call_evidence": "UNKNOWN_NO_REFUND",
+      "model_calls": "UNKNOWN",
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "refund": false,
+      "reserved_seconds": 5400,
+      "source_commit": "c37f9b044dbb0be919dc997ad48ec158d451ed19",
+      "status": "CANCEL_ACKNOWLEDGED",
+      "stop_session": "UNCONFIRMED_NO_NEW_RECEIPT",
+      "version": 17
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-100f94feb9d5",
+      "billing": "UNKNOWN",
+      "evidence": {
+        "INTERMEDIATE_VERSION_METADATA.json": {
+          "bytes": 4519,
+          "reference": "owner-version19-results/INTERMEDIATE_VERSION_METADATA.json",
+          "sha256": "97e6496a21d97d699db69fba6eb4ab295561b053b2aef606afda0faa16bc03bc"
+        },
+        "v18-historical-notebook.ipynb": {
+          "bytes": 50983,
+          "reference": "owner-version19-results/v18-historical-notebook.ipynb",
+          "sha256": "092dcc7e0e9b62be0527fc8a72745944f1cd3f341b2fc6e2a6644325e223e191"
+        }
+      },
+      "execution_type": "UNDETERMINED_FROM_STATUS_ALONE",
+      "kernel_id": 149294497,
+      "model_call_evidence": "UNKNOWN_NO_REFUND",
+      "model_calls": "UNKNOWN",
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "refund": false,
+      "reserved_seconds": 5400,
+      "source_commit": "c37f9b044dbb0be919dc997ad48ec158d451ed19",
+      "status": "CANCEL_ACKNOWLEDGED",
+      "stop_session": "UNCONFIRMED_NO_NEW_RECEIPT",
+      "version": 18
+    },
+    {
+      "allocation": "UNKNOWN",
+      "attempt_id": "ct1-qualification-100f94feb9d5",
+      "billing": "UNKNOWN",
+      "content_verdict": {
+        "A": "SUCCESS",
+        "D": "SUCCESS",
+        "F": "INVALID"
+      },
+      "evidence": {
+        "NEON_VERSION19_DIAGNOSIS.json": {
+          "bytes": 13571,
+          "reference": "owner-version19-results/audit/NEON_VERSION19_DIAGNOSIS.json",
+          "sha256": "171d3e8dccd4e79b548e94b49490654538531a6498f697017a7ddb162701ad18"
+        },
+        "OUTPUT_CUSTODY.json": {
+          "bytes": 15630,
+          "reference": "owner-version19-results/OUTPUT_CUSTODY.json",
+          "sha256": "dd2a6f4f27381854deb3741d9e982e65c79a38f034470c0ee7c8d1d151e647b4"
+        },
+        "VERIFIED_RESULT.json": {
+          "bytes": 9660,
+          "reference": "owner-version19-results/VERIFIED_RESULT.json",
+          "sha256": "6df42e91e451631c588d4a9f21788a5465ac59044dd685c6e9d701f040fb5495"
+        },
+        "f_raw.json": {
+          "bytes": 1776,
+          "reference": "owner-version19-results/outputs/ct1-qualification-100f94feb9d5/journal/qualification/ct1-qualification-100f94feb9d5/003/raw.json",
+          "sha256": "91f64d745bde054d93a6d849fd7727a9b1987f491c98a23449cccd62e7a5ca11"
+        },
+        "qualification-status.json": {
+          "bytes": 911,
+          "reference": "owner-version19-results/outputs/ct1-qualification-100f94feb9d5/qualification-status.json",
+          "sha256": "52eaefdb8585f52fa3f4fe4e3b211b1ba1c8793846fa47a4de823f6cfebb9ca9"
+        },
+        "v19-metadata.json": {
+          "bytes": 1027,
+          "reference": "owner-version19-results/v19-metadata.json",
+          "sha256": "5c616d0c88822faf819dc76deac0acd9d4c2b12a767bb97211646c0db2325c23"
+        }
+      },
+      "f_at_cap": false,
+      "f_eos": true,
+      "f_output_tokens": 308,
+      "f_parse_error": "WIRE_V4_DOMAIN_CUE_ARITY",
+      "kernel_id": 149294497,
+      "measured_calls": 3,
+      "model_calls": 3,
+      "provider_ref": "nguynanhtn/safeshift-ct1-qualification-only-20261203",
+      "qualification_complete": false,
+      "refund": false,
+      "reserved_seconds": 5400,
+      "source_commit": "c37f9b044dbb0be919dc997ad48ec158d451ed19",
+      "status": "ERROR",
+      "stop_session": "UNCONFIRMED_NO_NEW_RECEIPT",
+      "transport_complete": true,
+      "version": 19
+    }
+  ],
+  "repair_instruction_sha256": "f305c5c7f40d69bc69d950f3638e1e11413bd69bebd81d6de8e3040ab965f727",
+  "schema": "ct1-qualification-history-snapshot-v8",
+  "writer_session": "718181bc-750b-4a7f-9704-2000847c4173"
+}

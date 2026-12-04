@@ -1,0 +1,54 @@
+{
+  "facts_parser": "ct1-successor-facts-v5-wire",
+  "facts_wire_schema": {
+    "path": "configs/ct1_e2/successor_facts_wire.schema.v5.json",
+    "sha256": "eadc1f161b6b6d5ce6f3c5863aa09683b68dd53f15fef23f53ed01fecdcf31ac"
+  },
+  "files": {
+    "configs/ct1_e2/coverage_evidence.v1.json": "c52213be55c014927c8afe2556359091eff5232ab7799509aaccad8e9d1446c4",
+    "configs/ct1_e2/successor_direct.v2.txt": "c8996335d5094be3bbedea64026b6c65cdfbc8126dbf3fd394e3c051eae84d70",
+    "configs/ct1_e2/successor_facts.schema.v2.json": "721abd5e8217d424ae5b75aa528ab50d7cd2eb3b95b62914fb26d87314abe51d",
+    "configs/ct1_e2/successor_facts_prompt.v2.txt": "0eb98dc6619050da63817165449093b4435e8389b6109edaa357a4b71293eae1",
+    "configs/ct1_e2/successor_facts_prompt.v3.txt": "ef76d3db7298fd511e94a7a9c6fb9fc1b03ecae697fa4af66d574d7ec0a44697",
+    "configs/ct1_e2/successor_facts_prompt.v4.txt": "3bfd8a49c35ff099263351aee015286e13f452e0c171e62ca3353dcc2b276b0b",
+    "configs/ct1_e2/successor_facts_prompt.v5.txt": "99ef15e3b1881ff984a447f79d648835f309b5271455b7f495ad96553f2e0a0f",
+    "configs/ct1_e2/successor_facts_prompt.v6.txt": "0bf60d05acb0452f4911c206234a751e4e29c0876f664e42f4bf597942790596",
+    "configs/ct1_e2/successor_facts_wire.schema.v3.json": "fe21f9d8d7261a1e8d65c2cc25f2a9823443812afb546541561a04b677c9cbed",
+    "configs/ct1_e2/successor_facts_wire.schema.v4.json": "ab424d42b3b54a9619b5b6f8d8d1e731a0031885dbb72766e95457359616d067",
+    "configs/ct1_e2/successor_facts_wire.schema.v5.json": "eadc1f161b6b6d5ce6f3c5863aa09683b68dd53f15fef23f53ed01fecdcf31ac",
+    "configs/ct1_e2/successor_format_examples.v1.json": "24240de2507049b63a64545d2fd03ec6c0c46d4be2628c985bb5b547e169d510",
+    "configs/ct1_e2/successor_rubric_fixtures.v2.json": "412748ec4036924e9d18e168b7b893308978e043c7b85d95610be4b60b205b0a",
+    "configs/ct1_e2/successor_rules.v2.json": "c098a21d2544bf437bfd6d137893a7e576770756bf1b01db091774634e6dbb98",
+    "configs/ct1_e2/successor_source_inventory.v2.json": "dfc350928428e303903e43caad0b7a46cb9aeb027156cbe017f9ecf670271a06",
+    "configs/ct1_e2/successor_spec_freeze.v2.json": "be8f4f67b2c7c49cf295ecb1634031d00c6c8dc300742d9e27891161d8ea5363",
+    "configs/ct1_e2/successor_wire_examples.v1.json": "f33e43bb4d8a53133f9b37b32a0aa2a5b9c272fc6dd49d031ccb15e0b748606c",
+    "configs/ct1_e2/successor_wire_v4_examples.v1.json": "6219d2d71e1e2003feb6cca5a6719fb5b57add16934f17e4e7b01ba317a6fe54",
+    "configs/ct1_e2/successor_wire_v5_examples.v1.json": "2c97eb25122f83ace98acbb60ad23068dcb52d8a7e8b4c2d7bf8477c5251e343",
+    "configs/fulltrain/qwen3.json": "b8b53365f11771300e6f4e39fc46a4f374a527ae40f81e15e16d8f2fc16c0d53",
+    "configs/pilot/classification_c1.txt": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3",
+    "docs/research/OWNER_CT1_F_DOMAIN_WIRE_REPAIR_20261204.md": "f305c5c7f40d69bc69d950f3638e1e11413bd69bebd81d6de8e3040ab965f727",
+    "docs/research/OWNER_CT1_F_REFERENCE_REPAIR_20261204.md": "3f4273ebce26ac3f40929d3b070f352b89776676178d6ef40a64ac7be16bfa2e",
+    "docs/research/OWNER_CT1_F_SCHEMA_REPAIR_20261204.md": "69f7191e452ac3b01ec5a8ebadcad2aef91063d36f61a766f5efedc841dfb936",
+    "docs/research/OWNER_CT1_F_TRUNCATION_REPAIR_20261204.md": "fbd91eed053d8e991954194c1ba8274d9aea32a297c797fe09aa05029bbac765",
+    "docs/research/THESIS_CT1_E2_SUCCESSOR_SPEC.v2.md": "c6a91c250901649d65a186a5400b6762437a1f318b953b0a8c701970d6dbf2cc"
+  },
+  "predecessor_sha256": "6c23ff02ad9ad17b5c79ae033120b682b6928dbad276e280bdc029dc5a34db4f",
+  "prompts": {
+    "A": {
+      "path": "configs/pilot/classification_c1.txt",
+      "sha256": "816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3"
+    },
+    "D": {
+      "path": "configs/ct1_e2/successor_direct.v2.txt",
+      "sha256": "c8996335d5094be3bbedea64026b6c65cdfbc8126dbf3fd394e3c051eae84d70"
+    },
+    "F": {
+      "path": "configs/ct1_e2/successor_facts_prompt.v6.txt",
+      "sha256": "0bf60d05acb0452f4911c206234a751e4e29c0876f664e42f4bf597942790596"
+    }
+  },
+  "release": "NOT_GRANTED",
+  "schema": "safeshift.ct1.successor-implementation-v5",
+  "source_binding": "Separate commit-bound import profile; no source self-hash",
+  "status": "PREPARED_NOT_RUN"
+}

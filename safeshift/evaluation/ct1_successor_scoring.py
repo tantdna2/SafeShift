@@ -14,7 +14,7 @@ REACHABILITY_SHA='ecc4cbdc752f5f004a4358367e2bb21549c8a4b96e93f6bea3462e889220d3
 def _check(panel, seal):
     if type(panel) is not LockedSuccessorPanel or type(panel.projection) is not ct1_e2.LockedPanel:
         raise ValueError("SUCCESSOR_LOCKED_PANEL_REQUIRED")
-    allowed = {checked_contract(version=v).implementation_sha256 for v in (1, 2, 3, 4)}
+    allowed = {checked_contract(version=v).implementation_sha256 for v in (1, 2, 3, 4, 5)}
     if panel.seal() != seal or panel.implementation_sha256 not in allowed:
         raise ValueError("SUCCESSOR_PANEL_SEAL")
 

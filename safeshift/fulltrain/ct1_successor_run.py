@@ -69,7 +69,7 @@ def require_native_release():
 def _plan_contract(plan_raw):
     plan = strict_json(plan_raw.decode("utf-8") if type(plan_raw) is bytes else plan_raw)
     version = plan.get('successor_contract_version', 1)
-    if version not in (1, 2, 3, 4) or type(version) is not int:
+    if version not in (1, 2, 3, 4, 5) or type(version) is not int:
         raise ValueError('SUCCESSOR_CONTRACT_VERSION')
     return checked_contract(version=version)
 
@@ -78,10 +78,10 @@ def admit(plan_raw, *, plan_sha256, source_commit):
     plan = strict_json(checked(plan_raw, plan_sha256).decode("utf-8"))
     if plan["source_commit"] != source_commit:raise ValueError("SUCCESSOR_SOURCE_LOCK")
     version = plan.pop('successor_contract_version', 1)
-    if version not in (1, 2, 3, 4) or type(version) is not int:
+    if version not in (1, 2, 3, 4, 5) or type(version) is not int:
         raise ValueError('SUCCESSOR_CONTRACT_VERSION')
     contract=checked_contract(version=version)
-    if version in (2, 3, 4) and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
+    if version in (2, 3, 4, 5) and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
         raise ValueError('SUCCESSOR_FORMAT_RUNTIME_HASH')
     return _plan_slots(plan, plan_sha256, contract)
 
@@ -113,7 +113,7 @@ def _binding(root):
 
 def _validate_binding(value):
     fields(value, {"schema", "source_commit", "plan_sha256", "implementation_sha256", "route", "native"})
-    allowed = {checked_contract(version=v).implementation_sha256 for v in (1, 2, 3, 4)}
+    allowed = {checked_contract(version=v).implementation_sha256 for v in (1, 2, 3, 4, 5)}
     if (value["schema"] != "ct1-successor-80-adf-v1" or value["implementation_sha256"] not in allowed
             or value["route"] != "SYNTHETIC_CPU_REHEARSAL" or value["native"] != "NOT_GRANTED"):
         raise ValueError("SUCCESSOR_JOURNAL_BINDING")

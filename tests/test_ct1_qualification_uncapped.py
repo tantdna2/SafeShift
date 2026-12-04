@@ -18,11 +18,11 @@ def fixture(base,version=3):
     snapshot=(ROOT/route['snapshot']).read_bytes()
     blobs={route['snapshot']:snapshot,q.AMENDMENT:(ROOT/q.AMENDMENT).read_bytes()}
     if version>=4:
-        repair=q.REFERENCE_REPAIR if version==7 else q.TRUNCATION_REPAIR if version==6 else q.FORMAT_REPAIR if version==5 else q.REPAIR
+        repair=q.DOMAIN_WIRE_REPAIR if version==8 else q.REFERENCE_REPAIR if version==7 else q.TRUNCATION_REPAIR if version==6 else q.FORMAT_REPAIR if version==5 else q.REPAIR
         blobs[repair]=(ROOT/repair).read_bytes()
         profile['qualification_writer_session']=strict_json(snapshot)['writer_session']
-    if version in (5,6,7):
-        c_ver=4 if version==7 else 3 if version==6 else 2
+    if version in (5,6,7,8):
+        c_ver=5 if version==8 else 4 if version==7 else 3 if version==6 else 2
         c=checked_contract(version=c_ver)
         value=strict_json(plan);value.update(successor_contract_version=c_ver,runtime_sha256=sha256(json_bytes(c.runtime())))
         plan=json_bytes(value);profile.update(plan_sha256=sha256(plan),successor_contract_version=c_ver)
@@ -36,7 +36,7 @@ def fixture(base,version=3):
     for name,raw in blobs.items():
         path=base/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
     profile.update(schema='ct1-development-release-v2',release='NOT_GRANTED',images=80,slots=240,
-        implementation_sha256=checked_contract(version=4 if version==7 else 3 if version==6 else 2 if version==5 else 1).implementation_sha256,source_sha256={n:sha256(b) for n,b in blobs.items()},
+        implementation_sha256=checked_contract(version=5 if version==8 else 4 if version==7 else 3 if version==6 else 2 if version==5 else 1).implementation_sha256,source_sha256={n:sha256(b) for n,b in blobs.items()},
         job_cap=None,job_wall_seconds=5400,aggregate_job_count_policy='OWNER_UNCAPPED',
         qualification_release_kind=route['kind'],qualification_release_sha256=None,qualification_scope=q.SCOPE,
         qualification_dataset_sources=deepcopy(route['inputs']),qualification_history_sha256=sha256(snapshot),
@@ -115,7 +115,7 @@ class UncappedQualification(unittest.TestCase):
     def files(self):
         p,plan,raw,h,a=self.data
         r=q.route(p)
-        for name,blob in [('profile.json',json_bytes(p)),('qualification-plan.json',plan),('plan.json',synthetic_authority()[1] if r['version'] in (5,6,7) else plan),(r['marker'],raw),(r['history'],h),(r['audit'],a)]:
+        for name,blob in [('profile.json',json_bytes(p)),('qualification-plan.json',plan),('plan.json',synthetic_authority()[1] if r['version'] in (5,6,7,8) else plan),(r['marker'],raw),(r['history'],h),(r['audit'],a)]:
             (self.base/name).write_bytes(blob)
         return p,plan,strict_json(raw)['attempt_id']
     def test_public_blocked_process_before_input_access(self):
@@ -137,8 +137,8 @@ class UncappedQualification(unittest.TestCase):
             (self.base/q.HISTORY).write_bytes(self.data[3]);(journal/'admissions/002').mkdir()
             with self.assertRaisesRegex(PermissionError,'ONE_LOCAL_RESERVATION'):q.main(args)
     def composition(self,real=False,version=3,content=None):
-        if version in (5,6,7):self.data=fixture(self.base,version=version)
-        c_ver=4 if version==7 else 3 if version==6 else 2 if version==5 else 1
+        if version in (5,6,7,8):self.data=fixture(self.base,version=version)
+        c_ver=5 if version==8 else 4 if version==7 else 3 if version==6 else 2 if version==5 else 1
         p,plan,attempt=self.files();journal=self.base/'journal';live.initialize(journal,p,plan)
         cfg=dict(mode='qualification',journal=str(journal),repo=str(ROOT),scratch=str(self.base/'scratch'),profile=str(self.base/'profile.json'),attempt_id=attempt)
         seen=[];actual=supervision.run
@@ -151,7 +151,10 @@ class UncappedQualification(unittest.TestCase):
                 backend.processor=object();backend.cleanup_error=None
                 images=self.base/'images';images.mkdir();slots=live.journal_state(journal,p)[:3]
                 (images/(slots[0].case_id+'.png')).write_bytes(b'SYNTHETIC-NO-IMAGE-0')
-                if version==7:
+                if version==8:
+                    value=strict_json((ROOT/'configs/ct1_e2/successor_wire_v5_examples.v1.json').read_bytes())['examples'][1]['wire_v5']
+                    f_text=json.dumps(value,separators=(',',':')) if content=='valid' else '{"v":5,"d":{"status":"known","selected":"tunnel","cues":[["scene",1,"upper_center","clear","Flat cue"]],"relevance":"Bad cue."},"o":[],"a":[false,false,false]}'
+                elif version==7:
                     value=strict_json((ROOT/'configs/ct1_e2/successor_wire_v4_examples.v1.json').read_bytes())['examples'][1]['wire_v4']
                     f_text=json.dumps(value,separators=(',',':')) if content=='valid' else '{"v":4,"o":[[1,"structure_member",[2,"person"],"object","clear","upper_center","present",null,null,"Steel beam"]],"d":["unknown",null,[],"No industry context visible."],"a":[true,true,false]}'
                 elif version==6:
@@ -179,7 +182,7 @@ class UncappedQualification(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'QUALIFICATION_INCOMPLETE_AFTER_EXPORT'):q.main(args)
         self.assertEqual(seen,['setup','probe','worker'])
         status=strict_json((self.base/'qualification-status.json').read_bytes())
-        expected_prior=9 if version==7 else 8 if version==6 else 7 if version==5 else 5
+        expected_prior=12 if version==8 else 9 if version==7 else 8 if version==6 else 7 if version==5 else 5
         self.assertIsNone(status['provider_budget']['aggregate_job_count_limit']);self.assertEqual(status['provider_budget']['observed_prior_records'],expected_prior)
         self.assertEqual(status['complete'],content=='valid');self.assertEqual(status['development'],'NOT_GRANTED')
         self.assertEqual(status['status'],'PASS' if content=='valid' else 'FAIL')
@@ -218,6 +221,11 @@ class UncappedQualification(unittest.TestCase):
     def test_v7_public_parent_real_export_three_f_invalid(self):self.composition(version=7,content='invalid')
     @unittest.skipUnless(sys.platform=='linux','Requires existing Linux process groups')
     def test_v7_real_linux_children_export_and_strict_verdict(self):self.composition(real=True,version=7)
+    def test_v8_public_parent_real_export_missing_outputs(self):self.composition(version=8)
+    def test_v8_public_parent_real_export_three_valid(self):self.composition(version=8,content='valid')
+    def test_v8_public_parent_real_export_three_f_invalid(self):self.composition(version=8,content='invalid')
+    @unittest.skipUnless(sys.platform=='linux','Requires existing Linux process groups')
+    def test_v8_real_linux_children_export_and_strict_verdict(self):self.composition(real=True,version=8)
     def test_builder_conditional_and_binding_without_source_cycle(self):
         from scripts import build_ct1_qualification_uncapped as builder
         p,plan,_,h,_=self.data
