@@ -61,10 +61,15 @@ def verify_static_and_lazy_import_closure(repo, commit, inventory):
             if isinstance(node, ast.Import):
                 modules.extend(alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                modules.append(node.module)
-                for alias in node.names:
-                    if alias.name != "*":
-                        modules.append(f"{node.module}.{alias.name}")
+                if node.module == "scripts":
+                    for alias in node.names:
+                        if alias.name != "*":
+                            modules.append(f"scripts.{alias.name}")
+                else:
+                    modules.append(node.module)
+                    for alias in node.names:
+                        if alias.name != "*":
+                            modules.append(f"{node.module}.{alias.name}")
             for mod in modules:
                 if not (mod == "safeshift" or mod.startswith("safeshift.") or mod == "scripts" or mod.startswith("scripts.")):
                     continue
