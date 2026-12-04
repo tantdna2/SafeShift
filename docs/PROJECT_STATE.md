@@ -1,6 +1,24 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Q21 hậu kiểm và Development80 CPU preparation, 04/12/2026
+## Hiện hành — Owner cấp Development80; activation chờ Stop Session Q21, 04/12/2026
+
+- Owner đã chấp nhận hậu kiểm Q21 và hai CPU PASS, cấp official240 slots A/D/F
+  cùng pending-only continuation trên Kaggle; Owner trực tiếp upload/run.
+  Không cần cấp lại quyền chung hoặc qualification lại.
+- [Trạng thái activation](research/CT1_DEVELOPMENT80_ACTIVATION_STATUS_20261204.md):
+  helper R2 đạt PREACTIVATION_PACKAGE_PASS_PENDING_OPERATOR_FACT, đóng ACT-01..03;
+  source `b46c9b9f`, native25 `13455744`, scoring `01b30e5d` không thay đổi.
+- **BLOCKED_PENDING_Q21_STOP_SESSION_CONFIRMATION**: official Q21 COMPLETE,
+  archive/closure verified nhưng chưa có xác nhận thao tác Stop Session thật.
+  Chưa tạo collection/resource receipt thật hay live-pinned notebook; hai Inputs
+  mới chỉ staged. Sau xác nhận mới activation và audit final-byte rồi Owner upload.
+- Quyền private-cloud/data/resource hiện hành đã đối chiếu; bốn heavy Inputs `/1`
+  còn sẵn. Quota raw lúc13:35:51UTC còn86125.424s danh nghĩa, không là reservation
+  hay full80 GPU fit guarantee. Không mở rộng quota; job5400s, scientific MAX4 giữ nguyên.
+- Chưa upload/run/GPU/inference/TEST trong task activation. Cohort/prompt/model/
+  parser/policy19/metric/ngưỡng và240 slot chưa thực hiện vẫn giữ nguyên.
+
+## Hồ sơ trước activation — Q21 hậu kiểm và Development80 CPU preparation, 04/12/2026
 
 - [Báo cáo tổng hợp](research/CT1_Q21_POSTCHECK_AND_DEVELOPMENT80_READINESS_20261204.md):
   Owner chấp nhận Q21 TECHNICAL_QUALIFICATION_PASS; audit ảnh mù đúng một ảnh
