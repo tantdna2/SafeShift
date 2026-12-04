@@ -10,6 +10,7 @@ param(
     [int]$Dpi = 150,
     [switch]$Qa,
     [switch]$UpstreamTemplate,
+    [switch]$RepairedUpstreamTemplate,
     [switch]$AllowOverfull
 )
 
@@ -40,6 +41,9 @@ if ($TexBin -ne "") {
 }
 if ($UpstreamTemplate) {
     $pyArgs += "--upstream-template"
+}
+if ($RepairedUpstreamTemplate) {
+    $pyArgs += "--repaired-upstream-template"
 }
 if ($Qa) {
     $pyArgs += "--qa"

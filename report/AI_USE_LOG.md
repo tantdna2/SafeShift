@@ -44,3 +44,5 @@ Khi bắt đầu hiệu đính bản thảo thật, bổ sung phiên/ngày, mụ
 | Auditor độc lập | Antigravity Neon High | Tiền kiểm nguồn/license/dependency, đối chiếu source và PDF cuối | Chỉ đọc; không tự sửa hay duyệt học vụ; mọi finding và receipt lưu trong báo cáo finalization |
 
 Không dùng AI để tạo luận điểm, số liệu, kết quả CT1–CT3 hoặc trích dẫn khoa học chưa kiểm. Hai tóm tắt chỉ là placeholder. Task này không xác nhận chính sách AI riêng của trường.
+
+Ngày 04/12/2026, Owner cung cấp metadata bìa cho hai sinh viên, giảng viên hướng dẫn, chương trình và năm bảo vệ. Worker Codex được giao cập nhật bìa, bỏ toàn bộ trang ghi chú bản nháp, sửa font hình mẫu trong bản kiểm kỹ thuật A và kiểm các PDF. Bản ghi công cụ và biên bản ở `thesis-writing-setup/hcmus-finalization/font-metadata/` trên D. Tên đề tài Việt/Anh, chuyên ngành và từ khóa chờ Owner xác nhận.

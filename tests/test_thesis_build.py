@@ -125,6 +125,37 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
         self.assertIn(r"\endfoot", fixture)
         self.assertIn(r"\usepackage[chapter]{algorithm}", fixture)
 
+    def test_confirmed_cover_metadata_and_absence_of_draft_note(self):
+        main = (REPORT_DIR / "main.tex").read_text(encoding="utf8")
+        self.assertIn(r"Nguyễn Anh Tấn -- 23280083 \\ Trần Quốc Đạt -- 23280045", main)
+        self.assertIn("supervisor={TS. Trần Anh Tuấn}", main)
+        self.assertIn("year={2027}", main)
+        self.assertIn("degree={Cử nhân chương trình chuẩn}", main)
+        self.assertNotIn("Ghi chú bản nháp", main)
+        self.assertNotIn(r"\citep{hcmusTemplate}", main)
+        self.assertIn(r"\input{frontmatter/title-page}" + "\n" + r"\input{frontmatter/declaration}", main)
+
+    def test_figure_derivation_is_explicit_and_keeps_original(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            relative = Path("figures/MOA_anova.pdf")
+            source = root / "upstream/template" / relative
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"synthetic original")
+            (root / "hcmus.lock.json").write_text(json.dumps({
+                "template_sha256": {relative.as_posix(): self.mod.sha256_file(source)},
+                "overlay_sha256": {}, "sample_figure_repair": {}}))
+            for repaired in (False, True):
+                output = root / str(repaired)
+                output.mkdir()
+                with patch.object(self.mod, "embed_sample_font", return_value=(b"derived", {})) as embed:
+                    self.mod.stage_hcmus_inputs(root, root, output, root / "main.tex", True, repaired)
+                    self.assertEqual(embed.call_count, int(repaired))
+                self.assertEqual((output / "source" / relative).read_bytes(),
+                                 b"derived" if repaired else b"synthetic original")
+                self.assertEqual((output / "figure_repair.json").exists(), repaired)
+                self.assertEqual(source.read_bytes(), b"synthetic original")
+
     def test_staging_rejects_tampered_upstream_before_launch(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

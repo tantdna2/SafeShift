@@ -2,6 +2,12 @@
 
 ## Bản mẫu HCMUS đã ghim
 
+**Build A kiểm font.** Thêm `--repaired-upstream-template` (PowerShell dùng `-RepairedUpstreamTemplate`) cho lệnh A bên dưới **thay cho** `--upstream-template`. Chế độ gốc tiếp tục sao nguyên byte ví dụ upstream. Chế độ đã sửa giữ bản gốc ở `original/figures/MOA_anova.pdf`, xác minh digest trong lock rồi tạo bản dẫn xuất ở `source/figures/MOA_anova.pdf` trong thư mục build mới. Hai chế độ loại trừ nhau.
+
+PyMuPDF/MuPDF 1.25.2 đã có sẵn. Runner lấy chương trình font NimbusSans-Regular mà MuPDF dùng để hiển thị Helvetica chuẩn. Nó nhúng các byte đó vào PDF, giữ mã hóa WinAnsi cùng bảng Differences và trỏ resource F2 tới font đã nhúng. Lock ghim version, font và SHA256 đầu ra. Runner mở lại hình để kiểm font trích được, kích thước trang, stream vẽ, văn bản và tọa độ từ, số ảnh raster và từng thành phần RGB ở 300 DPI. Kết quả được lưu ở `figure_repair.json`. Giấy phép URW Base 35 cho phép nhúng font trong tài liệu PDF hiển thị bằng font đó. Quyền phân phối hình ví dụ và logo được ghi riêng. [Giấy phép font](https://github.com/ArtifexSoftware/urw-base35-fonts/blob/master/LICENSE)
+
+Bản B đi thẳng từ phụ bìa sang lời cam đoan. Thư mục tham khảo giữ một mục ghi công mẫu bằng `\nocite{hcmusTemplate}`; thân bài không dẫn mục này.
+
 Mẫu công khai của toduckhanh tại revision `0782f49171c7952fdfe425361a0eca5d76ff7968` cung cấp class, style, commands, bìa và phụ bìa nguyên byte. Bản quyền 2026 toduckhanh, giấy phép MIT lưu ở HCMUS-LICENSE. README upstream nêu latexmkrc nhưng tree tại revision này không chứa latexmkrc hay .latexmkrc. XeLaTeX/BibTeX dùng runner bên dưới. [Nguồn mẫu](https://github.com/toduckhanh/HCMUS_Thesis_Template/tree/0782f49171c7952fdfe425361a0eca5d76ff7968)
 
 `report/.gitattributes` tắt chuyển đổi text cho sáu file upstream nguyên bản (class, style, commands, cover, title-page và LICENSE), giữ đúng CRLF cùng SHA256 trong Git blob. Không sửa khoảng trắng kế thừa chỉ để làm sạch diff: `thesis.cls` có dòng trắng chứa dấu cách và `commands.tex` có dòng trắng cuối file. Đây là ngoại lệ toàn vẹn upstream đã kiểm bằng hash; các file SafeShift khác vẫn kiểm whitespace bình thường.

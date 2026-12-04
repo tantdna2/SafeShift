@@ -1,6 +1,6 @@
 # SafeShift — Khu vực quản trị viết Khóa luận (`report/`)
 
-Bản nháp dùng mẫu công khai HCMUS đã ghim, gồm bìa, phụ bìa, hai tóm tắt, bảy chương placeholder, tài liệu tham khảo và phụ lục. Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Bậc/chương trình, chuyên ngành và các metadata cá nhân còn thiếu được ghi trên trang in. Quyền phân phối logo, chấp thuận mẫu cho khóa luận cụ thể và chính sách AI của trường đang chờ xác nhận. Xem [hướng dẫn chuẩn bị tài nguyên và build](BUILD.md).
+Bản nháp dùng mẫu công khai HCMUS đã ghim, gồm bìa, phụ bìa, hai tóm tắt, bảy chương placeholder, tài liệu tham khảo và phụ lục. Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Hai bìa dùng tên sinh viên, MSSV, giảng viên hướng dẫn, bậc cử nhân chương trình chuẩn và năm bảo vệ 2027 theo Owner. Tên đề tài Việt/Anh, chuyên ngành và từ khóa còn chờ xác nhận. Quyền phân phối logo, chấp thuận mẫu cho khóa luận cụ thể và chính sách AI của trường đang chờ xác nhận. Xem [hướng dẫn chuẩn bị tài nguyên và build](BUILD.md).
 
 ## 1. Cấu trúc tách lớp của `report/`
 

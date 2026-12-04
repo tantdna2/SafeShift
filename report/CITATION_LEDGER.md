@@ -18,6 +18,8 @@ Mọi tài liệu tham khảo đưa vào `report/references.bib` và trích dẫ
 
 [README tại revision đã kiểm](https://github.com/toduckhanh/HCMUS_Thesis_Template/tree/0782f49171c7952fdfe425361a0eca5d76ff7968). Owner dùng `references.bib` cho tài liệu khoa học sau khi kiểm chứng từng dòng bên dưới.
 
+Theo chỉ thị Owner sau đó, toàn bộ trang “Ghi chú bản nháp” đã bỏ khỏi bản in. Mô tả CLAIM_SUPPORT ở hàng trên giữ dấu vết kiểm bản cũ; entry hiện chỉ giữ nguồn kỹ thuật có thật trong bibliography qua nocite, không còn câu dẫn nguồn ở trang đã xóa và không được dùng thay bằng chứng khoa học.
+
 Các mục dưới đây được ghi nhận từ liên kết có sẵn trong `docs/research/FULL_TRAIN_BENCHMARK_V1.md` và `docs/research/THESIS_CT123_PREPARATION.md`. Do chưa chạy đợt truy xuất và đọc toàn văn riêng cho Chương 2, cột `METADATA` và `CLAIM_SUPPORT` được giữ ở trạng thái `UNRESOLVED` (ngoại trừ định danh nội bộ đã lưu trong repo).
 
 | BibKey dự kiến | Chủ đề trong SafeShift | Định danh đã lưu trong tài liệu repo | Trạng thái `METADATA` | Trạng thái `CLAIM_SUPPORT` | Mục đích trích dẫn dự kiến | Ghi chú xác minh còn thiếu | BIB_READY |

@@ -728,7 +728,50 @@ def source_manifest(report_dir: Path) -> dict[str, str | None]:
             if p.is_file() and p.suffix.lower() in {".tex", ".bib", ".py", ".ps1", ".sty", ".cls", ".bst", ".json", ".png", ".pdf", ".def"}}
 
 
-def stage_hcmus_inputs(report, resources, output, source, upstream):
+def embed_sample_font(original: bytes, spec: dict) -> tuple[bytes, dict]:
+    """Repair the one pinned R Graphics sample while retaining its original content stream."""
+    import fitz
+
+    if (fitz.VersionBind, fitz.VersionFitz) != (spec["pymupdf_version"], spec["mupdf_version"]):
+        raise ValueError("Unsupported PyMuPDF / MuPDF version for sample font repair")
+    font_data = fitz.Font("helv").buffer
+    if hashlib.sha256(font_data).hexdigest() != spec["font_sha256"]:
+        raise ValueError("Unexpected bundled Helvetica substitute")
+    with fitz.open(stream=original, filetype="pdf") as document:
+        page = document[0]
+        original_fonts = page.get_fonts()
+        if len(document) != 1 or len(original_fonts) != 1 or original_fonts[0][3:5] != ("Helvetica", "F2"):
+            raise ValueError("Unexpected sample figure font resources")
+        words = page.get_text("words")
+        content = page.read_contents()
+        bounds = page.rect
+        pixels = page.get_pixmap(dpi=300).samples
+        old_font = original_fonts[0][0]
+        encoding = document.xref_get_key(old_font, "Encoding")[1]
+        resources = int(document.xref_get_key(page.xref, "Resources")[1].split()[0])
+        embedded = page.insert_font(fontname="EmbeddedHelvetica", fontbuffer=font_data, set_simple=True)
+        document.xref_set_key(embedded, "Encoding", encoding)
+        document.xref_set_key(resources, "Font", f"<</F2 {embedded} 0 R>>")
+        repaired = document.tobytes(garbage=4, deflate=True, no_new_id=True)
+    digest = hashlib.sha256(repaired).hexdigest()
+    if digest != spec["output_sha256"]:
+        raise ValueError("Repaired sample figure digest mismatch")
+    with fitz.open(stream=repaired, filetype="pdf") as result:
+        page = result[0]
+        fonts = page.get_fonts()
+        if (page.rect != bounds or page.read_contents() != content or page.get_images()
+                or page.get_text("words") != words or page.get_pixmap(dpi=300).samples != pixels
+                or len(fonts) != 1 or fonts[0][3] != spec["font"]
+                or result.extract_font(fonts[0][0])[3] != font_data):
+            raise ValueError("Repaired sample failed fidelity or embedding checks")
+    return repaired, {**spec, "input_sha256": hashlib.sha256(original).hexdigest(),
+                      "bounds_pt": list(bounds), "unchanged_words_and_boxes": len(words),
+                      "content_stream_sha256": hashlib.sha256(content).hexdigest(),
+                      "rgb_sha256_at_300_dpi": hashlib.sha256(pixels).hexdigest(),
+                      "differing_rgb_components": 0, "raster_images": 0}
+
+
+def stage_hcmus_inputs(report, resources, output, source, upstream, repair_figure=False):
     """Copy only locked external inputs into the fresh run; never search the checkout."""
     lock = json.loads((report / "hcmus.lock.json").read_text(encoding="utf-8"))
     stage = output / "source"
@@ -751,7 +794,16 @@ def stage_hcmus_inputs(report, resources, output, source, upstream):
     for rel, digest in lock["template_sha256"].items():
         if Path(rel).suffix in {".tex", ".cls", ".bib", ".png"} or rel == "figures/MOA_anova.pdf":
             if upstream or rel.startswith("logo/"):
-                copy_verified(resources / "upstream/template", rel, stage / rel, digest)
+                if repair_figure and rel == "figures/MOA_anova.pdf":
+                    original = output / "original" / rel
+                    copy_verified(resources / "upstream/template", rel, original, digest)
+                    repaired, receipt = embed_sample_font(original.read_bytes(), lock["sample_figure_repair"])
+                    (stage / rel).parent.mkdir(parents=True, exist_ok=True)
+                    with (stage / rel).open("xb") as figure:
+                        figure.write(repaired)
+                    (output / "figure_repair.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
+                else:
+                    copy_verified(resources / "upstream/template", rel, stage / rel, digest)
     for rel, digest in lock["overlay_sha256"].items():
         copy_verified(resources / "dependencies/overlay-4.25", rel, overlay / rel, digest)
     if upstream:
@@ -779,7 +831,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--qa", action="store_true", help="Run automated PyMuPDF font, text extraction and full-page PNG QA (gates final status).")
     parser.add_argument("--require-full-vi-probes", action="store_true", help="Require full synthetic Vietnamese diacritic + bibliography probes in QA.")
     parser.add_argument("--allow-overfull", action="store_true", help="Do not fail build on Overfull \\hbox warnings (default: strict 0 overfull).")
-    parser.add_argument("--upstream-template", action="store_true", help="Build the locked, unmodified HCMUS example.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--upstream-template", action="store_true", help="Build the locked, unmodified HCMUS example.")
+    modes.add_argument("--repaired-upstream-template", action="store_true", help="Build HCMUS with the font-repaired example figure.")
     args = parser.parse_args(argv)
 
     source_tex = resolve_path(args.source, REPO_ROOT)
@@ -834,11 +888,12 @@ def main(argv: list[str] | None = None) -> int:
     original_entry = source_tex
     input_root = report_dir
     overlay = None
-    if args.upstream_template or source_tex in (report_dir / "main.tex", report_dir / "fixtures/synthetic_thesis_fixture.tex"):
+    upstream = args.upstream_template or args.repaired_upstream_template
+    if upstream or source_tex in (report_dir / "main.tex", report_dir / "fixtures/synthetic_thesis_fixture.tex"):
         resources = allowed_roots[-1] / "thesis-writing-setup/hcmus-finalization"
         try:
             source_tex, input_root, overlay = stage_hcmus_inputs(
-                report_dir, resources, output_dir, source_tex, args.upstream_template)
+                report_dir, resources, output_dir, source_tex, upstream, args.repaired_upstream_template)
         except (OSError, ValueError) as exc:
             (output_dir / "build_receipt.json").write_text(
                 json.dumps({"status": "BUILD_FAIL", "stage_error": str(exc)}, indent=2), encoding="utf-8")
@@ -980,8 +1035,8 @@ def main(argv: list[str] | None = None) -> int:
         "guard_source_commit": MIKTEX_GUARD_SOURCE_COMMIT,
         "guard_source_reference": MIKTEX_GUARD_SOURCE_REF,
         "source_tex": str(source_tex),
-        "source_mode": "upstream" if args.upstream_template else "project",
-        "project_entry": None if args.upstream_template else str(original_entry),
+        "source_mode": "upstream_font_repaired" if args.repaired_upstream_template else ("upstream" if upstream else "project"),
+        "project_entry": None if upstream else str(original_entry),
         "source_manifest_before": source_before,
         "source_manifest_after": source_after,
         "format_sha256": sha256_file(fmt_dir / "xelatex.fmt"),

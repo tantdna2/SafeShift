@@ -1,6 +1,16 @@
 {
   "repository": "https://github.com/toduckhanh/HCMUS_Thesis_Template",
   "revision": "0782f49171c7952fdfe425361a0eca5d76ff7968",
+  "sample_figure_repair": {
+    "algorithm": "embed-mupdf-base14-substitute-v1",
+    "pymupdf_version": "1.25.2",
+    "mupdf_version": "1.25.2",
+    "font": "NimbusSans-Regular",
+    "font_sha256": "366720e054067fa49d030f58005c739fc787dcc9727a9327a28767777791d706",
+    "font_license": "URW Base 35, AGPLv3 with document embedding exception",
+    "font_license_source": "https://github.com/ArtifexSoftware/urw-base35-fonts/blob/master/LICENSE",
+    "output_sha256": "4e2170d18ac5b829c6018ab0a198bff48256dbfbac3c6fa0f0824ffc1477255a"
+  },
   "template_sha256": {
     ".gitattributes": "d8fb0de4792538f93822b2c0d235604921299d5e54a3d6ec7a6cb34536e8bf1e",
     ".gitignore": "0de30d1304cb1417275fd96018bfe8b1210357bd8ed1e2a80dffdf30ddc4eaef",
