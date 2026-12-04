@@ -1,0 +1,81 @@
+{
+  "all_cells_compile": true,
+  "asset_binding": {
+    "envelope_sha256": "a07c16d6065cb770f278172aa121d3b93b564ed23d2528300377f5e18a0b76ae",
+    "plan_sha256": "00c2d1373c827517f7cd2ffd276a5683fc30303d8ad6301c88a96dd54b2199ba",
+    "schema": "ct1-development-release-v2",
+    "source_commit": "188552ae21f8604b33895c24331a7b992c6f8c69"
+  },
+  "deterministic_rebuild_verified": true,
+  "envelope_sha256": "afe4b59d4c00709940a299857a154ba69f072dc45f988d28f675958a23cc08cb",
+  "implementation_sha256": "633ff271603f7e786c9bcb1f860a32b8323e2e5d5f354b94f668e885e376b532",
+  "import_closure_verified": true,
+  "isolated_child_preflight": {
+    "capsule_envelope_verified": true,
+    "capsule_history_verified": true,
+    "capsule_plan_verified": true,
+    "model_calls": 0,
+    "native_parity": "VERIFIED_25_FILES_13455744",
+    "native_source_commit": "13455744fd36d5ed9c7620e8762118b9733d1b46",
+    "planned_slots": 240,
+    "preparation_source_commit": "052a05268fb234c1a8b534b3238c6cec1c844251",
+    "real_images_opened": false,
+    "release": "NOT_GRANTED",
+    "source_files": 341,
+    "status": "TECHNICAL_PREPARED_NOT_RUN",
+    "weights_loaded": false
+  },
+  "native_parity_file_count": 25,
+  "native_parity_verified": true,
+  "native_source_commit": "13455744fd36d5ed9c7620e8762118b9733d1b46",
+  "notebooks": [
+    {
+      "bytes": 85725,
+      "mode": "preflight",
+      "path": "notebooks/SafeShift_CT1_Development80_Q21_v3_preflight.ipynb",
+      "sha256": "06b95a200810cf5e922893eb415f19ec2716a4e495aa57dd732ae3bb0c035bbf"
+    },
+    {
+      "bytes": 85840,
+      "mode": "development",
+      "path": "notebooks/SafeShift_CT1_Development80_Q21_v3_development.ipynb",
+      "sha256": "718e9e8a740e6c7169e08b9fe25a6378d1cb6c7527435c1202e9a45f90116a17"
+    },
+    {
+      "bytes": 85842,
+      "mode": "continuation",
+      "path": "notebooks/SafeShift_CT1_Development80_Q21_v3_continuation.ipynb",
+      "sha256": "ea3490b5baa324e0891ac514fc2c7686a82638494a5290cc412fc288ae64720f"
+    }
+  ],
+  "null_authority_pins": {
+    "audit_receipt_sha256": null,
+    "collection_receipt_sha256": null,
+    "development_release_sha256": null,
+    "resource_admission_sha256": null
+  },
+  "outputs_empty": true,
+  "plan_sha256": "bf8da3d5e98d391c44e8c89e2e3dae311117e2eb86859d71c3fedc58637757e2",
+  "preparation_source_commit": "052a05268fb234c1a8b534b3238c6cec1c844251",
+  "profile_sha256": "e78cd035fe486bf69008fb304b21c97db564b40cec2eb383f05d5c2575cb658a",
+  "qualification_mode_absent": true,
+  "qualification_parent": {
+    "archive_sha256": "dc19753b1c504bbb37e3d791ce7e589de424646c559a03cedfe02933f0d001b9",
+    "attempt_id": "ct1-qualification-942faac139f4",
+    "binding_sha256": "370277fa78235a562b5e18ba02a840dbec71b08ca3f4d7f5a8fa7da42a1abafc",
+    "history_snapshot_sha256": "f3f2d0649360afb7d50b4bb8b96edba14e28d060b789f7acbd801964cd3ac4b9",
+    "profile_sha256": "32774b6a6e32fe9cb751609361863976616ff2866ebff8a357764a185807c5a7",
+    "source_commit": "13455744fd36d5ed9c7620e8762118b9733d1b46"
+  },
+  "release": "NOT_GRANTED",
+  "schema": "ct1-development-q21-v3-notebook-binding-v1",
+  "source_file_count": 341,
+  "status": "TECHNICAL_PREPARED_NOT_RUN",
+  "successor_contract_version": 5,
+  "unchanged_heavy_inputs": [
+    "nguynanhtn/ct1-development80-assets-20261203/1",
+    "nguynanhtn/ct1-qwen-checkpoint/1",
+    "nguynanhtn/ct1-qwen-software/1",
+    "nguynanhtn/ct1-qwen-cpu-runtime/1"
+  ]
+}
