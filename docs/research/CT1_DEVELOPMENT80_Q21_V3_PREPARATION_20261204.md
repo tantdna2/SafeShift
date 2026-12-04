@@ -1,0 +1,15 @@
+# CT1 Development80 / Continuation Q21-Compatible Conditional Preparation (v3)
+
+- **Status:** `TECHNICAL_PREPARED_NOT_RUN / NOT_GRANTED` (CPU preparation only; not authorized for live GPU execution).
+- **Accepted Q21 native closure:** `13455744fd36d5ed9c7620e8762118b9733d1b46` (`Qwen/Qwen3-VL-8B-Instruct` @ `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`, contract v5 / `ct1-successor-facts-v5-wire` / prompt v6 `6ef6233b...`, attempt `ct1-qualification-942faac139f4`).
+
+## Module-Level Native Parity & No-GPU-Rerun Rationale
+
+`Source8` (`ct1-qualification-source-20261203/8`) and all Q21 receipts/archives remain byte-immutable. Because the new Development80/continuation source capsule adds versioned CPU orchestration, handover, and scoring compatibility modules, its full-capsule hash differs from `Source8` and is never claimed equal. Instead, `ct1_development_v3.verify_native_parity` enforces exact byte-for-byte SHA256 parity across all **25 native inference, runtime, prompt, schema, and parser files** from `13455744fd36d5ed9c7620e8762118b9733d1b46`, while reusing the exact Q21 contract-5 plan (`bf8da3d5...`), wire-v5 envelope (`afe4b59d...`), and the four unchanged heavy Kaggle Inputs (`/1`). Pure CPU orchestration and downstream local CPU scoring deltas (`ct1_successor_scoring.py` audited at `01b30e5d`) do not alter native generation and do not require rerunning Q21 qualification.
+
+## Operating Boundaries
+
+1. **Closed Null-Pin Authority:** Prepared notebooks ship with `release="NOT_GRANTED"` and `null` pins (`development_release_sha256`, `collection_receipt_sha256`, `resource_admission_sha256`, `audit_receipt_sha256`). Entrypoints deny before input discovery, image reads, heavy imports, or scratch creation. `UNAPPROVED` templates are rejected; no manual cell patch or `--grant` bypass is permitted.
+2. **Immutable Q21 Handover & Pending-Only Continuation:** `restore_journal_v3` preserves Q21 `binding.json` (`370277fa...`), `admissions/001`, and `qualification/` untouched, links them via additive `handover.v3.json`, requires 240 unattempted `calls/` at development start, and runs strictly `NOT_ATTEMPTED` slots in continuation with zero automatic retries.
+3. **Unbounded Technical Chain vs. Frozen 4-Job Scientific Scorer:** Under Owner's uncapped technical job-count policy, `ct1_development_v3` preserves and exports `>4` jobs without data loss or crash (`per_job_wall=5400s`, `watchdog=600s`, `export_reserve=125s` unchanged). Frozen `ct1_e2` and `ct1_successor_scoring` remain untouched at `MAX_JOBS=4`: campaigns with `<=4` jobs project directly to `ct1_successor.lock_panel`, while `>4`-job campaigns report `SCIENTIFIC_COST_CAP_EXCEEDED / NOT_ADMISSIBLE_TO_FROZEN_SCORER` with all raw outputs retained and no first-4 subsetting.
+4. **Live-Only Pending Conditions:** Operator StopSession/collection reconciliation for Q21 (`OUTPUT_CUSTODY.json` currently `UNCONFIRMED_NOT_INFERRED`), explicit Owner live Development80 grant, independent exact-HEAD CPU audit, and Kaggle Dataset attachment of the new small source capsule + parent journal/collection receipt.
