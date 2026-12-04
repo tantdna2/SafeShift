@@ -188,33 +188,41 @@ def verify_native_parity(repo):
     return verified
 
 
-def binding_v3(profile):
-    """Versioned development v3 binding keeping Q21 native invariants explicit."""
+def campaign_identity_v3(profile):
+    """Campaign-immutable identity shared across Job 2..N; excludes rotating per-job authority pins."""
     return {
         "schema": ROUTE,
-        "profile_sha256": sha256(json_bytes(profile)),
         "preparation_source_commit": profile["preparation_source_commit"],
         "native_source_commit": profile["native_source_commit"],
         "plan_sha256": profile["plan_sha256"],
         "envelope_sha256": profile["envelope_sha256"],
         "implementation_sha256": profile["implementation_sha256"],
         "successor_contract_version": profile["successor_contract_version"],
-        "qualification_parent_profile_sha256": profile["qualification_parent"]["profile_sha256"],
-        "qualification_parent_binding_sha256": profile["qualification_parent"]["binding_sha256"],
-        "qualification_parent_archive_sha256": profile["qualification_parent"]["archive_sha256"],
+        "qualification_parent": dict(profile["qualification_parent"]),
+        "asset_binding": dict(profile["asset_binding"]),
         "aggregate_job_count_policy": profile["aggregate_job_count_policy"],
         "scientific_cost_max_jobs": profile["scientific_cost_max_jobs"],
-        "release": profile["release"],
     }
 
 
+def campaign_binding_sha256(profile):
+    """Stable SHA256 of campaign_identity_v3 across per-job rotating receipts."""
+    return sha256(json_bytes(campaign_identity_v3(profile)))
+
+
+def binding_v3(profile):
+    """Stable campaign v3 binding (alias of campaign_identity_v3 for immutable handover/admissions)."""
+    return campaign_identity_v3(profile)
+
+
 def handover_record(profile):
-    """Additive journal handover manifest linking immutable Q21 binding to v3 development."""
+    """Additive immutable journal handover manifest linking Q21 binding to campaign-stable v3 identity."""
+    ident = campaign_identity_v3(profile)
     return {
         "schema": "ct1-development-handover-v3",
         "qualification_parent": dict(profile["qualification_parent"]),
-        "development_binding": binding_v3(profile),
-        "development_binding_sha256": sha256(json_bytes(binding_v3(profile))),
+        "campaign_binding": ident,
+        "campaign_binding_sha256": sha256(json_bytes(ident)),
     }
 
 
@@ -417,6 +425,26 @@ def validate_future_authority(
     """Strictly validate exact audited future receipts; never accepts UNAPPROVED templates."""
     require_authority_pins(profile)
     _deny(mode in ("development", "continuation"), "MODE")
+    if mode == "development":
+        _deny(
+            parent_archive_sha256 == profile["qualification_parent"]["archive_sha256"],
+            "Q21_ARCHIVE_ANCHOR_MISMATCH",
+        )
+        _deny(
+            parent_profile_sha256 == profile["qualification_parent"]["profile_sha256"],
+            "Q21_PROFILE_ANCHOR_MISMATCH",
+        )
+    else:
+        _deny(
+            _is_hex64(parent_archive_sha256)
+            and parent_archive_sha256 != profile["qualification_parent"]["archive_sha256"],
+            "CONTINUATION_PARENT_ARCHIVE_INVALID",
+        )
+        _deny(
+            _is_hex64(parent_profile_sha256)
+            and parent_profile_sha256 != profile["qualification_parent"]["profile_sha256"],
+            "CONTINUATION_PARENT_PROFILE_INVALID",
+        )
     release = strict_json(checked(release_raw, profile["development_release_sha256"]))
     collection = strict_json(checked(collection_raw, profile["collection_receipt_sha256"]))
     resource = strict_json(checked(resource_raw, profile["resource_admission_sha256"]))
@@ -562,7 +590,7 @@ def measured_jobs_v3(root, profile):
     root = Path(root)
     slots = journal_state_v3(root, profile)
     q_bind_sha = profile["qualification_parent"]["binding_sha256"]
-    dev_bind_sha = sha256(json_bytes(binding_v3(profile)))
+    dev_bind_sha = campaign_binding_sha256(profile)
 
     admissions = safe(root, "admissions")
     names = sorted(p.name for p in admissions.iterdir()) if admissions.exists() else []
@@ -576,12 +604,29 @@ def measured_jobs_v3(root, profile):
     ) > MAX_TECHNICAL_JOBS:
         raise ValueError("DEVELOPMENT_V3_CUSTODY_PREFIX")
     prior_custody = None
+    prior_child_profile = None
     transported_closures = {}
-    for cfile in custody_files:
+    for cidx, cfile in enumerate(custody_files, 1):
         raw = read_controller_record(custody, cfile.name)
         rec = strict_json(raw)
         if rec.get("previous_custody_sha256") != prior_custody:
             raise ValueError("DEVELOPMENT_V3_CUSTODY_CHAIN")
+        if not (
+            _is_hex64(rec.get("parent_archive_sha256"))
+            and _is_hex64(rec.get("parent_profile_sha256"))
+            and _is_hex64(rec.get("child_profile_sha256"))
+            and _is_hex64(rec.get("collection_sha256"))
+        ):
+            raise ValueError("DEVELOPMENT_V3_CUSTODY_FIELDS")
+        if cidx == 1:
+            if (
+                rec["parent_archive_sha256"] != profile["qualification_parent"]["archive_sha256"]
+                or rec["parent_profile_sha256"] != profile["qualification_parent"]["profile_sha256"]
+            ):
+                raise ValueError("DEVELOPMENT_V3_CUSTODY_Q21_ANCHOR")
+        elif prior_child_profile is not None and rec["parent_profile_sha256"] != prior_child_profile:
+            raise ValueError("DEVELOPMENT_V3_CUSTODY_PROFILE_LINK")
+        prior_child_profile = rec["child_profile_sha256"]
         prior_custody = sha256(raw)
         for cname, cdigest in rec.get("closures", {}).items():
             transported_closures[cname] = cdigest
@@ -596,11 +641,12 @@ def measured_jobs_v3(root, profile):
         row = strict_json(start)
         closed = strict_json(end)
         expected_bind = q_bind_sha if idx == 1 else dev_bind_sha
-        expected_modes = ("qualification",) if idx == 1 else ("development", "continuation")
+        expected_modes = ("qualification",) if idx == 1 else (("development",) if idx == 2 else ("continuation",))
         if (
             row.get("binding_sha256") != expected_bind
             or row.get("previous_sha256") != previous
             or row.get("mode") not in expected_modes
+            or (idx >= 2 and not _is_hex64(row.get("job_profile_sha256")))
             or row.get("attempt_id") in seen_attempts
             or closed.get("reservation_sha256") != sha256(start)
             or not closed.get("process_receipts_sha256")
@@ -701,7 +747,8 @@ def reserve_job_v3(root, profile, *, attempt_id, mode, cell_started, now):
         {
             "attempt_id": attempt_id,
             "mode": mode,
-            "binding_sha256": sha256(json_bytes(binding_v3(profile))),
+            "binding_sha256": campaign_binding_sha256(profile),
+            "job_profile_sha256": sha256(json_bytes(profile)),
             "previous_sha256": sha256(last_closure),
             "cell_started": cell_started,
             "job_deadline": cutoffs["job"],
@@ -905,26 +952,37 @@ def _inventory_v3(root):
 
 
 def export_journal_v3(root, profile, archive):
-    """Export immutable v3 journal ZIP for any job count 1..N without crashing at >4 jobs."""
+    """Atomically export immutable v3 journal ZIP for any job count 1..N without crashing at >4 jobs."""
     root = Path(root)
-    measured_jobs_v3(root, profile)
+    jobs = measured_jobs_v3(root, profile)
+    profile_sha = sha256(json_bytes(profile))
+    if len(jobs) >= 2:
+        last_res = strict_json(read_controller_record(safe(root, f"admissions/{len(jobs):03}"), "reservation.json"))
+        if last_res.get("job_profile_sha256") != profile_sha:
+            raise ValueError("DEVELOPMENT_V3_EXPORT_JOB_PROFILE_MISMATCH")
     _, ledger = reconstruct_v3(root, profile)
     members = _inventory_v3(root)
     marker = {
         "schema": JOURNAL_SCHEMA_V3,
-        "profile_sha256": sha256(json_bytes(profile)),
+        "profile_sha256": profile_sha,
+        "campaign_binding_sha256": campaign_binding_sha256(profile),
         "ledger_sha256": sha256(ledger),
         "members": {n: sha256(b) for n, b in members.items()},
     }
     archive = Path(archive)
-    with archive.open("xb") as out:
+    if archive.exists():
+        raise FileExistsError(str(archive))
+    partial = archive.with_name(archive.name + ".partial")
+    with partial.open("xb") as out:
         with ZipFile(out, "w", compression=ZIP_DEFLATED) as z:
             for name, raw in sorted(members.items()):
                 z.writestr(name, raw)
             z.writestr("transport.json", json_bytes(marker))
-    if archive.stat().st_size > ARCHIVE_LIMIT:
+    if partial.stat().st_size > ARCHIVE_LIMIT:
         raise ValueError("DEVELOPMENT_V3_COMPRESSED_BOUND")
-    return sha256(read_regular(archive, ARCHIVE_LIMIT))
+    digest = sha256(read_regular(partial, ARCHIVE_LIMIT))
+    partial.rename(archive)
+    return digest
 
 
 def _read_and_validate_archive(archive, archive_sha256, *, expected_schema, expected_profile_sha256):
@@ -977,13 +1035,15 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
     """Atomically restore Q21 parent (mode=development) or v3 parent (mode=continuation) with no overwrite."""
     if mode not in ("development", "continuation"):
         raise ValueError("DEVELOPMENT_V3_RESTORE_MODE")
+    if mode == "development":
+        if archive_sha256 != profile["qualification_parent"]["archive_sha256"]:
+            raise ValueError("DEVELOPMENT_V3_Q21_ARCHIVE_ANCHOR_MISMATCH")
+    else:
+        if archive_sha256 == profile["qualification_parent"]["archive_sha256"]:
+            raise ValueError("DEVELOPMENT_V3_CONTINUATION_CANNOT_REPLAY_Q21")
+
     collection = strict_json(checked(collection_raw, collection_sha256))
     _reject_unapproved(collection, "collection")
-    expected_parent_profile = (
-        profile["qualification_parent"]["profile_sha256"]
-        if mode == "development"
-        else sha256(json_bytes(profile))
-    )
     if (
         set(collection)
         != {
@@ -999,7 +1059,7 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
         or collection["schema"] != "ct1-development-collection-v3"
         or collection["status"] != "OPERATOR_VERIFIED_TERMINAL"
         or collection["archive_sha256"] != archive_sha256
-        or collection["parent_profile_sha256"] != expected_parent_profile
+        or not _is_hex64(collection["parent_profile_sha256"])
         or collection["terminal_status"] not in ("COMPLETE", "ERROR", "CANCELLED")
         or collection["old_session_stopped"] is not True
         or collection["stop_session_verified"] is not True
@@ -1007,6 +1067,15 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
         or not collection["operator_reference"].strip()
     ):
         raise ValueError("DEVELOPMENT_V3_PARENT_TERMINAL_CUSTODY")
+
+    if mode == "development":
+        expected_parent_profile = profile["qualification_parent"]["profile_sha256"]
+        if collection["parent_profile_sha256"] != expected_parent_profile:
+            raise ValueError("DEVELOPMENT_V3_PARENT_TERMINAL_CUSTODY")
+    else:
+        expected_parent_profile = collection["parent_profile_sha256"]
+        if expected_parent_profile == profile["qualification_parent"]["profile_sha256"]:
+            raise ValueError("DEVELOPMENT_V3_PARENT_TERMINAL_CUSTODY")
 
     expected_schema = "ct1-development-journal-v2" if mode == "development" else JOURNAL_SCHEMA_V3
     payload, marker = _read_and_validate_archive(
@@ -1022,8 +1091,24 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
         if any(k.startswith("calls/") for k in payload):
             raise ValueError("DEVELOPMENT_V3_Q21_MUST_HAVE_ZERO_DEV_CALLS")
     else:
+        if marker.get("campaign_binding_sha256") != campaign_binding_sha256(profile):
+            raise ValueError("DEVELOPMENT_V3_CONTINUATION_CAMPAIGN_BINDING")
         if HANDOVER_RECORD not in payload or strict_json(payload[HANDOVER_RECORD]) != handover_record(profile):
             raise ValueError("DEVELOPMENT_V3_CONTINUATION_HANDOVER")
+        adm_res_names = sorted(
+            n for n in payload if re.fullmatch(r"admissions/[0-9]{3}/reservation\.json", n)
+        )
+        if len(adm_res_names) < 2:
+            raise ValueError("DEVELOPMENT_V3_CONTINUATION_REQUIRES_PRIOR_DEV_JOB")
+        last_res = strict_json(payload[adm_res_names[-1]])
+        if last_res.get("job_profile_sha256") != expected_parent_profile:
+            raise ValueError("DEVELOPMENT_V3_CONTINUATION_PARENT_PROFILE_MISMATCH")
+        custody_names = sorted(n for n in payload if re.fullmatch(r"custody/[0-9]{3}\.json", n))
+        if not custody_names:
+            raise ValueError("DEVELOPMENT_V3_CONTINUATION_MISSING_CUSTODY")
+        last_custody = strict_json(payload[custody_names[-1]])
+        if last_custody.get("child_profile_sha256") != expected_parent_profile:
+            raise ValueError("DEVELOPMENT_V3_CONTINUATION_CUSTODY_LINK_MISMATCH")
 
     destination = Path(destination)
     if destination.exists():
@@ -1056,6 +1141,8 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
                 "collection_sha256": collection_sha256,
                 "parent_archive_sha256": archive_sha256,
                 "parent_profile_sha256": expected_parent_profile,
+                "child_profile_sha256": sha256(json_bytes(profile)),
+                "mode": mode,
                 "closures": closures,
                 "previous_custody_sha256": sha256(prior[-1].read_bytes()) if prior else None,
             },
@@ -1318,13 +1405,31 @@ def _phase_v3(phase, cfg, profile, deadline, loaded_fd=None, loaded_by=None):
             break
 
 
+def _bounded_export(deadline, stage, fn):
+    """Enforce hard export deadline (Linux ITIMER_REAL SIGALRM + monotonic bounds)."""
+    from safeshift.fulltrain import supervision
+
+    if time.monotonic() >= deadline:
+        raise TimeoutError("DEVELOPMENT_V3_EXPORT_DEADLINE_" + stage.upper())
+    if sys.platform == "linux":
+        with supervision.parent_deadline(deadline, "dev_v3_" + stage):
+            result = fn()
+    else:
+        result = fn()
+        if time.monotonic() >= deadline:
+            raise TimeoutError("DEVELOPMENT_V3_EXPORT_DEADLINE_" + stage.upper())
+    return result
+
+
 def _supervise_v3(cfg, profile, cell_started, *, launcher="scripts/run_ct1_development_v3.py", export_deadline=None):
-    """Hard-supervised v3 job execution with durable raw/journal/operations export even on failure."""
+    """Hard-supervised v3 job execution with bounded durable raw/journal/operations export even on failure."""
     from safeshift.fulltrain import provision, supervision
-    from safeshift.pilot.artifacts import export, verify_archive
+    from safeshift.pilot.artifacts import export
 
     repo = Path(cfg["repo"])
     scratch = Path(cfg["scratch"])
+    profile_sha = sha256(json_bytes(profile))
+    input_root = cfg.get("input_root", "/kaggle/input")
     if scratch.exists():
         info = scratch.stat()
         if (
@@ -1366,6 +1471,10 @@ def _supervise_v3(cfg, profile, cell_started, *, launcher="scripts/run_ct1_devel
             str(config),
             "--profile",
             cfg["profile"],
+            "--profile-sha256",
+            profile_sha,
+            "--input-root",
+            str(input_root),
             "--deadline",
             str(cutoff),
         ]
@@ -1409,25 +1518,40 @@ def _supervise_v3(cfg, profile, cell_started, *, launcher="scripts/run_ct1_devel
     journal_zip = job_root / (cfg["attempt_id"] + "-journal.zip")
     ops_zip = job_root / (cfg["attempt_id"] + "-operations.zip")
     try:
-        j_sha = export_journal_v3(cfg["journal"], profile, journal_zip)
-        publish_slot(
-            job_root / PARENT_MARKER,
-            {
-                "schema": "ct1-development-parent-v3",
-                "profile_sha256": sha256(json_bytes(profile)),
-                "archive": journal_zip.name,
-                "archive_sha256": j_sha,
-                "collection": "REQUIRES_OPERATOR_TERMINAL_RECONCILIATION",
-            },
-        )
+        def _do_journal_export():
+            j_sha = export_journal_v3(cfg["journal"], profile, journal_zip)
+            publish_slot(
+                job_root / PARENT_MARKER,
+                {
+                    "schema": "ct1-development-parent-v3",
+                    "profile_sha256": profile_sha,
+                    "campaign_binding_sha256": campaign_binding_sha256(profile),
+                    "archive": journal_zip.name,
+                    "archive_sha256": j_sha,
+                    "collection": "REQUIRES_OPERATOR_TERMINAL_RECONCILIATION",
+                },
+            )
+            return j_sha
+
+        _bounded_export(cutoff, "journal", _do_journal_export)
     except BaseException as error:
         export_errors.append("journal:" + type(error).__name__ + ":" + str(error)[:200])
     try:
         op_dir = job_root / "operations" / cfg["attempt_id"]
         if op_dir.exists():
-            o_sha = export(op_dir, ops_zip, max_compressed=ARCHIVE_LIMIT, max_expanded=ARCHIVE_LIMIT)
-            verify_archive(ops_zip, o_sha, max_compressed=ARCHIVE_LIMIT, max_expanded=ARCHIVE_LIMIT)
-            publish_slot(job_root / (cfg["attempt_id"] + "-operations.zip.sha256.json"), {"sha256": o_sha})
+            def _do_ops_export():
+                ops_sidecar = Path(str(ops_zip) + ".sha256.json")
+                if ops_zip.exists() or ops_sidecar.exists():
+                    raise FileExistsError(str(ops_zip))
+                ops_partial = ops_zip.with_name(ops_zip.name + ".partial")
+                o_sha = export(op_dir, ops_partial)
+                if ops_partial.stat().st_size > ARCHIVE_LIMIT:
+                    raise ValueError("DEVELOPMENT_V3_OPERATIONS_ARCHIVE_BOUND")
+                Path(str(ops_partial) + ".sha256.json").rename(ops_sidecar)
+                ops_partial.rename(ops_zip)
+                return o_sha
+
+            _bounded_export(cutoff, "operations", _do_ops_export)
     except BaseException as error:
         export_errors.append("operations:" + type(error).__name__ + ":" + str(error)[:200])
     if not export_errors:
@@ -1436,6 +1560,8 @@ def _supervise_v3(cfg, profile, cell_started, *, launcher="scripts/run_ct1_devel
         job_root / (cfg["attempt_id"] + "-export-timing.json"),
         {
             "cutoff": cutoff,
+            "export_deadline_enforced": True,
+            "export_deadline_mechanism": "linux_itimer_sigalrm" if sys.platform == "linux" else "monotonic_bounds",
             "export_errors": export_errors,
             "export_ms": round((time.monotonic() - export_started) * 1000),
             "inclusive_cell_wall_ms": round((time.monotonic() - cell_started) * 1000),
@@ -1448,26 +1574,95 @@ def _supervise_v3(cfg, profile, cell_started, *, launcher="scripts/run_ct1_devel
     return result
 
 
+def _discover_and_validate_authority(input_root, repo, profile, *, expected_mode=None):
+    """Discover and strictly validate all 4 pinned authority receipts + parent marker BEFORE any config/phase work."""
+    try:
+        release_marker = unique_marker(input_root, RELEASE_MARKER)
+        collection_marker = unique_marker(input_root, COLLECTION_MARKER)
+        resource_marker = unique_marker(input_root, RESOURCE_MARKER)
+        audit_marker = unique_marker(input_root, AUDIT_MARKER)
+        release_raw = read_regular(release_marker, 65536)
+        collection_raw = read_regular(collection_marker, 65536)
+        resource_raw = read_regular(resource_marker, 65536)
+        audit_raw = read_regular(audit_marker, 65536)
+    except Exception as error:
+        raise PermissionError("DEVELOPMENT_V3_AUTHORITY_RECEIPTS_MISSING:" + type(error).__name__) from error
+
+    try:
+        release_checked = strict_json(checked(release_raw, profile["development_release_sha256"]))
+    except Exception as error:
+        raise PermissionError("DEVELOPMENT_V3_RELEASE_RECEIPT_PIN_MISMATCH") from error
+
+    top_mode = release_checked.get("scope", {}).get("mode") if isinstance(release_checked, dict) else None
+    _deny(top_mode in ("development", "continuation"), "RELEASE_SCOPE_MODE")
+    if expected_mode is not None:
+        _deny(top_mode == expected_mode, "RELEASE_MODE_MISMATCH")
+
+    try:
+        parent_marker_name = "ct1-development-parent.v2.json" if top_mode == "development" else PARENT_MARKER
+        parent_marker = unique_marker(input_root, parent_marker_name)
+        parent_val = strict_json(read_regular(parent_marker, 65536))
+    except Exception as error:
+        raise PermissionError("DEVELOPMENT_V3_PARENT_MARKER_MISSING:" + type(error).__name__) from error
+
+    _deny(
+        isinstance(parent_val, dict)
+        and _is_hex64(parent_val.get("archive_sha256"))
+        and _is_hex64(parent_val.get("profile_sha256")),
+        "PARENT_MARKER_SCHEMA",
+    )
+    if top_mode == "development":
+        _deny(
+            parent_val["archive_sha256"] == profile["qualification_parent"]["archive_sha256"]
+            and parent_val["profile_sha256"] == profile["qualification_parent"]["profile_sha256"],
+            "Q21_PARENT_ANCHOR_MISMATCH",
+        )
+    else:
+        _deny(
+            parent_val["archive_sha256"] != profile["qualification_parent"]["archive_sha256"]
+            and parent_val["profile_sha256"] != profile["qualification_parent"]["profile_sha256"],
+            "CONTINUATION_PARENT_MARKER_INVALID",
+        )
+
+    plan_raw = checked(read_regular(safe(repo, "qualification-plan.json"), 65536), profile["plan_sha256"])
+    release, collection, resource, audit, slots = validate_future_authority(
+        profile,
+        plan_raw,
+        release_raw=release_raw,
+        collection_raw=collection_raw,
+        resource_raw=resource_raw,
+        audit_raw=audit_raw,
+        mode=top_mode,
+        parent_archive_sha256=parent_val["archive_sha256"],
+        parent_profile_sha256=parent_val["profile_sha256"],
+    )
+    return top_mode, parent_marker, parent_val, release, collection, resource, audit, collection_raw, slots
+
+
 def native_entrypoint(mode, profile, **future_inputs):
     """Closed v3 adapter called by notebooks. Denies immediately when pins are null."""
     if mode not in ("development", "continuation"):
         raise ValueError("DEVELOPMENT_V3_RELEASE_MODE")
     require_authority_pins(profile)
-    marker = unique_marker("/kaggle/input", SOURCE_MARKER)
-    return main(
-        [
-            "--mode",
-            mode,
-            "--profile",
-            str(marker),
-            "--cell-started",
-            str(future_inputs["cell_started"]),
-        ]
-    )
+    input_root = future_inputs.get("input_root", "/kaggle/input")
+    marker = unique_marker(input_root, SOURCE_MARKER)
+    args = [
+        "--mode",
+        mode,
+        "--profile",
+        str(marker),
+        "--input-root",
+        str(input_root),
+        "--cell-started",
+        str(future_inputs["cell_started"]),
+    ]
+    if future_inputs.get("profile_sha256"):
+        args += ["--profile-sha256", str(future_inputs["profile_sha256"])]
+    return main(args)
 
 
 def main(argv=None):
-    """Fail-closed CLI entrypoint. Checks null authority BEFORE input/image/heavy-import/scratch."""
+    """Fail-closed CLI entrypoint. Validates authority pins AND all 4 receipts BEFORE config/phase work."""
     p = ArgumentParser(description=__doc__)
     p.add_argument(
         "--mode",
@@ -1475,6 +1670,8 @@ def main(argv=None):
         choices=("development", "continuation", "setup", "probe", "worker", "finalize"),
     )
     p.add_argument("--profile", required=True)
+    p.add_argument("--profile-sha256")
+    p.add_argument("--input-root", default="/kaggle/input")
     p.add_argument("--config")
     p.add_argument("--cell-started", type=float)
     p.add_argument("--deadline", type=float)
@@ -1483,47 +1680,71 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     profile_path = Path(args.profile)
-    profile = strict_json(read_regular(profile_path, 2 * 2**20))
-    # Hard null-pin gate BEFORE input discovery, image bytes, heavy imports, or scratch.
+    profile_bytes = read_regular(profile_path, 2 * 2**20)
+    profile = strict_json(profile_bytes)
+    canonical_profile_sha = sha256(json_bytes(profile))
+    if args.profile_sha256 is not None:
+        _deny(
+            sha256(profile_bytes) == args.profile_sha256 and canonical_profile_sha == args.profile_sha256,
+            "PROFILE_SHA256_MISMATCH",
+        )
+    # Hard null-pin gate BEFORE input discovery, image bytes, heavy imports, config reads, or scratch.
     require_authority_pins(profile)
     repo = profile_path.parent
-    preflight(repo, profile, sha256(json_bytes(profile)))
+    preflight(repo, profile, canonical_profile_sha)
 
-    if args.mode in ("setup", "probe", "worker"):
+    input_root = args.input_root
+    expected_top_mode = args.mode if args.mode in ("development", "continuation") else None
+    top_mode, parent_marker, parent_val, release, _, _, _, collection_raw, _ = _discover_and_validate_authority(
+        input_root, repo, profile, expected_mode=expected_top_mode
+    )
+
+    if args.mode in ("setup", "probe", "worker", "finalize"):
+        _deny(bool(args.config), "PHASE_CONFIG_REQUIRED")
         cfg = strict_json(read_regular(Path(args.config), 65536))
+        journal = Path(cfg["journal"])
+        _deny(
+            cfg.get("attempt_id") == release["attempt_id"]
+            and cfg.get("mode") == top_mode
+            and Path(cfg["repo"]).resolve() == repo.resolve()
+            and Path(cfg["envelope"]).resolve() == safe(repo, "qualification-envelope.v8.json").resolve(),
+            "PHASE_CONFIG_IDENTITY",
+        )
+        journal_state_v3(journal, profile)
+        if args.mode == "finalize":
+            return reconstruct_v3(journal, profile)
+
+        operation = journal.parent / "operations" / release["attempt_id"]
+        image_marker = unique_marker(input_root, IMAGE_MARKER)
+        _deny(
+            Path(cfg["operation"]).resolve() == operation.resolve()
+            and Path(cfg["images"]).resolve() == (image_marker.parent / "images").resolve(),
+            "PHASE_PATH_IDENTITY",
+        )
+        rows = sorted((safe(journal, "admissions")).iterdir())
+        _deny(
+            len(rows) >= 2
+            and [r.name for r in rows] == [f"{i:03}" for i in range(1, len(rows) + 1)]
+            and all((r / "closure.json").exists() for r in rows[:-1])
+            and not (rows[-1] / "closure.json").exists(),
+            "ACTIVE_RESERVATION_REQUIRED",
+        )
+        reservation = strict_json(read_controller_record(rows[-1], "reservation.json"))
+        _deny(
+            reservation.get("attempt_id") == release["attempt_id"]
+            and reservation.get("mode") == top_mode
+            and reservation.get("binding_sha256") == campaign_binding_sha256(profile)
+            and reservation.get("job_profile_sha256") == canonical_profile_sha,
+            "RESERVATION_IDENTITY",
+        )
+        _deny(
+            type(args.deadline) in (int, float)
+            and math.isfinite(args.deadline)
+            and time.monotonic() < args.deadline <= reservation["job_deadline"] - 125,
+            "PHASE_DEADLINE",
+        )
         return _phase_v3(args.mode, cfg, profile, args.deadline, args.loaded_fd, args.loaded_by)
-    if args.mode == "finalize":
-        cfg = strict_json(read_regular(Path(args.config), 65536))
-        return reconstruct_v3(cfg["journal"], profile)
 
-    # Top-level live development/continuation requires verified receipts in sealed Inputs.
-    input_root = "/kaggle/input"
-    plan_raw = checked(read_regular(safe(repo, "qualification-plan.json"), 65536), profile["plan_sha256"])
-    parent_marker_name = "ct1-development-parent.v2.json" if args.mode == "development" else PARENT_MARKER
-    parent_marker = unique_marker(input_root, parent_marker_name)
-    parent_val = strict_json(read_regular(parent_marker, 65536))
-    expected_parent_profile = (
-        profile["qualification_parent"]["profile_sha256"]
-        if args.mode == "development"
-        else sha256(json_bytes(profile))
-    )
-    if parent_val.get("profile_sha256") != expected_parent_profile:
-        raise ValueError("DEVELOPMENT_V3_PARENT_PROFILE_MISMATCH")
-    release_marker = unique_marker(input_root, RELEASE_MARKER)
-    collection_marker = unique_marker(input_root, COLLECTION_MARKER)
-    resource_marker = unique_marker(input_root, RESOURCE_MARKER)
-    audit_marker = unique_marker(input_root, AUDIT_MARKER)
-    release, _, _, _, _ = validate_future_authority(
-        profile,
-        plan_raw,
-        release_raw=read_regular(release_marker, 65536),
-        collection_raw=read_regular(collection_marker, 65536),
-        resource_raw=read_regular(resource_marker, 65536),
-        audit_raw=read_regular(audit_marker, 65536),
-        mode=args.mode,
-        parent_archive_sha256=parent_val["archive_sha256"],
-        parent_profile_sha256=expected_parent_profile,
-    )
     input_preflight(input_root, profile, repo)
     data = unique_marker(input_root, IMAGE_MARKER).parent
     software = unique_marker(input_root, "fresh_qwen_software.json")
@@ -1543,7 +1764,6 @@ def main(argv=None):
     job_dir = working / attempt
     job_dir.mkdir(exist_ok=False)
     journal = job_dir / "journal"
-    collection_raw = read_regular(collection_marker, 65536)
     restore_journal_v3(
         safe(parent_marker.parent, parent_val["archive"]),
         parent_val["archive_sha256"],
@@ -1571,6 +1791,7 @@ def main(argv=None):
         "mode": args.mode,
         "attempt_id": attempt,
         "profile": str(profile_path),
+        "input_root": str(input_root),
     }
     return _supervise_v3(cfg, profile, args.cell_started, export_deadline=args.cell_started + 5385)
 

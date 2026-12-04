@@ -354,6 +354,126 @@ def make_collection_raw(archive_sha, parent_profile_sha, *, terminal_status="COM
     )
 
 
+def make_four_receipt_bundle(
+    base_profile,
+    *,
+    mode,
+    attempt_id,
+    parent_archive_sha,
+    parent_profile_sha,
+    terminal_status="COMPLETE",
+    owner_ref="synthetic-owner-grant-ref",
+    operator_ref="synthetic-operator-stop-receipt",
+    auditor_session="synthetic-auditor-session",
+):
+    """Build a valid synthetic 4-receipt authority bundle for CPU testing (never real authority)."""
+    collection_raw = json_bytes(
+        {
+            "schema": "ct1-development-collection-v3",
+            "status": "OPERATOR_VERIFIED_TERMINAL",
+            "archive_sha256": parent_archive_sha,
+            "parent_profile_sha256": parent_profile_sha,
+            "terminal_status": terminal_status,
+            "old_session_stopped": True,
+            "stop_session_verified": True,
+            "operator_reference": operator_ref,
+        }
+    )
+    collection_sha = sha256(collection_raw)
+    release_raw = json_bytes(
+        {
+            "schema": "ct1-development-release-receipt-v3",
+            "status": "OWNER_GRANTED_EXACT_SOURCE",
+            "attempt_id": attempt_id,
+            "scope": {
+                "mode": mode,
+                "preparation_source_commit": base_profile["preparation_source_commit"],
+                "native_source_commit": base_profile["native_source_commit"],
+                "plan_sha256": base_profile["plan_sha256"],
+                "envelope_sha256": base_profile["envelope_sha256"],
+                "implementation_sha256": base_profile["implementation_sha256"],
+                "successor_contract_version": 5,
+                "parent_archive_sha256": parent_archive_sha,
+                "parent_profile_sha256": parent_profile_sha,
+                "per_job_seconds": 5400,
+                "aggregate_job_count_policy": "OWNER_UNCAPPED",
+                "scientific_cost_max_jobs": 4,
+                "no_retry": True,
+                "platform": "PRIVATE_KAGGLE_OWNER_UI",
+            },
+            "owner_authority_reference": owner_ref,
+        }
+    )
+    resource_raw = json_bytes(
+        {
+            "schema": "ct1-development-resource-admission-v3",
+            "status": "OWNER_ADMITTED_UNCAPPED_TECHNICAL_POLICY",
+            "preparation_source_commit": base_profile["preparation_source_commit"],
+            "native_source_commit": base_profile["native_source_commit"],
+            "plan_sha256": base_profile["plan_sha256"],
+            "envelope_sha256": base_profile["envelope_sha256"],
+            "collection_sha256": collection_sha,
+            "aggregate_job_count_policy": "OWNER_UNCAPPED",
+            "per_job_seconds": 5400,
+            "scientific_cost_max_jobs": 4,
+            "fit_guarantee_claimed": False,
+        }
+    )
+    audit_raw = json_bytes(
+        {
+            "schema": "ct1-development-audit-v3",
+            "status": "PASS",
+            "preparation_source_commit": base_profile["preparation_source_commit"],
+            "native_source_commit": base_profile["native_source_commit"],
+            "auditor_session": auditor_session,
+            "blocking_findings": [],
+        }
+    )
+    return {
+        "release_raw": release_raw,
+        "collection_raw": collection_raw,
+        "resource_raw": resource_raw,
+        "audit_raw": audit_raw,
+    }
+
+
+def make_mini_capsule(dst_dir, base_profile, fx):
+    """Build a self-contained code capsule on disk (no .git) matching current repo source files."""
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    inv_old = json.loads((ROOT / "configs/ct1_e2/successor_source_inventory.v2.json").read_bytes())["files"]
+    freeze_v5 = json.loads((ROOT / "configs/ct1_e2/successor_implementation_freeze.v5.json").read_bytes())
+    src_files = sorted(
+        set(inv_old)
+        | set(freeze_v5["files"])
+        | set(v3.NATIVE_CLOSURE_25)
+        | {
+            p.relative_to(ROOT).as_posix()
+            for folder in ("safeshift", "scripts", "configs")
+            for p in (ROOT / folder).rglob("*")
+            if p.is_file()
+            and p.suffix in (".py", ".json", ".txt")
+            and "__pycache__" not in p.parts
+            and p.relative_to(ROOT).as_posix() != builder.BINDING_REL
+        }
+        | {"docs/research/CT1_DEVELOPMENT80_Q21_V3_PREPARATION_20261204.md"}
+    )
+    source_sha = {}
+    for rel in src_files:
+        raw = (ROOT / rel).read_bytes()
+        target = dst_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
+        source_sha[rel] = sha256(raw)
+    prof = {**base_profile, "source_sha256": source_sha}
+    (dst_dir / "qualification-plan.json").write_bytes(fx["plan_v5_raw"])
+    (dst_dir / "qualification-envelope.v8.json").write_bytes(fx["env_v5_raw"])
+    (dst_dir / "qualification-history.v8.json").write_bytes(
+        (ROOT / "configs/ct1_e2/qualification_history_snapshot.v8.json").read_bytes()
+    )
+    (dst_dir / v3.SOURCE_MARKER).write_bytes(json_bytes(prof))
+    return prof
+
+
 class TestDevelopmentV3Preparation(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -781,18 +901,32 @@ class TestDevelopmentV3Preparation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PARENT_Q21_BINDING"):
             v3.restore_journal_v3(q21["archive"], q21["archive_sha"], self.root / "bad3", wrong_prof, good_col, sha256(good_col), mode="development")
 
-        # Path traversal inside archive rejected even with matching outer SHA256.
+        # PREP-04: Recompressed/reordered synthetic Q21 archive (identical files, different outer SHA) MUST be rejected!
         with ZipFile(q21["archive"]) as z:
             members = {n: z.read(n) for n in z.namelist()}
-        members["../escape.json"] = b"{}"
+        reordered_zip = self.root / "reordered_q21.zip"
+        with ZipFile(reordered_zip, "w", compression=ZIP_DEFLATED) as z:
+            for k in reversed(sorted(members)):
+                z.writestr(k, members[k])
+        reordered_sha = sha256(reordered_zip.read_bytes())
+        self.assertNotEqual(reordered_sha, q21["archive_sha"])
+        col_reordered = make_collection_raw(reordered_sha, q21["q21_profile_sha"])
+        with self.assertRaisesRegex(ValueError, "Q21_ARCHIVE_ANCHOR_MISMATCH"):
+            v3.restore_journal_v3(
+                reordered_zip, reordered_sha, self.root / "bad_reordered", prof, col_reordered, sha256(col_reordered), mode="development"
+            )
+
+        # Path traversal inside archive rejected even when outer SHA matches expected anchor.
+        members_trav = {**members, "../escape.json": b"{}"}
         bad_zip = self.root / "traversal.zip"
         with ZipFile(bad_zip, "w", compression=ZIP_DEFLATED) as z:
-            for k, val in members.items():
+            for k, val in members_trav.items():
                 z.writestr(k, val)
         bad_sha = sha256(bad_zip.read_bytes())
+        prof_matching_bad = {**prof, "qualification_parent": {**prof["qualification_parent"], "archive_sha256": bad_sha}}
         col_bad = make_collection_raw(bad_sha, q21["q21_profile_sha"])
         with self.assertRaisesRegex(ValueError, "ARCHIVE_MEMBER"):
-            v3.restore_journal_v3(bad_zip, bad_sha, self.root / "bad4", prof, col_bad, sha256(col_bad), mode="development")
+            v3.restore_journal_v3(bad_zip, bad_sha, self.root / "bad4", prof_matching_bad, col_bad, sha256(col_bad), mode="development")
 
     @unittest.skipUnless(sys.platform == "linux", "supervision.run requires Linux process groups")
     def test_real_linux_supervision_orchestration(self):
@@ -931,6 +1065,472 @@ class TestDevelopmentV3Preparation(unittest.TestCase):
         self.assertFalse(pf["real_images_opened"])
         self.assertTrue(pf["capsule_plan_verified"])
         self.assertTrue(pf["capsule_envelope_verified"])
+
+    def test_prep01_standalone_launcher_help_and_sealed_scripts_import_under_isolated_python(self):
+        """PREP-01: python -I -B launcher --help, sealed null-pin denial, and CHILD_V3 lazy `scripts` import."""
+        import subprocess
+
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        capsule = self.root / "prep01_capsule"
+        prof = make_mini_capsule(capsule, q21["v3_profile"], fx)
+
+        # 1) Standalone launcher --help under `python -I -B` (no PYTHONPATH, cwd outside repo).
+        help_proc = subprocess.run(
+            [sys.executable, "-I", "-B", str(capsule / "scripts/run_ct1_development_v3.py"), "--help"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(help_proc.returncode, 0, msg=help_proc.stderr)
+        self.assertIn("--profile", help_proc.stdout)
+
+        # 2) Standalone launcher execution under `python -I -B` reaches fail-closed null-pin PermissionError (not ImportError).
+        deny_proc = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                str(capsule / "scripts/run_ct1_development_v3.py"),
+                "--mode",
+                "development",
+                "--profile",
+                str(capsule / v3.SOURCE_MARKER),
+            ],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertNotEqual(deny_proc.returncode, 0)
+        self.assertIn("DEVELOPMENT_V3_BLOCKED_NOT_GRANTED", deny_proc.stderr)
+        self.assertNotIn("ModuleNotFoundError", deny_proc.stderr)
+
+        # 3) CHILD_V3 supports lazy `from scripts import run_ct1_native_pilot` inside `python -I -B`.
+        seal = sha256(json_bytes(prof))
+        inventory = tuple(prof["source_sha256"])
+        executable = tuple(p for p in inventory if p.endswith(".py"))
+        lazy_probe = builder.CHILD_V3 + "\nfrom scripts import run_ct1_native_pilot as common\nprint('LAZY_SCRIPTS_OK:' + str(callable(common.require_closed_phase)))\n"
+        lazy_proc = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", lazy_probe],
+            input=json.dumps([str(capsule), prof, seal, inventory, executable]),
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(lazy_proc.returncode, 0, msg=lazy_proc.stderr)
+        self.assertIn("LAZY_SCRIPTS_OK:True", lazy_proc.stdout)
+
+    def test_prep02_private_phase_modes_enforce_4_receipt_authority_before_config_and_bind_config(self):
+        """PREP-02: Forged a*64 pins in setup/probe/worker/finalize fail authority BEFORE touching --config."""
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        capsule = self.root / "prep02_capsule"
+        prof = make_mini_capsule(capsule, q21["v3_profile"], fx)
+        forged_prof = {
+            **prof,
+            "release": "OWNER_LIVE_PINNED",
+            "development_release_sha256": "a" * 64,
+            "collection_receipt_sha256": "a" * 64,
+            "resource_admission_sha256": "a" * 64,
+            "audit_receipt_sha256": "a" * 64,
+        }
+        (capsule / v3.SOURCE_MARKER).write_bytes(json_bytes(forged_prof))
+        empty_input = self.root / "empty_input"
+        empty_input.mkdir()
+
+        for phase in ("setup", "probe", "worker", "finalize"):
+            with self.assertRaisesRegex(PermissionError, "DEVELOPMENT_V3_AUTHORITY_RECEIPTS_MISSING"):
+                v3.main(
+                    [
+                        "--mode",
+                        phase,
+                        "--profile",
+                        str(capsule / v3.SOURCE_MARKER),
+                        "--input-root",
+                        str(empty_input),
+                        "--config",
+                        str(self.root / "NO_SUCH_CONFIG.json"),
+                    ]
+                )
+
+        # Now place genuine valid 4 receipts + parent marker in input_root, and verify config identity binding!
+        att2 = "ct1-dev80-a1b2c3d4e5f6"
+        bundle = make_four_receipt_bundle(
+            prof,
+            mode="development",
+            attempt_id=att2,
+            parent_archive_sha=q21["archive_sha"],
+            parent_profile_sha=q21["q21_profile_sha"],
+        )
+        pinned, _, _, _, _ = builder.activate_profile_v3(
+            ROOT,
+            prof["preparation_source_commit"],
+            mode="development",
+            plan_raw=fx["plan_v5_raw"],
+            release_raw=bundle["release_raw"],
+            collection_raw=bundle["collection_raw"],
+            resource_raw=bundle["resource_raw"],
+            audit_raw=bundle["audit_raw"],
+            parent_archive_sha256=q21["archive_sha"],
+            parent_profile_sha256=q21["q21_profile_sha"],
+            base_profile=prof,
+        )
+        (capsule / v3.SOURCE_MARKER).write_bytes(json_bytes(pinned))
+        inp = self.root / "valid_input"
+        (inp / "receipts").mkdir(parents=True)
+        (inp / "receipts" / v3.RELEASE_MARKER).write_bytes(bundle["release_raw"])
+        (inp / "receipts" / v3.COLLECTION_MARKER).write_bytes(bundle["collection_raw"])
+        (inp / "receipts" / v3.RESOURCE_MARKER).write_bytes(bundle["resource_raw"])
+        (inp / "receipts" / v3.AUDIT_MARKER).write_bytes(bundle["audit_raw"])
+        (inp / "parent").mkdir()
+        (inp / "parent" / "ct1-development-parent.v2.json").write_bytes(
+            json_bytes(
+                {
+                    "profile_sha256": q21["q21_profile_sha"],
+                    "archive": q21["archive"].name,
+                    "archive_sha256": q21["archive_sha"],
+                }
+            )
+        )
+        j_dir = self.root / "phase_job/journal"
+        v3.restore_journal_v3(
+            q21["archive"], q21["archive_sha"], j_dir, pinned, bundle["collection_raw"], sha256(bundle["collection_raw"]), mode="development"
+        )
+
+        # Wrong attempt_id in config is rejected before reconstruct_v3 / _phase_v3.
+        bad_cfg = self.root / "bad_cfg.json"
+        bad_cfg.write_bytes(
+            json_bytes(
+                {
+                    "attempt_id": "ct1-dev80-000000000000",
+                    "mode": "development",
+                    "repo": str(capsule),
+                    "envelope": str(capsule / "qualification-envelope.v8.json"),
+                    "journal": str(j_dir),
+                }
+            )
+        )
+        with self.assertRaisesRegex(PermissionError, "PHASE_CONFIG_IDENTITY"):
+            v3.main(
+                [
+                    "--mode",
+                    "finalize",
+                    "--profile",
+                    str(capsule / v3.SOURCE_MARKER),
+                    "--profile-sha256",
+                    sha256(json_bytes(pinned)),
+                    "--input-root",
+                    str(inp),
+                    "--config",
+                    str(bad_cfg),
+                ]
+            )
+
+        # Matching finalize config succeeds after full 4-receipt validation!
+        good_cfg = self.root / "good_cfg.json"
+        good_cfg.write_bytes(
+            json_bytes(
+                {
+                    "attempt_id": att2,
+                    "mode": "development",
+                    "repo": str(capsule),
+                    "envelope": str(capsule / "qualification-envelope.v8.json"),
+                    "journal": str(j_dir),
+                }
+            )
+        )
+        proj, _ = v3.main(
+            [
+                "--mode",
+                "finalize",
+                "--profile",
+                str(capsule / v3.SOURCE_MARKER),
+                "--profile-sha256",
+                sha256(json_bytes(pinned)),
+                "--input-root",
+                str(inp),
+                "--config",
+                str(good_cfg),
+            ]
+        )
+        self.assertEqual(proj.job_count, 1)
+
+    def test_prep03_rotating_per_job_authority_pins_preserve_immutable_journal_across_continuation(self):
+        """PREP-03: Job 2 (dev) and Job 3 (cont) use distinct rotating 4-receipt bundles on immutable journals."""
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        base = q21["v3_profile"]
+        slots = fx["slots"]
+
+        # Job 2: activate with Bundle 2 (Q21 parent).
+        att2 = "ct1-dev80-202020202020"
+        b2 = make_four_receipt_bundle(
+            base,
+            mode="development",
+            attempt_id=att2,
+            parent_archive_sha=q21["archive_sha"],
+            parent_profile_sha=q21["q21_profile_sha"],
+            owner_ref="synthetic-grant-job2",
+            operator_ref="synthetic-stop-q21",
+        )
+        prof2, _, _, _, _ = builder.activate_profile_v3(
+            ROOT,
+            base["preparation_source_commit"],
+            mode="development",
+            plan_raw=fx["plan_v5_raw"],
+            release_raw=b2["release_raw"],
+            collection_raw=b2["collection_raw"],
+            resource_raw=b2["resource_raw"],
+            audit_raw=b2["audit_raw"],
+            parent_archive_sha256=q21["archive_sha"],
+            parent_profile_sha256=q21["q21_profile_sha"],
+            base_profile=base,
+        )
+        prof2_sha = sha256(json_bytes(prof2))
+        j2_root = self.root / "rot_job2"
+        j2_dir = j2_root / "journal"
+        v3.restore_journal_v3(
+            q21["archive"], q21["archive_sha"], j2_dir, prof2, b2["collection_raw"], sha256(b2["collection_raw"]), mode="development"
+        )
+        handover_bytes_j2 = (j2_dir / v3.HANDOVER_RECORD).read_bytes()
+        custody1_bytes_j2 = (j2_dir / "custody/001.json").read_bytes()
+
+        now = [400.0]
+
+        def launch_j2(phase, cutoff, ready_by, op):
+            now[0] += 4.0
+            if phase == "worker":
+                for s in slots[:120]:
+                    txt = '{"safety_level":"Level04"}' if s.arm in ("A", "D") else F_WIRE5_UNKNOWN_EMPTY
+                    write_synthetic_slot_raw(j2_dir / "calls" / f"{s.ordinal:03}", s, att2, txt)
+            rec = closed_receipt(0)
+            publish_slot(op / f"{phase}-supervisor.json", rec)
+            return rec
+
+        v3._orchestrate_v3(j2_dir, prof2, attempt_id=att2, mode="development", cell_started=399.0, launch=launch_j2, clock=lambda: now[0])
+        adm2_res_bytes = (j2_dir / "admissions/002/reservation.json").read_bytes()
+        adm2_clo_bytes = (j2_dir / "admissions/002/closure.json").read_bytes()
+        j2_zip = j2_root / f"{att2}-journal.zip"
+        j2_sha = v3.export_journal_v3(j2_dir, prof2, j2_zip)
+
+        # Job 3: rotate ALL 4 authority receipts + new attempt_id -> distinct profile SHA256!
+        att3 = "ct1-dev80-303030303030"
+        b3 = make_four_receipt_bundle(
+            base,
+            mode="continuation",
+            attempt_id=att3,
+            parent_archive_sha=j2_sha,
+            parent_profile_sha=prof2_sha,
+            owner_ref="synthetic-grant-job3",
+            operator_ref="synthetic-stop-job2",
+            auditor_session="synthetic-auditor-session-r2",
+        )
+        prof3, _, _, _, _ = builder.activate_profile_v3(
+            ROOT,
+            base["preparation_source_commit"],
+            mode="continuation",
+            plan_raw=fx["plan_v5_raw"],
+            release_raw=b3["release_raw"],
+            collection_raw=b3["collection_raw"],
+            resource_raw=b3["resource_raw"],
+            audit_raw=b3["audit_raw"],
+            parent_archive_sha256=j2_sha,
+            parent_profile_sha256=prof2_sha,
+            base_profile=base,
+        )
+        prof3_sha = sha256(json_bytes(prof3))
+        self.assertNotEqual(prof3_sha, prof2_sha)
+        self.assertEqual(v3.campaign_binding_sha256(prof2), v3.campaign_binding_sha256(prof3))
+
+        j3_root = self.root / "rot_job3"
+        j3_dir = j3_root / "journal"
+        v3.restore_journal_v3(
+            j2_zip, j2_sha, j3_dir, prof3, b3["collection_raw"], sha256(b3["collection_raw"]), mode="continuation"
+        )
+        # All immutable prior files MUST stay byte-identical!
+        self.assertEqual((j3_dir / "binding.json").read_bytes(), q21["q_binding_bytes"])
+        self.assertEqual((j3_dir / v3.HANDOVER_RECORD).read_bytes(), handover_bytes_j2)
+        self.assertEqual((j3_dir / "custody/001.json").read_bytes(), custody1_bytes_j2)
+        self.assertEqual((j3_dir / "admissions/002/reservation.json").read_bytes(), adm2_res_bytes)
+        self.assertEqual((j3_dir / "admissions/002/closure.json").read_bytes(), adm2_clo_bytes)
+        custody2 = json.loads((j3_dir / "custody/002.json").read_bytes())
+        self.assertEqual(custody2["parent_profile_sha256"], prof2_sha)
+        self.assertEqual(custody2["child_profile_sha256"], prof3_sha)
+
+        def launch_j3(phase, cutoff, ready_by, op):
+            now[0] += 4.0
+            if phase == "worker":
+                for s in control.pending_slots(slots, j3_dir / "calls"):
+                    txt = '{"safety_level":"Level04"}' if s.arm in ("A", "D") else F_WIRE5_UNKNOWN_EMPTY
+                    write_synthetic_slot_raw(j3_dir / "calls" / f"{s.ordinal:03}", s, att3, txt)
+            rec = closed_receipt(0)
+            publish_slot(op / f"{phase}-supervisor.json", rec)
+            return rec
+
+        proj3, _ = v3._orchestrate_v3(j3_dir, prof3, attempt_id=att3, mode="continuation", cell_started=now[0] - 1.0, launch=launch_j3, clock=lambda: now[0])
+        self.assertEqual(proj3.job_count, 3)
+        self.assertEqual(proj3.records_count, 240)
+        j3_zip = j3_root / f"{att3}-journal.zip"
+        j3_sha = v3.export_journal_v3(j3_dir, prof3, j3_zip)
+        self.assertTrue(v3._is_hex64(j3_sha))
+
+        # Continuation MUST reject Q21 replay!
+        col_q21_replay = make_collection_raw(q21["archive_sha"], prof2_sha)
+        with self.assertRaisesRegex(ValueError, "CONTINUATION_CANNOT_REPLAY_Q21"):
+            v3.restore_journal_v3(
+                q21["archive"], q21["archive_sha"], self.root / "bad_replay", prof3, col_q21_replay, sha256(col_q21_replay), mode="continuation"
+            )
+
+    def test_prep05_activation_builder_and_cli_forbid_tracked_live_and_reject_unapproved(self):
+        """PREP-05: Activation API + CLI work deterministically in non-tracked temp dir, reject UNAPPROVED & --write-tracked."""
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        base = q21["v3_profile"]
+        b_ok = make_four_receipt_bundle(
+            base,
+            mode="development",
+            attempt_id="ct1-dev80-555555555555",
+            parent_archive_sha=q21["archive_sha"],
+            parent_profile_sha=q21["q21_profile_sha"],
+        )
+        pinned, rel, _, _, _ = builder.activate_profile_v3(
+            ROOT,
+            base["preparation_source_commit"],
+            mode="development",
+            plan_raw=fx["plan_v5_raw"],
+            release_raw=b_ok["release_raw"],
+            collection_raw=b_ok["collection_raw"],
+            resource_raw=b_ok["resource_raw"],
+            audit_raw=b_ok["audit_raw"],
+            parent_archive_sha256=q21["archive_sha"],
+            parent_profile_sha256=q21["q21_profile_sha"],
+            base_profile=base,
+        )
+        self.assertEqual(pinned["release"], "OWNER_LIVE_PINNED")
+        self.assertEqual(rel["attempt_id"], "ct1-dev80-555555555555")
+        nb_live = builder.render_notebook(pinned, "development")
+        self.assertEqual(nb_live, builder.render_notebook(pinned, "development"))
+        builder.verify_notebook_bytes(nb_live)
+        self.assertIn(b"OWNER_LIVE_PINNED", nb_live)
+
+        # UNAPPROVED receipt rejected before activation.
+        bad_audit = json_bytes({**json.loads(b_ok["audit_raw"]), "status": "UNAPPROVED_PENDING"})
+        with self.assertRaisesRegex(PermissionError, "UNAPPROVED"):
+            builder.activate_profile_v3(
+                ROOT,
+                base["preparation_source_commit"],
+                mode="development",
+                plan_raw=fx["plan_v5_raw"],
+                release_raw=b_ok["release_raw"],
+                collection_raw=b_ok["collection_raw"],
+                resource_raw=b_ok["resource_raw"],
+                audit_raw=bad_audit,
+                parent_archive_sha256=q21["archive_sha"],
+                parent_profile_sha256=q21["q21_profile_sha"],
+                base_profile=base,
+            )
+
+        # CLI forbids combining --activate-mode with --write-tracked.
+        with self.assertRaisesRegex(ValueError, "ACTIVATED_LIVE_BUILD_FORBIDDEN_IN_TRACKED_PATHS"):
+            builder.main(["--commit", "a" * 40, "--activate-mode", "development", "--write-tracked"])
+
+    def test_supervise_v3_bounded_export_deadline_and_failure_export_custody(self):
+        """Verify _supervise_v3 enforces export deadline and still exports journal+ops on orchestration failure."""
+        import time as _time
+
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        prof = q21["v3_profile"]
+        col = make_collection_raw(q21["archive_sha"], q21["q21_profile_sha"])
+
+        # Case 1: Already-expired export_deadline -> TimeoutError recorded cleanly, NO final ZIP left behind.
+        j1_root = self.root / "exp_timeout_job"
+        j1_dir = j1_root / "journal"
+        v3.restore_journal_v3(q21["archive"], q21["archive_sha"], j1_dir, prof, col, sha256(col), mode="development")
+        att1 = "ct1-dev80-717171717171"
+        cfg1 = {
+            "repo": str(self.root),
+            "journal": str(j1_dir),
+            "scratch": str(self.root / "scratch1"),
+            "mode": "development",
+            "attempt_id": att1,
+            "profile": str(self.root / v3.SOURCE_MARKER),
+        }
+        now = _time.monotonic()
+        with patch.object(v3, "_orchestrate_v3", return_value=("ok", b"{}")):
+            v3._supervise_v3(cfg1, prof, cell_started=now - 10.0, export_deadline=now - 1.0)
+        timing1 = json.loads((j1_root / f"{att1}-export-timing.json").read_bytes())
+        self.assertTrue(timing1["export_deadline_enforced"])
+        self.assertEqual(timing1["status"], "PARTIAL_OR_FAILED")
+        self.assertTrue(any("TimeoutError" in e for e in timing1["export_errors"]))
+        self.assertFalse((j1_root / f"{att1}-journal.zip").exists())
+
+        # Case 2: Orchestration raises failure -> journal + operations STILL export cleanly and root_error re-raises!
+        j2_root = self.root / "exp_fail_custody"
+        j2_dir = j2_root / "journal"
+        v3.restore_journal_v3(q21["archive"], q21["archive_sha"], j2_dir, prof, col, sha256(col), mode="development")
+        att2 = "ct1-dev80-727272727272"
+        op2 = j2_root / "operations" / att2
+        op2.mkdir(parents=True)
+        publish_slot(op2 / "phase-status.json", {"failure": "synthetic_worker_boom", "phases": ["setup"], "automatic_retry": False})
+        cfg2 = {
+            "repo": str(self.root),
+            "journal": str(j2_dir),
+            "scratch": str(self.root / "scratch2"),
+            "mode": "development",
+            "attempt_id": att2,
+            "profile": str(self.root / v3.SOURCE_MARKER),
+        }
+        now2 = _time.monotonic()
+        with patch.object(v3, "_orchestrate_v3", side_effect=RuntimeError("SYNTHETIC_ORCHESTRATION_BOOM")):
+            with self.assertRaisesRegex(RuntimeError, "SYNTHETIC_ORCHESTRATION_BOOM"):
+                v3._supervise_v3(cfg2, prof, cell_started=now2, export_deadline=now2 + 60.0)
+        timing2 = json.loads((j2_root / f"{att2}-export-timing.json").read_bytes())
+        self.assertEqual(timing2["status"], "COMPLETE")
+        self.assertEqual(timing2["root_error"], "RuntimeError")
+        self.assertTrue((j2_root / f"{att2}-journal.zip").is_file())
+        self.assertTrue((j2_root / f"{att2}-operations.zip").is_file())
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux ITIMER_REAL SIGALRM export deadline requires Linux")
+    def test_real_linux_supervise_v3_hard_export_timeout_sigalrm(self):
+        """Real Linux test: supervision.parent_deadline hard-kills a stalled export at cutoff without hanging."""
+        import time as _time
+
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        prof = q21["v3_profile"]
+        col = make_collection_raw(q21["archive_sha"], q21["q21_profile_sha"])
+        j_root = self.root / "linux_sigalrm_job"
+        j_dir = j_root / "journal"
+        v3.restore_journal_v3(q21["archive"], q21["archive_sha"], j_dir, prof, col, sha256(col), mode="development")
+        att = "ct1-dev80-737373737373"
+        cfg = {
+            "repo": str(self.root),
+            "journal": str(j_dir),
+            "scratch": str(self.root / "scratch_linux"),
+            "mode": "development",
+            "attempt_id": att,
+            "profile": str(self.root / v3.SOURCE_MARKER),
+        }
+
+        def stalled_export(*args, **kwargs):
+            _time.sleep(2.5)
+
+        t0 = _time.monotonic()
+        with patch.object(v3, "_orchestrate_v3", return_value=("ok", b"{}")), patch.object(
+            v3, "export_journal_v3", side_effect=stalled_export
+        ):
+            v3._supervise_v3(cfg, prof, cell_started=t0, export_deadline=t0 + 0.15)
+        elapsed = _time.monotonic() - t0
+        self.assertLess(elapsed, 1.2)
+        timing = json.loads((j_root / f"{att}-export-timing.json").read_bytes())
+        self.assertEqual(timing["export_deadline_mechanism"], "linux_itimer_sigalrm")
+        self.assertEqual(timing["status"], "PARTIAL_OR_FAILED")
+        self.assertTrue(any("SUPERVISED_PARENT_DEADLINE_DEV_V3_JOURNAL" in e for e in timing["export_errors"]))
+        self.assertFalse((j_root / f"{att}-journal.zip").exists())
 
 
 if __name__ == "__main__":

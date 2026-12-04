@@ -17,17 +17,98 @@ import sys
 from safeshift.data.saved_reports import checked, git, json_bytes, sha256
 from safeshift.evaluation.ct1_successor_contract import ROOT, SPEC_FILES, WIRE_V5_FREEZE, checked_contract
 from safeshift.fulltrain import ct1_development_v3 as v3
-from scripts.build_ct1_e2_notebook import PREFLIGHT_CHILD
 from scripts.build_ct1_evidence_notebooks import notebook
 
 MODES = ("preflight", "development", "continuation")
 NOTEBOOK_PREFIX = "SafeShift_CT1_Development80_Q21_v3_"
 BINDING_REL = "configs/ct1_e2/development_q21_v3_notebook_binding.v1.json"
 
-CHILD_V3 = PREFLIGHT_CHILD.replace(
-    "from safeshift.evaluation.ct1_e2_preparation import preflight",
-    "from safeshift.fulltrain.ct1_development_v3 import preflight",
-)
+CHILD_V3 = r"""import hashlib
+from importlib.abc import MetaPathFinder
+from importlib.machinery import ModuleSpec, SourceFileLoader
+from importlib.util import spec_from_file_location
+import json
+import os
+from pathlib import Path, PurePosixPath
+import stat
+import sys
+
+repo_arg, profile, profile_sha256, inventory, executable = json.load(sys.stdin)
+repo = Path(os.path.abspath(repo_arg))
+if os.name == "nt" and repo.drive.upper() != "D:":
+    raise ValueError("SafeShift workspace must be on D:")
+encoded = (json.dumps(profile, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n").encode("utf-8")
+if hashlib.sha256(encoded).hexdigest() != profile_sha256:
+    raise ValueError("CT1 Development v3 profile hash mismatch")
+if set(profile["source_sha256"]) != set(inventory) or not set(executable) <= set(inventory):
+    raise ValueError("CT1 Development v3 source inventory mismatch")
+
+def no_alias(path):
+    info = path.lstat()
+    if (stat.S_ISLNK(info.st_mode) or
+            getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+        raise ValueError("CT1 Development v3 source alias: " + str(path))
+    return info
+
+for component in (*reversed(repo.parents), repo):
+    if not stat.S_ISDIR(no_alias(component).st_mode):
+        raise ValueError("CT1 Development v3 source directory required")
+
+verified = {}
+limit = 2 * 1024 * 1024
+for relative in sorted(inventory):
+    posix = PurePosixPath(relative)
+    if (posix.is_absolute() or not posix.parts or ".." in posix.parts
+            or posix.as_posix() != relative or ":" in relative or "\\" in relative):
+        raise ValueError("CT1 Development v3 source path rejected: " + relative)
+    path = repo
+    for component in posix.parts[:-1]:
+        path = path / component
+        if not stat.S_ISDIR(no_alias(path).st_mode):
+            raise ValueError("CT1 Development v3 source directory required")
+    path = path / posix.name
+    before = no_alias(path)
+    if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > limit:
+        raise ValueError("CT1 Development v3 source file rejected: " + relative)
+    with path.open("rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if not os.path.samestat(before, opened):
+            raise ValueError("CT1 Development v3 source replaced: " + relative)
+        blob = stream.read(limit + 1)
+    if len(blob) > limit or hashlib.sha256(blob).hexdigest() != profile["source_sha256"][relative]:
+        raise ValueError("CT1 Development v3 source mismatch: " + relative)
+    if relative in executable:
+        verified[relative] = blob
+
+class SealedLoader(SourceFileLoader):
+    def get_code(self, fullname):
+        relative = Path(self.path).relative_to(repo).as_posix()
+        return self.source_to_code(verified[relative], self.path)
+
+class SealedImports(MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        top = fullname.split(".")[0]
+        if top not in ("safeshift", "scripts"):
+            return None
+        base = fullname.replace(".", "/")
+        package = base + "/__init__.py"
+        relative = package if package in verified else base + ".py"
+        if relative not in verified:
+            if any(p.startswith(base + "/") for p in verified):
+                spec = ModuleSpec(fullname, None, is_package=True)
+                spec.submodule_search_locations = [str(repo / base)]
+                return spec
+            raise ImportError("CT1 Development v3 unsealed project import: " + fullname)
+        name = str(repo / relative)
+        return spec_from_file_location(fullname, name, loader=SealedLoader(fullname, name))
+
+if any(name.split(".")[0] in ("safeshift", "scripts") for name in sys.modules):
+    raise ValueError("CT1 Development v3 expected a fresh preflight interpreter")
+sys.meta_path.insert(0, SealedImports())
+from safeshift.fulltrain.ct1_development_v3 import preflight
+receipt = preflight(repo, profile, profile_sha256)
+print(json.dumps(receipt, sort_keys=True))
+"""
 
 
 def _source_inventory(repo, commit):
@@ -193,18 +274,33 @@ subprocess.run(
         entry = (
             "\nfrom safeshift.fulltrain.ct1_development_v3 import require_authority_pins, native_entrypoint\n"
             "require_authority_pins(profile)\n"
-            f"native_entrypoint({mode!r}, profile, cell_started=cell_started)\n"
+            f"native_entrypoint({mode!r}, profile, cell_started=cell_started, profile_sha256=seal)\n"
         )
         timeout_expr = "max(.001, cell_started + 5400 - time.monotonic())"
 
+    if profile.get("release") == "OWNER_LIVE_PINNED":
+        status_banner = "**OWNER_LIVE_PINNED (ACTIVATED FROM 4 VERIFIED RECEIPTS).**"
+        pin_lines = (
+            "- Pinned authority receipts:\n"
+            f"  - `development_release_sha256`: `{profile['development_release_sha256']}`\n"
+            f"  - `collection_receipt_sha256`: `{profile['collection_receipt_sha256']}`\n"
+            f"  - `resource_admission_sha256`: `{profile['resource_admission_sha256']}`\n"
+            f"  - `audit_receipt_sha256`: `{profile['audit_receipt_sha256']}`\n"
+        )
+    else:
+        status_banner = "**TECHNICAL_PREPARED_NOT_RUN · NOT_GRANTED.**"
+        pin_lines = (
+            "- Authority pins (`development_release_sha256`, `collection_receipt_sha256`, `resource_admission_sha256`, `audit_receipt_sha256`) are `null`; "
+            "entry denies BEFORE input discovery, image reads, heavy imports, or scratch.\n"
+        )
+
     intro = (
         f"# CT1 Development80 Q21-Compatible v3 · {mode}\n\n"
-        "**TECHNICAL_PREPARED_NOT_RUN · NOT_GRANTED.**\n\n"
+        f"{status_banner}\n\n"
         f"- Preparation source commit: `{profile['preparation_source_commit']}`\n"
         f"- Unchanged Q21 native closure commit: `{profile['native_source_commit']}` (25 files byte-identical, contract5 / wire-v5 / prompt v6)\n"
         f"- Q21 accepted parent: `{profile['qualification_parent']['attempt_id']}` (no qualification rerun)\n"
-        "- Authority pins (`development_release_sha256`, `collection_receipt_sha256`, `resource_admission_sha256`, `audit_receipt_sha256`) are `null`; "
-        "entry denies BEFORE input discovery, image reads, heavy imports, or scratch.\n"
+        f"{pin_lines}"
         "- Do NOT manually edit notebook cells to bypass guards. GT remains strictly local on D:.\n"
     )
     return notebook(
@@ -352,6 +448,133 @@ def write_tracked_notebooks_and_binding(commit, *, capsule_output=None, plan_pat
     return binding
 
 
+def activate_profile_v3(
+    repo,
+    commit,
+    *,
+    mode,
+    plan_raw,
+    release_raw,
+    collection_raw,
+    resource_raw,
+    audit_raw,
+    parent_archive_sha256,
+    parent_profile_sha256,
+    base_profile=None,
+):
+    """Deterministically pin 4 verified receipts onto a v3 profile; rejects unapproved/mismatched receipts."""
+    if mode not in ("development", "continuation"):
+        raise ValueError("DEVELOPMENT_V3_ACTIVATION_MODE:" + str(mode))
+    base = profile_v3(repo, commit) if base_profile is None else dict(base_profile)
+    pinned = {
+        **base,
+        "release": "OWNER_LIVE_PINNED",
+        "development_release_sha256": sha256(release_raw),
+        "collection_receipt_sha256": sha256(collection_raw),
+        "resource_admission_sha256": sha256(resource_raw),
+        "audit_receipt_sha256": sha256(audit_raw),
+    }
+    release, collection, resource, audit, _ = v3.validate_future_authority(
+        pinned,
+        plan_raw,
+        release_raw=release_raw,
+        collection_raw=collection_raw,
+        resource_raw=resource_raw,
+        audit_raw=audit_raw,
+        mode=mode,
+        parent_archive_sha256=parent_archive_sha256,
+        parent_profile_sha256=parent_profile_sha256,
+    )
+    return pinned, release, collection, resource, audit
+
+
+def build_activated_capsule(
+    commit,
+    output,
+    *,
+    mode,
+    plan_path,
+    envelope_path,
+    history_path,
+    release_path,
+    collection_path,
+    resource_path,
+    audit_path,
+    parent_archive_sha256,
+    parent_profile_sha256,
+):
+    """Build deterministic live-pinned capsule + notebooks into a non-tracked output dir after validating all 4 receipts."""
+    plan_raw = Path(plan_path).read_bytes()
+    envelope_raw = Path(envelope_path).read_bytes()
+    history_raw = Path(history_path).read_bytes()
+    release_raw = Path(release_path).read_bytes()
+    collection_raw = Path(collection_path).read_bytes()
+    resource_raw = Path(resource_path).read_bytes()
+    audit_raw = Path(audit_path).read_bytes()
+
+    profile, release, _, _, _ = activate_profile_v3(
+        ROOT,
+        commit,
+        mode=mode,
+        plan_raw=plan_raw,
+        release_raw=release_raw,
+        collection_raw=collection_raw,
+        resource_raw=resource_raw,
+        audit_raw=audit_raw,
+        parent_archive_sha256=parent_archive_sha256,
+        parent_profile_sha256=parent_profile_sha256,
+    )
+    out = Path(output)
+    out.mkdir(parents=True, exist_ok=False)
+    source = out / "source"
+    source.mkdir()
+    for rel, digest in profile["source_sha256"].items():
+        raw = git(ROOT, "show", f"{commit}:{rel}")
+        if sha256(raw) != digest:
+            raise ValueError("SOURCE_CHANGED:" + rel)
+        dest = source / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(raw)
+    (source / "qualification-plan.json").write_bytes(checked(plan_raw, profile["plan_sha256"]))
+    (source / "qualification-envelope.v8.json").write_bytes(checked(envelope_raw, profile["envelope_sha256"]))
+    (source / "qualification-history.v8.json").write_bytes(
+        checked(history_raw, profile["qualification_parent"]["history_snapshot_sha256"])
+    )
+    (source / v3.SOURCE_MARKER).write_bytes(json_bytes(profile))
+    (out / "profile.json").write_bytes(json_bytes(profile))
+
+    receipts_dir = out / "receipts"
+    receipts_dir.mkdir()
+    (receipts_dir / v3.RELEASE_MARKER).write_bytes(release_raw)
+    (receipts_dir / v3.COLLECTION_MARKER).write_bytes(collection_raw)
+    (receipts_dir / v3.RESOURCE_MARKER).write_bytes(resource_raw)
+    (receipts_dir / v3.AUDIT_MARKER).write_bytes(audit_raw)
+
+    nb_info = []
+    for nb_mode in ("preflight", mode):
+        raw_nb = render_notebook(profile, nb_mode)
+        if raw_nb != render_notebook(profile, nb_mode):
+            raise ValueError("NOTEBOOK_NON_DETERMINISTIC:" + nb_mode)
+        verify_notebook_bytes(raw_nb)
+        name = f"{NOTEBOOK_PREFIX}{nb_mode}.ipynb"
+        (out / name).write_bytes(raw_nb)
+        nb_info.append({"mode": nb_mode, "filename": name, "bytes": len(raw_nb), "sha256": sha256(raw_nb)})
+
+    preflight_out = run_isolated_preflight(source, profile)
+    return (
+        profile,
+        nb_info,
+        preflight_out,
+        {
+            "attempt_id": release["attempt_id"],
+            "mode": mode,
+            "campaign_binding_sha256": v3.campaign_binding_sha256(profile),
+            "profile_sha256": sha256(json_bytes(profile)),
+            "authority_pins": {k: profile[k] for k in v3.AUTHORITY_PIN_FIELDS},
+        },
+    )
+
+
 def main(argv=None):
     p = ArgumentParser(description=__doc__)
     p.add_argument("--commit", required=True)
@@ -360,7 +583,51 @@ def main(argv=None):
     p.add_argument("--plan", type=Path)
     p.add_argument("--envelope", type=Path)
     p.add_argument("--history", type=Path)
+    p.add_argument("--activate-mode", choices=("development", "continuation"))
+    p.add_argument("--release-receipt", type=Path)
+    p.add_argument("--collection-receipt", type=Path)
+    p.add_argument("--resource-receipt", type=Path)
+    p.add_argument("--audit-receipt", type=Path)
+    p.add_argument("--parent-archive-sha256")
+    p.add_argument("--parent-profile-sha256")
     a = p.parse_args(argv)
+    if a.activate_mode is not None:
+        if a.write_tracked:
+            raise ValueError("ACTIVATED_LIVE_BUILD_FORBIDDEN_IN_TRACKED_PATHS")
+        missing = [
+            flag
+            for flag, val in (
+                ("--output", a.output),
+                ("--plan", a.plan),
+                ("--envelope", a.envelope),
+                ("--history", a.history),
+                ("--release-receipt", a.release_receipt),
+                ("--collection-receipt", a.collection_receipt),
+                ("--resource-receipt", a.resource_receipt),
+                ("--audit-receipt", a.audit_receipt),
+                ("--parent-archive-sha256", a.parent_archive_sha256),
+                ("--parent-profile-sha256", a.parent_profile_sha256),
+            )
+            if val is None
+        ]
+        if missing:
+            raise ValueError("ACTIVATION_MISSING_REQUIRED_FLAGS:" + ",".join(missing))
+        _, nb_info, pf, receipt_meta = build_activated_capsule(
+            a.commit,
+            a.output,
+            mode=a.activate_mode,
+            plan_path=a.plan,
+            envelope_path=a.envelope,
+            history_path=a.history,
+            release_path=a.release_receipt,
+            collection_path=a.collection_receipt,
+            resource_path=a.resource_receipt,
+            audit_path=a.audit_receipt,
+            parent_archive_sha256=a.parent_archive_sha256,
+            parent_profile_sha256=a.parent_profile_sha256,
+        )
+        print(json.dumps({"activation": receipt_meta, "notebooks": nb_info, "preflight": pf}, indent=2, sort_keys=True))
+        return
     if a.write_tracked:
         binding = write_tracked_notebooks_and_binding(
             a.commit,
