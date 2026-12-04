@@ -1,6 +1,23 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Development80 Job2 READY cho Owner upload/run, 04/12/2026
+## Hiện hành — Development80 đã upload/attach6, NO RUN, 05/12/2026
+
+- Theo yêu cầu Owner mới, hai Private Dataset source/2 và parent/2 cùng notebook
+  development v1 đã phát hành, gắn đủ6 Inputs, chỉ no_run=True QUICK_SAVE enum3.
+  [Links, SHA và hồ sơ](research/CT1_DEVELOPMENT80_PUBLICATION_NO_RUN_20261205.md).
+  Notebook `nguynanhtn/safeshift-ct1-development80-20261205`, kernel149631541;
+  Private/T4 GPU ON/Internet OFF. **Chưa Run/session/GPU/inference.**
+- Parent/1 Kaggle tự giải nén nestedZIP; giữ lỗi và dừng trước SaveKernel.
+  Source repair `6c050e7f`, conditional HEAD `63874b15` thêm bounded Base64 transport;
+  code/finalbinding audit độc lập PASS, source345 và parent7 file remote khớp SHA,
+  decode exact Q21 ZIP; native25/scoring/science không thay đổi.
+- Actual attempt `ct1-dev80-aa71fd81c0ae`,240 pending; old attempt chưa chạy được
+  supersede giữ lịch sử. Bốn heavy Inputs `/1` giữ nguyên; không qualification lại.
+  Tiếp tục theo quyền đã cấp khi Owner chạy, chỉ pending, không consumed/uncertain.
+- Cổng5400s/job/600s-call/125s-export, scientificMAX4 và mọi metric giữ nguyên;
+  không suy CPU/readback PASS thành GPUfit/utility. Latest instruction là chưa chạy.
+
+## Hồ sơ trước sửa transport — Development80 Job2 READY cho Owner upload/run, 04/12/2026
 
 - Owner đã xác nhận Q21 Stop Session và không còn session chạy. Collection/resource
   thật được append, không sửa hồ sơ UNCONFIRMED cũ. Helper R2 và builder `b46c9b9f`
