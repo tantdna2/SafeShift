@@ -1,0 +1,7 @@
+# Preserve the exact pinned upstream bytes, including its CRLF and whitespace.
+/HCMUS-LICENSE -text
+/thesis.cls -text
+/style.tex -text
+/commands.tex -text
+/cover.tex -text
+/frontmatter/title-page.tex -text

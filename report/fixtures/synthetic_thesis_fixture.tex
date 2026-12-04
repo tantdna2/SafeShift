@@ -1,0 +1,267 @@
+% =============================================================================
+% SafeShift — Fixture tong hop kiem thu chuoi bien dich LaTeX (XeLaTeX)
+% CANH BAO BAT BUOC:
+%   - TOAN BO SO LIEU, BIEU DO, MA GIA VA TRICH DAN TRONG TEP NAY LA HU CAU.
+%   - KHONG PHAI KET QUA NGHIEN CUU SAFESHIFT.
+%   - KHONG PHAI MAU DINH DANG CHINH THUC CUA NHA TRUONG.
+% =============================================================================
+\documentclass{thesis}
+% style.tex loads the pinned upstream longtable v4.25 via the private run overlay.
+\input{style}
+\ThesisSetup{title={Kiểm thử tổng hợp},author={Fixture},degree={Kiểm thử},keywords={synthetic}}
+\setmonofont{Consolas}
+\usepackage{multicol,pgfplots,algpseudocode}
+\usepackage[chapter]{algorithm}
+\pgfplotsset{compat=1.18}
+\floatname{algorithm}{Thuật toán}
+\renewcommand{\algorithmicrequire}{\textbf{Đầu vào:}}
+\renewcommand{\algorithmicensure}{\textbf{Đầu ra:}}
+\let\cleardoublepage\clearpage
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\large\bfseries\color{red!70!black}
+    TÀI LIỆU KIỂM THỬ BIÊN DỊCH TỔNG HỢP (SYNTHETIC LATEX FIXTURE)\\
+    DỮ LIỆU HƯ CẤU — KHÔNG PHẢI KẾT QUẢ NGHIÊN CỨU SAFESHIFT
+  \par}
+  \vspace{0.8cm}
+  \fbox{\parbox{0.9\textwidth}{\centering\small
+    Cảnh báo: Tệp này chỉ dùng để kiểm chứng kỹ thuật biên dịch XeLaTeX, phông chữ tiếng Việt,
+    công thức toán, bố cục nhiều cột (\texttt{multicol}), bảng nhiều trang (\texttt{longtable}),
+    hình vector có chú thích, mã giả \texttt{algorithmicx}, mục lục, danh mục bảng/hình,
+    tham chiếu chéo và thư mục tham khảo BibTeX bằng MiKTeX cục bộ cùng overlay năm tệp đã ghim trên ổ D.
+    Đạt kiểm thử này \textbf{không} đồng nghĩa đạt mẫu định dạng chính thức của nhà trường.
+  }}\par
+  \vspace{1.8cm}
+  {\LARGE\bfseries Kiểm thử tổng hợp chuỗi biên dịch khóa luận tiếng Việt bằng XeLaTeX\par}
+  \vspace{1cm}
+  {\normalsize
+    Trạng thái mẫu trường: \texttt{UNRESOLVED} \\
+    Trạng thái dữ liệu fixture: \texttt{SYNTHETIC\_FICTIONAL\_ONLY} \\
+    Bản sao PDF kiểm thử chỉ lưu trong thư mục Git-ignored trên ổ D
+  \par}
+  \vfill
+  {\small\textit{Tài liệu kiểm thử nội bộ — Không chứa dữ liệu thật, ảnh thật hay khẳng định khoa học.}}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoftables
+\clearpage
+\listoffigures
+\clearpage
+
+\pagenumbering{arabic}
+
+\chapter{Kiểm thử phông chữ tiếng Việt, toán học và bố cục nhiều cột}
+\label{chap:syn-vi-math}
+
+Tài liệu kiểm thử này trình bày dữ liệu hoàn toàn hư cấu nhằm xác minh bộ biên dịch XeLaTeX trên máy cục bộ~\cite{syn_fictional_2099a}. Mọi tham chiếu tới Chương~\ref{chap:syn-table-fig}, Bảng~\ref{tab:syn-long}, Hình~\ref{fig:syn-curve}, Công thức~\eqref{eq:syn-budget} và Thuật toán~\ref{alg:syn-triage} phải phân giải đầy đủ mà không xuất hiện dấu hỏi.
+
+\section{Kiểm tra đầy đủ dấu tiếng Việt và kiểu chữ}
+\label{sec:syn-diacritics}
+
+Đoạn văn sau kiểm tra đầy đủ nguyên âm đặc thù và sáu thanh điệu tiếng Việt ở cả chữ thường, chữ hoa, kiểu đứng, in đậm, in nghiêng và chữ đều độ rộng:
+\begin{itemize}[leftmargin=1.5em]
+  \item Chữ thường: \textnormal{ă â đ ê ô ơ ư — à á ả ã ạ, ằ ắ ẳ ẵ ặ, ầ ấ ẩ ẫ ậ, è é ẻ ẽ ẹ, ề ế ể ễ ệ, ì í ỉ ĩ ị, ò ó ỏ õ ọ, ồ ố ổ ỗ ộ, ờ ớ ở ỡ ợ, ù ú ủ ũ ụ, ừ ứ ử ữ ự, ỳ ý ỷ ỹ ỵ.}
+  \item Chữ hoa: \textnormal{Ă Â Đ Ê Ô Ơ Ư — Ằ Ắ Ẳ Ẵ Ặ, Ầ Ấ Ẩ Ẫ Ậ, Ề Ế Ể Ễ Ệ, Ồ Ố Ổ Ỗ Ộ, Ờ Ớ Ở Ỡ Ợ, Ừ Ứ Ử Ữ Ự.}
+  \item Biến thể kiểu chữ: \textbf{Chữ đậm tiếng Việt (Đánh giá ngưỡng chuẩn hóa)}, \textit{Chữ nghiêng tiếng Việt (Kiểm thử đối chứng không rò rỉ)}, \textbf{\textit{Đậm nghiêng tiếng Việt (Lưu trữ nhật ký truy nguồn)}}, và \texttt{Chữ đều độ rộng (PROVISIONAL\_SYNTHETIC\_01)}.
+\end{itemize}
+
+\section{Kiểm tra công thức toán học}
+\label{sec:syn-math}
+
+Trong kịch bản minh họa hư cấu~\cite{syn_fictional_2099b}, xét một chỉ số tổng hợp giả lập $\widehat{R}_{\text{syn}}(M, K)$ với ngân sách trần $M_{\text{cap}}$ và $K_{\text{cap}}$ sao cho $M_{\text{used}} \le M_{\text{cap}}$ và $K_{\text{used}} \le K_{\text{cap}}$:
+\begin{equation}
+  \label{eq:syn-budget}
+  \widehat{R}_{\text{syn}}(M, K)
+  = \frac{\sum_{i=1}^{N_{\text{syn}}} \mathbb{I}\!\left(q_i \le K_{\text{used}} \land y_i^{\text{syn}} = 1\right)}
+         {\max\!\left(1,\; \sum_{i=1}^{N_{\text{syn}}} \mathbb{I}\!\left(y_i^{\text{syn}} = 1\right)\right)},
+  \qquad
+  M_{\text{used}} = N_{\text{syn}} + \left|\mathcal{P}_{\text{syn}}\right| \le M_{\text{cap}}.
+\end{equation}
+
+Biểu thức nội dòng $\Delta_{\text{syn}} = \widehat{r}_{B} - \widehat{r}_{A}$ trong Công thức~\eqref{eq:syn-budget} chỉ dùng để kiểm tra hiển thị chỉ số dưới, ký hiệu tập hợp và phân số toán học.
+
+\section{Kiểm tra bố cục nhiều cột (\texttt{multicol})}
+\label{sec:syn-multicol}
+
+\begin{multicols}{2}
+\noindent\textbf{Cột trái (minh họa hư cấu):}
+Môi trường \texttt{multicols} kiểm tra khả năng ngắt dòng tiếng Việt tự nhiên trong độ rộng cột hẹp mà không tạo tràn lề quá mức. Đoạn văn này sử dụng từ vựng học thuật tổng hợp về kiểm định định dạng, đối chiếu phông chữ và tính nhất quán của ký hiệu toán học. Mọi con số nêu ra ở đây đều là dữ liệu mẫu phục vụ kiểm thử kỹ thuật.
+
+\columnbreak
+\noindent\textbf{Cột phải (minh họa hư cấu):}
+Trong trường hợp tài liệu thực tế sau này cần tóm tắt \mbox{so sánh} hai nhánh song song hoặc danh mục ký hiệu nhiều cột, bố cục hai cột cần bảo đảm đường căn lề thẳng, khoảng cách giữa hai cột cân đối và chữ tiếng Việt không bị vỡ dấu khi sao chép văn bản từ tệp PDF đầu ra~\cite{syn_fictional_2099a}.
+\end{multicols}
+
+\chapter{Kiểm thử bảng nhiều trang, hình vẽ và mã giả}
+\label{chap:syn-table-fig}
+
+Chương này kiểm tra ba thành phần phức tạp thường gặp trong khóa luận kỹ thuật: hình vector có chú thích (Hình~\ref{fig:syn-curve}), mã giả \texttt{algorithmicx} (Thuật toán~\ref{alg:syn-triage}) và bảng nhiều trang \texttt{longtable} (Bảng~\ref{tab:syn-long}).
+
+\section{Hình tổng hợp vector có chú thích}
+\label{sec:syn-figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.82\textwidth,
+      height=5.6cm,
+      xlabel={Ngân sách hồ sơ giả lập $K_{\text{syn}}$ (dữ liệu hư cấu)},
+      ylabel={Tỷ lệ thu gom giả lập (\%)},
+      xmin=0, xmax=250,
+      ymin=0, ymax=100,
+      xtick={0,50,100,150,200,250},
+      ytick={0,20,40,60,80,100},
+      grid=both,
+      grid style={dashed,gray!35},
+      legend style={at={(0.5,-0.42)},anchor=north,font=\footnotesize},
+      label style={font=\small},
+      tick label style={font=\footnotesize}
+    ]
+      \addplot[color=blue!75!black, thick, mark=square*] coordinates {
+        (0,0) (50,28) (100,52) (150,71) (200,83) (250,90)
+      };
+      \addlegendentry{Chính sách giả lập S1 (hư cấu)}
+
+      \addplot[color=red!70!black, thick, dashed, mark=o] coordinates {
+        (0,0) (50,14) (100,29) (150,43) (200,56) (250,68)
+      };
+      \addlegendentry{Đối chứng ngẫu nhiên giả lập S0 (hư cấu)}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Biểu đồ đường tổng hợp bằng \texttt{pgfplots} minh họa đường cong giả lập theo ngân sách $K_{\text{syn}}$ (toàn bộ điểm dữ liệu là hư cấu, không phải kết quả SafeShift).}
+  \label{fig:syn-curve}
+\end{figure}
+
+\section{Sơ đồ thứ tự xử lý tổng hợp}
+Hình~\ref{fig:syn-flow} tách thời điểm chọn hàng đợi và thời điểm chấm.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={draw,align=center,font=\small}]
+\node (buy) at (0,0) {Mua tín hiệu};
+\node (lock) at (3.3,0) {Khóa hàng đợi};
+\node (score) at (6.8,0) {Chấm sau khóa};
+\node (gt) at (6.8,1.3) {GT hư cấu};
+\draw[->] (buy) -- (lock);
+\draw[->] (lock) -- (score);
+\draw[->] (gt) -- (score);
+\end{tikzpicture}
+\caption{Luồng kiểm thử bằng dữ liệu hư cấu. GT chỉ được dùng tại bước chấm.}
+\label{fig:syn-flow}
+\end{figure}
+
+\section{Mã giả tổng hợp bằng \texttt{algorithmicx}}
+\label{sec:syn-algorithm}
+
+Thuật toán~\ref{alg:syn-triage} kiểm tra môi trường \texttt{algorithm} cùng \texttt{algpseudocode} thuộc gói \texttt{algorithmicx}, gồm đánh số dòng, thụt lề vòng lặp và từ khóa tiếng Việt.
+
+\begin{algorithm}[htbp]
+  \caption{Quy trình chọn hàng tổng hợp hư cấu để kiểm thử \texttt{algorithmicx} (không phải thuật toán triển khai thật)}
+  \label{alg:syn-triage}
+  \begin{algorithmic}[1]
+    \Require Tập ứng viên giả lập $\mathcal{E}_{\text{syn}}$, ngân sách trần $M_{\text{cap}}, K_{\text{cap}}$, hạt giống $s$
+    \Ensure Hàng đợi đã khóa $\mathcal{Q}_{\text{syn}}$ có $|\mathcal{Q}_{\text{syn}}| \le K_{\text{cap}}$
+    \State Khởi tạo bộ sinh số giả ngẫu nhiên theo $s$; đặt $\mathcal{Q}_{\text{syn}} \gets \emptyset$
+    \State Chọn tập truy vấn giả lập $\mathcal{P}_{\text{syn}} \subseteq \mathcal{E}_{\text{syn}}$ sao cho $N_{\text{syn}} + |\mathcal{P}_{\text{syn}}| \le M_{\text{cap}}$
+    \ForAll{mẫu $x \in \mathcal{E}_{\text{syn}}$}
+      \If{$x \in \mathcal{P}_{\text{syn}}$}
+        \State Tính điểm ưu tiên giả lập $\text{score}(x)$ không sử dụng nhãn tham chiếu
+      \Else
+        \State Gán trạng thái \texttt{NOT\_QUERIED} cho mẫu $x$
+      \EndIf
+    \EndFor
+    \State Sắp xếp ứng viên theo thứ tự ưu tiên đã định trước và lấy tối đa $K_{\text{cap}}$ phần tử vào $\mathcal{Q}_{\text{syn}}$
+    \State Khóa danh sách $\mathcal{Q}_{\text{syn}}$ trước khi gọi bộ chấm độc lập
+    \State \Return $\mathcal{Q}_{\text{syn}}$
+  \end{algorithmic}
+\end{algorithm}
+
+\clearpage
+\section{Bảng nhiều trang tổng hợp bằng \texttt{longtable} và \texttt{booktabs}}
+\label{sec:syn-longtable}
+
+Bảng~\ref{tab:syn-long} chứa 46 dòng dữ liệu hoàn toàn hư cấu được thiết kế cố ý vượt qua một trang A4 nhằm kiểm chứng tiêu đề bảng tự lặp lại ở trang tiếp theo và chân bảng liên tục.
+
+\begingroup
+\singlespacing
+\small
+\begin{longtable}{@{}clrrr l@{}}
+  \caption{Bảng dữ liệu tổng hợp hư cấu 46 dòng kiểm thử \texttt{longtable} qua nhiều trang (KHÔNG PHẢI kết quả SafeShift).}
+  \label{tab:syn-long}\\
+  \toprule
+  STT & Mã kịch bản hư cấu & $M_{\text{syn}}$ & $K_{\text{syn}}$ & Chỉ số giả lập (\%) & Ghi chú trạng thái \\
+  \midrule
+  \endfirsthead
+
+  \multicolumn{6}{@{}l}{\textit{\tablename\ \thetable\ (tiếp theo — dữ liệu hư cấu)}} \\
+  \toprule
+  STT & Mã kịch bản hư cấu & $M_{\text{syn}}$ & $K_{\text{syn}}$ & Chỉ số giả lập (\%) & Ghi chú trạng thái \\
+  \midrule
+  \endhead
+
+  \midrule
+  \multicolumn{6}{r@{}}{\textit{Xem tiếp trang sau}} \\
+  \endfoot
+
+  \bottomrule
+  \endlastfoot
+
+  01 & SYN-CASE-001 (Hư cấu) & 1.010 &  10 & 11,20 & Dữ liệu mẫu kiểm thử \\
+  02 & SYN-CASE-002 (Hư cấu) & 1.020 &  15 & 12,45 & Dữ liệu mẫu kiểm thử \\
+  03 & SYN-CASE-003 (Hư cấu) & 1.030 &  20 & 14,10 & Dữ liệu mẫu kiểm thử \\
+  04 & SYN-CASE-004 (Hư cấu) & 1.040 &  25 & 15,85 & Dữ liệu mẫu kiểm thử \\
+  05 & SYN-CASE-005 (Hư cấu) & 1.050 &  30 & 17,30 & Dữ liệu mẫu kiểm thử \\
+  06 & SYN-CASE-006 (Hư cấu) & 1.060 &  35 & 19,05 & Dữ liệu mẫu kiểm thử \\
+  07 & SYN-CASE-007 (Hư cấu) & 1.070 &  40 & 20,60 & Dữ liệu mẫu kiểm thử \\
+  08 & SYN-CASE-008 (Hư cấu) & 1.080 &  45 & 22,15 & Dữ liệu mẫu kiểm thử \\
+  09 & SYN-CASE-009 (Hư cấu) & 1.090 &  50 & 24,00 & Dữ liệu mẫu kiểm thử \\
+  10 & SYN-CASE-010 (Hư cấu) & 1.100 &  55 & 25,75 & Dữ liệu mẫu kiểm thử \\
+  11 & SYN-CASE-011 (Hư cấu) & 1.110 &  60 & 27,40 & Dữ liệu mẫu kiểm thử \\
+  12 & SYN-CASE-012 (Hư cấu) & 1.120 &  65 & 29,10 & Dữ liệu mẫu kiểm thử \\
+  13 & SYN-CASE-013 (Hư cấu) & 1.130 &  70 & 31,05 & Dữ liệu mẫu kiểm thử \\
+  14 & SYN-CASE-014 (Hư cấu) & 1.140 &  75 & 32,80 & Dữ liệu mẫu kiểm thử \\
+  15 & SYN-CASE-015 (Hư cấu) & 1.150 &  80 & 34,55 & Dữ liệu mẫu kiểm thử \\
+  16 & SYN-CASE-016 (Hư cấu) & 1.160 &  85 & 36,20 & Dữ liệu mẫu kiểm thử \\
+  17 & SYN-CASE-017 (Hư cấu) & 1.170 &  90 & 38,00 & Dữ liệu mẫu kiểm thử \\
+  18 & SYN-CASE-018 (Hư cấu) & 1.180 &  95 & 39,75 & Dữ liệu mẫu kiểm thử \\
+  19 & SYN-CASE-019 (Hư cấu) & 1.190 & 100 & 41,50 & Dữ liệu mẫu kiểm thử \\
+  20 & SYN-CASE-020 (Hư cấu) & 1.200 & 105 & 43,25 & Dữ liệu mẫu kiểm thử \\
+  21 & SYN-CASE-021 (Hư cấu) & 1.210 & 110 & 45,10 & Dữ liệu mẫu kiểm thử \\
+  22 & SYN-CASE-022 (Hư cấu) & 1.220 & 115 & 46,85 & Dữ liệu mẫu kiểm thử \\
+  23 & SYN-CASE-023 (Hư cấu) & 1.230 & 120 & 48,40 & Dữ liệu mẫu kiểm thử \\
+  24 & SYN-CASE-024 (Hư cấu) & 1.240 & 125 & 50,15 & Dữ liệu mẫu kiểm thử \\
+  25 & SYN-CASE-025 (Hư cấu) & 1.250 & 130 & 51,90 & Dữ liệu mẫu kiểm thử \\
+  26 & SYN-CASE-026 (Hư cấu) & 1.260 & 135 & 53,65 & Dữ liệu mẫu kiểm thử \\
+  27 & SYN-CASE-027 (Hư cấu) & 1.270 & 140 & 55,40 & Dữ liệu mẫu kiểm thử \\
+  28 & SYN-CASE-028 (Hư cấu) & 1.280 & 145 & 57,15 & Dữ liệu mẫu kiểm thử \\
+  29 & SYN-CASE-029 (Hư cấu) & 1.290 & 150 & 58,90 & Dữ liệu mẫu kiểm thử \\
+  30 & SYN-CASE-030 (Hư cấu) & 1.300 & 155 & 60,65 & Dữ liệu mẫu kiểm thử \\
+  31 & SYN-CASE-031 (Hư cấu) & 1.310 & 160 & 62,40 & Dữ liệu mẫu kiểm thử \\
+  32 & SYN-CASE-032 (Hư cấu) & 1.320 & 165 & 64,15 & Dữ liệu mẫu kiểm thử \\
+  33 & SYN-CASE-033 (Hư cấu) & 1.330 & 170 & 65,90 & Dữ liệu mẫu kiểm thử \\
+  34 & SYN-CASE-034 (Hư cấu) & 1.340 & 175 & 67,65 & Dữ liệu mẫu kiểm thử \\
+  35 & SYN-CASE-035 (Hư cấu) & 1.350 & 180 & 69,40 & Dữ liệu mẫu kiểm thử \\
+  36 & SYN-CASE-036 (Hư cấu) & 1.360 & 185 & 71,15 & Dữ liệu mẫu kiểm thử \\
+  37 & SYN-CASE-037 (Hư cấu) & 1.370 & 190 & 72,80 & Dữ liệu mẫu kiểm thử \\
+  38 & SYN-CASE-038 (Hư cấu) & 1.380 & 195 & 74,45 & Dữ liệu mẫu kiểm thử \\
+  39 & SYN-CASE-039 (Hư cấu) & 1.390 & 200 & 76,10 & Dữ liệu mẫu kiểm thử \\
+  40 & SYN-CASE-040 (Hư cấu) & 1.400 & 205 & 77,75 & Dữ liệu mẫu kiểm thử \\
+  41 & SYN-CASE-041 (Hư cấu) & 1.410 & 210 & 79,40 & Dữ liệu mẫu kiểm thử \\
+  42 & SYN-CASE-042 (Hư cấu) & 1.420 & 215 & 81,05 & Dữ liệu mẫu kiểm thử \\
+  43 & SYN-CASE-043 (Hư cấu) & 1.430 & 220 & 82,70 & Dữ liệu mẫu kiểm thử \\
+  44 & SYN-CASE-044 (Hư cấu) & 1.440 & 225 & 84,35 & Dữ liệu mẫu kiểm thử \\
+  45 & SYN-CASE-045 (Hư cấu) & 1.450 & 230 & 86,00 & Dữ liệu mẫu kiểm thử \\
+  46 & SYN-CASE-046 (Hư cấu) & 1.460 & 235 & 87,65 & Dữ liệu mẫu kiểm thử \\
+\end{longtable}
+\endgroup
+
+\bibliography{synthetic_refs}
+
+\end{document}

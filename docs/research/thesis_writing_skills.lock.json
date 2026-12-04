@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "bundle_version": "1.1.0",
+  "legacy_lock_sha256": "750d020d5d86a87530e27de7cdc31cbd6650fd70e06678d9cda5b572548fa237",
+  "selected": [
+    {
+      "name": "safeshift-latex-writing",
+      "version": "0.1.0",
+      "license": "MIT",
+      "changes": "Combined template-first minimal repair and typesetting guidance; added actual rendered-page evidence and scientific cross-reference checks; omitted scripts, downloads, preambles and installers.",
+      "sources": [
+        {
+          "repository": "https://github.com/Calix-L/awesome-latex-skills",
+          "commit": "7c29d3cd47d58aee62a271625eb7a79940030732",
+          "source_method": "raw git blob from frozen pinned commit",
+          "license": "MIT",
+          "files": [
+            {
+              "path": "latex-rescue/SKILL.md",
+              "url": "https://github.com/Calix-L/awesome-latex-skills/blob/7c29d3cd47d58aee62a271625eb7a79940030732/latex-rescue/SKILL.md",
+              "bytes": 5677,
+              "sha256": "30e3195567df6c45d8327ffc227c89951fa0b9e4899affa479b5dac0227cd65d"
+            },
+            {
+              "path": "latex-fmt/SKILL.md",
+              "url": "https://github.com/Calix-L/awesome-latex-skills/blob/7c29d3cd47d58aee62a271625eb7a79940030732/latex-fmt/SKILL.md",
+              "bytes": 5781,
+              "sha256": "e6e693048d147f0af39a47db7f69097093690f8d7b2e657ae8b995f3776db1cc"
+            },
+            {
+              "path": "LICENSE",
+              "url": "https://github.com/Calix-L/awesome-latex-skills/blob/7c29d3cd47d58aee62a271625eb7a79940030732/LICENSE",
+              "bytes": 1089,
+              "sha256": "15705fde6df9111aebe3607f807aa28187f145abff76bdf8b4fbf270e125cdd1"
+            }
+          ]
+        },
+        {
+          "repository": "https://github.com/AMICW/latex-typesetting-advisor",
+          "commit": "9adc318272a3033370bf90f89585396602c6864c",
+          "source_method": "frozen raw HTTPS snapshot from pinned URL",
+          "license": "MIT",
+          "files": [
+            {
+              "path": "SKILL.md",
+              "url": "https://github.com/AMICW/latex-typesetting-advisor/blob/9adc318272a3033370bf90f89585396602c6864c/SKILL.md",
+              "bytes": 6867,
+              "sha256": "2f35e6000ebd189f6d3661d47b292efa170dd121bca21c22e905ab6fe08d0b9d"
+            },
+            {
+              "path": "docs/compatibility.md",
+              "url": "https://github.com/AMICW/latex-typesetting-advisor/blob/9adc318272a3033370bf90f89585396602c6864c/docs/compatibility.md",
+              "bytes": 1974,
+              "sha256": "119342e22e10a9d68c022c3cf78d27b3b7a566abfa21d847d7459c8c8951a96f"
+            },
+            {
+              "path": "references/tables-figures-floats.md",
+              "url": "https://github.com/AMICW/latex-typesetting-advisor/blob/9adc318272a3033370bf90f89585396602c6864c/references/tables-figures-floats.md",
+              "bytes": 4029,
+              "sha256": "ba3dd5225ee7c74cc277029b1a7900a45f10b3b418ba25dcd075cebb18337e9e"
+            },
+            {
+              "path": "references/math-references-numbering.md",
+              "url": "https://github.com/AMICW/latex-typesetting-advisor/blob/9adc318272a3033370bf90f89585396602c6864c/references/math-references-numbering.md",
+              "bytes": 2544,
+              "sha256": "a0754c2db6befcbe329e839c428b2b727151c8341e2473fda0e836ec9c71e7db"
+            },
+            {
+              "path": "LICENSE",
+              "url": "https://github.com/AMICW/latex-typesetting-advisor/blob/9adc318272a3033370bf90f89585396602c6864c/LICENSE",
+              "bytes": 1062,
+              "sha256": "b03d5d261ad8f695ee22a0b2a39d0b7bae86fdb955a83f2755f8f3a2d311c554"
+            }
+          ]
+        }
+      ],
+      "files": [
+        {
+          "path": ".agents/skills/safeshift-latex-writing/SKILL.md",
+          "bytes": 4036,
+          "sha256": "e3c8a238211a838870784027c241ef77521edb35055d49d2784788900724c671"
+        },
+        {
+          "path": ".agents/skills/safeshift-latex-writing/LICENSE",
+          "bytes": 2340,
+          "sha256": "99fb1a4f9b6df6e21ca3da78ada0db34c5fae868b738df01b6eb8b43417fe8ef"
+        }
+      ]
+    }
+  ],
+  "selection_basis": "Specific source-to-PDF workflow gap in original10; frozen A2/B2 and targeted original10+latex-only T6 forward test. Not evidence of numeric detection improvement or causal model superiority. Other3 candidates deferred."
+}

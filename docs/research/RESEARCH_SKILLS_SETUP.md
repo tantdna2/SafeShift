@@ -1,5 +1,12 @@
 # Thiết lập skills nghiên cứu SafeShift — 02/12/2026
 
+## Bổ sung viết khóa luận — 04/12/2026
+
+Task Owner SAFESHIFT-THESIS-WRITING-SETUP giữ nguyên bộ10/lock v1 và thêm
+một skill hướng dẫn LaTeX đã thử. Xem [lựa chọn, so sánh và giới hạn](THESIS_WRITING_SETUP.md)
+và [lock mở rộng](thesis_writing_skills.lock.json). Các receipt dưới đây giữ
+nguyên phạm vi lịch sử bộ10; không tự trở thành chứng cứ cho bộ11.
+
 ## Phạm vi và bản cài
 
 Owner giao đánh giá hai repository và kiểm thử Codex/Antigravity qua Orca.

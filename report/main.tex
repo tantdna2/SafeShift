@@ -1,0 +1,81 @@
+\documentclass{thesis}
+
+\input{style}
+\input{commands}
+
+\input{format/preamble}
+
+\ThesisSetup{
+  university={Đại học Quốc gia Thành phố Hồ Chí Minh},
+  school={Trường Đại học Khoa học tự nhiên},
+  faculty={KHOA TOÁN - TIN},
+  degree={Cử nhân chương trình chuẩn},
+  program={NGÀNH KHOA HỌC DỮ LIỆU \\ {[Chuyên ngành chờ xác nhận]}},
+  title={[Tên đề tài chờ xác nhận]},
+  english-title={[Title pending confirmation]},
+  author={Nguyễn Anh Tấn\texorpdfstring{\\}{, }Trần Quốc Đạt},
+  students={Nguyễn Anh Tấn -- 23280083 \\ Trần Quốc Đạt -- 23280045},
+  student-id={23280083, 23280045},
+  supervisor={TS. Trần Anh Tuấn},
+  city={Thành phố Hồ Chí Minh},
+  year={2027},
+  keywords={[Chờ xác nhận]}
+}
+
+\let\cleardoublepage\clearpage
+
+\begin{document}
+
+\frontmatter
+\input{cover}
+\input{frontmatter/title-page}
+\input{frontmatter/declaration}
+\input{frontmatter/acknowledgements}
+
+\tableofcontents
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\listfigurename}
+\listoffigures
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\listtablename}
+\listoftables
+
+\input{frontmatter/abbreviations}
+\input{frontmatter/abstract-vi}
+\input{frontmatter/abstract-en}
+
+
+%% thêm hoặc thay thế các tên file sao cho phù hợp với cấu trúc của bài làm
+\mainmatter
+\input{chapters/ch01}
+\input{chapters/ch02}
+\input{chapters/ch03}
+\input{chapters/ch04}
+\input{chapters/ch05}
+\input{chapters/ch06}
+\input{chapters/ch07}
+
+\backmatter
+%==================================================
+% Tài liệu tham khảo
+%==================================================
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\bibname}
+\nocite{hcmusTemplate}
+\bibliography{template-source}
+%% thêm danh mục các tài liệu tham khảo vào file references.bib
+
+%==================================================
+% Phụ lục
+%==================================================
+\cleardoublepage
+\appendix
+\renewcommand{\chaptername}{Phụ lục}
+\chapter{Phụ lục}
+[Owner chọn tài liệu bổ sung đã được phép công bố.]
+
+
+\end{document}

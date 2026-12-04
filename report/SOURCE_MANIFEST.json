@@ -1,0 +1,23 @@
+{
+  "base_commit": "c6f30ca87264176384fbc51a42619f14d886dd86",
+  "tracked_doc_status": "REHASHED_LOCAL_TRACKED_DOC",
+  "artifact_status": "REPORTED_FROM_TRACKED_DOC_NOT_REHASHED_LOCAL_ARTIFACT",
+  "sources": [
+    {
+      "path": "docs/research/FULL_TRAIN_BENCHMARK_V1.md",
+      "sha256": "5e333e00cbac8401318518ab1ef5813f3f13099f2e00b474ddeeb8272c80f995"
+    },
+    {
+      "path": "docs/research/THESIS_CT123_PREPARATION.md",
+      "sha256": "5eda9122251b66435fd34403e1b1355965c9ca72bfccbbaaecccc9eabf125bcd"
+    },
+    {
+      "path": "docs/research/THESIS_DATA_PROTOCOL.md",
+      "sha256": "51924e72938c8e7e2c4de9653127e154d1432e6308a9d437049cec8f4c59ba93"
+    },
+    {
+      "path": "docs/research/DECISIONS.md",
+      "sha256": "e724448718090b2f0e9b3b33e4ad28ab133d593e9800fc1a2070f17f981ce8e5"
+    }
+  ]
+}
