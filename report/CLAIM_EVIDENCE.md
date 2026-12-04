@@ -26,3 +26,35 @@ Mọi khẳng định khoa học xuất hiện trong Khóa luận SafeShift ph�
 3. Không có số đo mới từ `TEST 1.250` khi tập còn đóng. TRAIN đã phơi nhiễm và đánh giá xác nhận có vai trò riêng, không mặc định độc lập thống kê: hồ sơ kế thừa ghi 7 cặp exact xuyên split. Giữ full split planned, freeze thiết kế và sensitivity overlap qua custodian theo protocol/quyền trước mọi phép so xác nhận.
 4. Cấm tự nâng trạng thái dữ liệu từ `PROVISIONAL_PRE_FINAL_ADMISSION` thành kết quả Final Admission.
 5. Cấm tuyên bố kết quả PASS của fixture LaTeX tổng hợp là đạt quy chuẩn định dạng của nhà trường.
+
+## Chương 4 — đối chiếu bản thảo 04/12/2026
+
+| Mục | Mệnh đề và vị trí kiểm | Phạm vi |
+|---|---|---|
+| 4.1 | Quy tắc nhiều nguy cơ và lấy mẫu nội điểm trong Liu et al., arXiv v2, Technical Validation. Cohort/nhãn theo FULL_TRAIN_BENCHMARK_V1, Xác minh đầu vào, Tổng thể, Metric theo lớp/miền. Cặp trùng theo THESIS_DATA_PROTOCOL, source gate. | Hồi cứu, nguồn còn PROVISIONAL_PRE_FINAL_ADMISSION. |
+| 4.2.1 | QWEN3_FULL_TRAIN_COMPOSITE_V1, Separate HNLO compatibility gate. INTERNVL_GRAMMAR_SCIENCE_V1, Specification. MINICPM_FULLTRAIN_NORMALIZATION_V1, Kết quả thực tế trên TRAIN. | Ba sản phẩm khác nhau về quy trình sinh hoặc đọc nhãn. Chưa chứng minh tương thích HNLO xuyên nguồn. |
+| 4.2.2 | classification_c1.txt, ví dụ chung và cột Oil & Gas. THESIS_CT123_PREPARATION, Chuẩn bị và khóa phiếu, Thiết kế A/B/C. | Giả thuyết xung đột cùng dấu hiệu. Đối chiếu chính B−A. Chưa có audit ảnh hoặc suy luận xác nhận. |
+| 4.3 | THESIS_CT123_PREPARATION, CT2, Lệnh screening, Kết quả screening TRAIN. | Số lượt mô phỏng và số ca vào hàng. Thời gian rà soát là dự toán. |
+| 4.4 | THESIS_CT123_PREPARATION, CT3, Dữ liệu, freeze, E1–E5 và chi phí. | Kiểm chức năng bằng fixture là thiết kế. Không có kết quả study người dùng. |
+
+## Hồ sơ nguồn để tái lập Chương 4
+
+| Thành phần | Định danh đã khóa | Hồ sơ về điều kiện thực thi hoặc cách đọc |
+|---|---|---|
+| InspecSafe-V1 | f3cb7d3e7827c1afc1c5bfd0524257984bba46ab | docs/research/THESIS_DATA_PROTOCOL.md, kiểm nguồn kế thừa |
+| C1 | configs/pilot/classification_c1.txt, SHA-256 816a9c2602fc6ab8c4589a0df22b9d7063f9427b7bda2554788f8c92a95bfbe3 | THESIS_CT123_PREPARATION, hai câu chèn và điều kiện tái dùng A |
+| Qwen/Qwen3-VL-8B-Instruct | 0c351dd01ed87e9c1b53cbc748cba10e6187ff3b | configs/fulltrain/qwen3.json, docs/FRESH_FULLTRAIN_171.md, QWEN3_FULL_TRAIN_COMPOSITE_V1, safeshift/fulltrain/qwen_semantics.py |
+| OpenGVLab/InternVL3_5-4B-HF | 6bd4487402110ef9889ba50eb7aefeb302526fed | configs/grammar/internvl35_v2_runtime.json, INTERNVL_V2_VERIFIED_ORDINAL0_20261104, INTERNVL3763_EXECUTION, INTERNVL_GRAMMAR_SCIENCE_V1 |
+| openbmb/MiniCPM-V-4 | 6f69a8235885be89608f3a71ffd40695b379e1e7 | Model card ghim, MINICPM_FULLTRAIN_INVALID_REVIEW_20261126, MINICPM_FULLTRAIN_NORMALIZATION_V1, CANDIDATE160_PRODUCTION_ENGINEERING_20261031 |
+| Full-TRAIN V1 | cba568ef1ea8a97ff6a547da832423af7de46f5a | Windows, Python 3.11.9; configs/analysis/full_train_benchmark.v1.json, docs/research/FULL_TRAIN_BENCHMARK_V1.md |
+| CT2 CPU | 0a9c623e3962115f8018d2622b4187eee454ea19 | docs/research/THESIS_CT123_PREPARATION.md, safeshift/evaluation/ct2_screening.py, qwen_composite.digest, scripts/screen_full_train_triage.py |
+
+Lệnh tái lập cho người có quyền truy cập các projection. Mỗi đầu ra cần thư mục mới. Kết quả lịch sử mang trạng thái EXPLORATORY_EXPOSED_TRAIN và giữ PROVISIONAL_PRE_FINAL_ADMISSION của nguồn.
+
+~~~powershell
+python -B -m scripts.benchmark_full_train --input-dir data/processed/full-train-benchmark-v1/provisional-inputs-v1 --output-dir data/processed/full-train-benchmark-v1/replay-new
+$screenSeeds = foreach ($seed in 0..19) { '--seed'; $seed }
+python -B -m scripts.screen_full_train_triage --input-dir data/processed/thesis-ct2/input --output-dir data/processed/thesis-ct2/replay-new --model-call-cap 4139 --model-call-cap 4891 --model-call-cap 6372 --review-cap 37 --review-cap 188 --review-cap 376 --review-cap 1133 @screenSeeds
+~~~
+
+Theo hai receipt đã lưu, benchmark.json có SHA-256 88e9bfe00201c09a7aba72c8cb2dbe2568cdf070bad8219cf167a2e6c595c50e, screening.json có SHA-256 b4b90d393bfe85b5cb5a56138214785482615790afe2040bc2821d0883719c4e. Số liệu trong chương kế thừa từ những hồ sơ này.

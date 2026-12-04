@@ -1,5 +1,26 @@
 # SafeShift — PROJECT STATE
 
+## Soạn Chương 4 — 04/12/2026
+
+Owner cấp soạn nội dung Chương 4 trong phạm vi dữ kiện, phương pháp và lập
+luận đã xác lập, với hai bản thảo độc lập Astra High và Neon High, phản biện
+chéo và tích hợp. Hai bản độc lập đã khóa tại vùng dẫn xuất
+`data/processed/thesis-chapter4-dual-draft/`. Bản tích hợp đã đạt guarded
+build và QA tự động, PDF 32 trang. Neon audit độc lập PASS sáu cổng,
+không còn lỗi chặn, có bốn ghi chú biên tập/trình bày không chặn.
+Coordinator build lại, văn bản và pixel khớp 32/32 trang với bản được audit.
+[Hồ sơ và giới hạn](research/THESIS_CHAPTER4_DRAFT.md) ghi nguồn cuối và
+vị trí biên nhận. Bản nháp chờ Owner đọc và duyệt, chưa có quyền merge.
+Phạm vi học vụ theo mục 8.3
+của cẩm nang vẫn cần sinh viên kiểm nguồn, chỉnh sửa và chịu trách nhiệm.
+
+PR #218 đã **MERGED** ngày 04/12/2026 lúc 01:23:47 UTC tại
+`ae3d1da96d425a8a4e2040b081ce884bc7cba141`, được đối chiếu lại với GitHub
+và `origin/main` trong task này. Owner báo hậu kiểm PASS. Các câu ghi
+PR #218 còn Draft, thiếu mẫu trường hoặc fixture longtable còn bị chặn
+trong mục chuẩn bị bên dưới là snapshot lịch sử trước khi hoàn thiện mẫu.
+Kết quả kỹ thuật sau đó nằm trong mục tích hợp HCMUS và `report/BUILD.md`.
+
 ## Tích hợp mẫu HCMUS công khai
 
 Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Mẫu công khai HCMUS được ghim ở 0782f49171c7952fdfe425361a0eca5d76ff7968. Ba tệp lõi và hai biểu trưng dùng đúng bytes upstream; hai biểu trưng chỉ materialize cục bộ trên D. Owner đã cung cấp danh tính hai sinh viên và giảng viên hướng dẫn, bậc cử nhân chương trình chuẩn và năm bảo vệ 2027. Tên đề tài Việt/Anh, chuyên ngành, từ khóa, quyền phân phối biểu trưng và việc trường duyệt mẫu cho sinh viên còn chờ xác nhận. Mục 8.3 của cẩm nang dành việc viết lập luận, kiểm nguồn và khai báo AI cho Owner. Các chương là placeholder. Hướng dẫn biên dịch và bằng chứng kỹ thuật nằm ở [BUILD.md](../report/BUILD.md); các bản thử mẫu nháp trung lập ở mục trước đây là hồ sơ lịch sử.
