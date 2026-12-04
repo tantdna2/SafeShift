@@ -1,6 +1,20 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Development80 đã upload/attach6, NO RUN, 05/12/2026
+## Hiện hành — Sửa launcher v6, notebook v7 NO RUN, 05/12/2026
+
+- [Bản sửa và hồ sơ](research/CT1_DEVELOPMENT80_LAUNCHER_FIX_20261205.md): v6ERROR
+  do generatedchild dùng undefinedseal trước nativeentry; source `df8e0d9a`
+  dùng child-localprofile_sha256, thêm staticguard/exactrenderedcell regression.
+  Hai reviewer Codex/Neon audit và đọc chéo/finalbytecheck PASS; không WSL/Linux,
+  không thử runtime sau audit theo Owner. Native/runtime/scoring/science giữ nguyên.
+- Notebook `nguynanhtn/safeshift-ct1-development80-20261205` **version7** đã
+  no_run=True QUICK_SAVE, source/3,parent/3 và4heavy/1, Private/T4/InternetOFF.
+  Chưa Run bản sửa; dùng v7 thayv6. Attempt mới `ct1-dev80-f029a94b1262`,240pending.
+- Raw/log/source v6 và lịch sửv2-v5cancel giữ nguyên, cancelledusage/billingUNKNOWN.
+  Owner xác nhận StopSession riêngv6. Không qualification lại/Fmethodchange,
+  retryconsumed/uncertain, TEST,quotaexpansion hoặc merge.
+
+## Hồ sơ trước lỗi v6 — Development80 đã upload/attach6, NO RUN, 05/12/2026
 
 - Theo yêu cầu Owner mới, hai Private Dataset source/2 và parent/2 cùng notebook
   development v1 đã phát hành, gắn đủ6 Inputs, chỉ no_run=True QUICK_SAVE enum3.
