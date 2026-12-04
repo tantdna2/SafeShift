@@ -1,27 +1,163 @@
 \chapter{Thiết lập thực nghiệm}
 \label{chap:setup}
-% [OWNER_CONTENT_PLACEHOLDER] Doi chieu report/THESIS_OUTLINE.md (Ch. 4, ~9 trang tham khao).
+
+Một hệ thống đánh giá an toàn có thể nhận ra một cảnh có nguy cơ nhưng vẫn đánh giá thấp mức nghiêm trọng của cảnh đó. Nó cũng có thể cho một cảnh nguy hiểm đi qua với nhãn bình thường. Hai sai sót dẫn đến hai câu hỏi thực nghiệm khác nhau. Với CT1, đơn vị so sánh là dự đoán mức an toàn trên cùng một ảnh khi thay đổi lời nhắc đánh giá. Với CT2, đơn vị ra quyết định là một hồ sơ mà hệ thống có thể chuyển cho người rà soát khi còn ngân sách. CT3 lưu lại căn cứ mà người rà soát được tiếp cận tại thời điểm quyết định. Chương này xác định dữ liệu, điều kiện so sánh và quy tắc chấm cho từng câu hỏi. Bằng chứng hiện có gồm các sản phẩm nhãn đã lưu và phép sàng lọc hồi cứu trên tập phát triển. Thử nghiệm với lời nhắc mới, đánh giá trên nguồn độc lập và nghiên cứu với người dùng còn ở bước thiết kế.
 
 \section{Dữ liệu và phân vai}
 \subsection{Thống kê và nhãn tham chiếu}
-\ownerstub{[OWNER\us CONTENT\us PLACEHOLDER — Trạng thái: READY\us RETROSPECTIVE. Tham chiếu: FULL\us TRAIN\us BENCHMARK\us V1.md, NUMBERS\us LEDGER.md.]}
+
+InspecSafe-V1 thu thập dữ liệu trong các chuyến tuần tra công nghiệp bằng robot. Tác giả chọn khung hình đại diện từ video màu ba kênh đỏ, lục, lam (RGB) tại các điểm kiểm tra và gán mức an toàn cho toàn cảnh. Phần đánh giá benchmark của bài dữ liệu ghi rằng các khung hình được lấy ở những khoảng thời gian cố định. Khi nhiều nguy cơ cùng xuất hiện, nguy cơ nghiêm trọng nhất quyết định nhãn của ảnh \cite{liu2026inspecsafeV2}. SafeShift giữ nhãn tham chiếu (GT) và cách chia tập tại phiên bản dữ liệu \texttt{f3cb7d3e}. Mỗi mã mẫu trong tập đã định trước ứng với một quyết định phân loại. Mặt nạ vật thể mô tả đối tượng xuất hiện trong cảnh. Việc nhận diện tác nhân gây nguy cơ cần thêm căn cứ về trạng thái của đối tượng và bối cảnh ngành.
+
+Bảng~\ref{tab:ch4support} cho biết mẫu số khi đánh giá từng lớp trên TRAIN. Theo phép gom nhị phân, ba mức đầu tạo thành nhóm có nguy cơ (Hazard), còn Level04 là nhóm bình thường (Normal). Dự đoán Level02 cho một ảnh Level01 vẫn đúng theo phép gom này. Vì vậy, ma trận nhầm lẫn bốn lớp cần được giữ song song với các chỉ số nhị phân.
+
+\begin{table}[htbp]
+\centering
+\caption{Số mã mẫu theo nhãn tham chiếu trên toàn bộ TRAIN}
+\label{tab:ch4support}
+\begin{tabular}{llr}
+\toprule
+Nhãn & Ý nghĩa trong giao thức & Số mã mẫu \\
+\midrule
+Level01 & Nguy cơ mức cao & 490 \\
+Level02 & Nguy cơ mức vừa & 251 \\
+Level03 & Nguy cơ mức nhẹ & 8 \\
+Level04 & Bình thường & 3.014 \\
+\midrule
+Tổng & 749 có nguy cơ, 3.014 bình thường & 3.763 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:domain} phân rã cùng tập mã theo năm ngành. Riêng luyện kim chỉ có chín ảnh có nguy cơ, tám ảnh trong số đó ở Level01. Một tỷ lệ theo ngành vì thế cần được đọc cùng số ca thực sự đóng góp.
+
+\begin{table}[htbp]
+\centering
+\caption{Số mã TRAIN theo miền thư mục và mức an toàn}
+\label{tab:domain}
+\begin{tabular}{lrrrrr}
+\toprule
+Miền & Tổng & Level01 & Level02--03 & Hazard & Normal \\
+\midrule
+Băng tải than & 822 & 109 & 63 & 172 & 650 \\
+Luyện kim & 543 & 8 & 1 & 9 & 534 \\
+Dầu khí và hóa chất & 778 & 239 & 48 & 287 & 491 \\
+Điện lực & 656 & 31 & 50 & 81 & 575 \\
+Đường hầm & 964 & 103 & 97 & 200 & 764 \\
+\bottomrule
+\end{tabular}
+\par\smallskip{\footnotesize Nguồn: Full-TRAIN Benchmark V1, thống kê theo miền.}
+\end{table}
+
+Tám ảnh Level03 là toàn bộ căn cứ để tính recall của lớp này trên TRAIN. Một dự đoán đổi từ sai sang đúng đã làm thay đổi recall tới một phần tám. Khi phân tầng theo ngành, có thể gặp nhóm hoàn toàn vắng một lớp. Mỗi tỷ lệ vì thế đi cùng số trường hợp ở mẫu số. Nếu mẫu số bằng không, kết quả được ghi là không xác định, kèm lý do. Báo cáo theo miền tính trung bình trên các lớp có nhãn tham chiếu theo hợp đồng đánh giá.
+
+Mẫu số của accuracy và độ phủ nhãn hợp lệ là toàn bộ số mã mẫu đã định trước. Recall của một lớp lấy số dự đoán đúng lớp đó chia cho toàn bộ số mẫu mang GT tương ứng. Precision của lớp lấy cùng tử số chia cho số dự đoán thuộc lớp. Ca có nhãn hợp lệ (SUCCESS), đầu ra sai định dạng (INVALID), lỗi thực thi (TECHNICAL\_ERROR) và ca chưa chạy (NOT\_ATTEMPTED) đều chiếm một vị trí trong tập đã định và trong số mẫu mang GT của lớp. Bên cạnh accuracy, trung bình F1 của các lớp (Macro-F1) và trung bình recall của các lớp (balanced accuracy) cho biết các mức hiếm đóng góp thế nào khi mỗi lớp có cùng trọng số.
 
 \subsection{Nguồn, trùng lặp và giới hạn tiếp cận}
-\ownerstub{[OWNER\us CONTENT\us PLACEHOLDER — Trạng thái: READY\us RETROSPECTIVE. Tham chiếu: THESIS\us DATA\us PROTOCOL.md; TEST 1.250 CLOSED.]}
 
-\section{Mô hình, prompt và môi trường}
+Số mã mẫu và số nội dung ảnh phân biệt trả lời hai câu hỏi khác nhau. Hồ sơ kiểm dữ liệu ghi nhận 3.719 dấu băm SHA-256 (256 bit) của nội dung ảnh phân biệt trong 3.763 mã TRAIN, với 44 cặp trùng chính xác trong TRAIN và bảy cặp xuyên biên TRAIN--TEST. Các số đếm này được kế thừa từ lần kiểm nguồn đã lưu. Phép đo chính giữ mọi mã theo split gốc để bảo toàn mẫu số. Sự phụ thuộc giữa các ảnh phải được tính riêng khi đánh giá độ bất định. Chẳng hạn, hai khung hình tại cùng một vị trí có thể cho thấy gần như cùng cảnh dù giá trị băm khác nhau.
+
+Năm miền thư mục gồm đường hầm, điện, luyện kim, vận chuyển than và dầu khí. Miền mô tả bối cảnh ứng dụng nhưng nhiều thiết bị hoặc đợt ghi hình có thể cùng thuộc một miền. Để xác định nhóm nguồn, giao thức yêu cầu đối soát địa điểm, robot, camera, video và phiên thu với bên quản lý dữ liệu. Quan hệ trùng gần mới phát hiện chỉ là ứng viên. Các liên kết đã xác minh mới được dùng để ghép thành cụm liên thông. Nếu thiếu thông tin, trạng thái nguồn được giữ là chưa rõ. Khi cần điều chỉnh tham số trên dữ liệu phát triển, cách chia nhóm phải giữ các mẫu thuộc cùng cụm về một phía. Nếu vừa chọn tham số vừa ước lượng sai số, thiết kế dùng vòng chọn tham số bên trong vòng đánh giá theo nhóm.
+
+Hồ sơ kiểm nguồn kế thừa ghi giấy phép dữ liệu CC BY 4.0. Quyền đọc ảnh của người rà soát vẫn cần được xác nhận theo phạm vi sử dụng. TRAIN đã phục vụ khảo sát lỗi và lựa chọn hướng nghiên cứu. Mọi phân tích tiếp theo trên các mã đó đều mang tính thăm dò hồi cứu. Sản phẩm nguồn hiện ở trạng thái tạm thời trước bước tiếp nhận cuối cùng. Tập thẩm định để lựa chọn cấu hình cần có quyền sử dụng, nhãn tương thích và nguồn hoặc đợt thu tách khỏi cả TRAIN lẫn TEST. Sự độc lập của một tập như vậy hiện chưa được xác minh. TEST gồm 1.250 mẫu và đang đóng. Trước một lần đánh giá được phép, cần khóa cấu hình, quy tắc xử lý thiếu và phân tích độ nhạy đối với các cụm trùng. Phép đo chính vẫn bao phủ split gốc. Phân tích loại phần chồng lấp có mẫu số riêng và cần được đăng ký trước.
+
+\section{Mô hình, lời nhắc và môi trường}
 \subsection{Cấu hình đã có}
-\ownerstub{[OWNER\us CONTENT\us PLACEHOLDER — Trạng thái: READY\us RETROSPECTIVE (Qwen3 Composite V1, InternVL3.5 Grammar V2, MiniCPM Normalization V1 và strict C1).]}
+
+Phép so sánh hồi cứu ghép các bảng nhãn đã niêm phong theo mã mẫu, dấu băm ảnh, split, miền và GT. Việc xác minh danh tính mẫu ngăn trường hợp hai dòng cùng số thứ tự nhưng thuộc hai ảnh khác nhau. Quy tắc chọn bản ghi dựa trên nguồn và trạng thái lịch sử. GT chỉ dùng để đối chiếu tính nhất quán của cohort và để chấm sau khi đã xác định bản ghi. Chênh lệch giữa các sản phẩm bao gồm tác động của mô hình, cách sinh và cách diễn giải đầu ra.
+
+Ba sản phẩm dùng chung lời nhắc C1. Qwen3 lịch sử dùng bộ phân tích P2.1, nhận một đối tượng JSON (JavaScript Object Notation) ở dạng trần hoặc trong một khối mã đúng quy cách. Hai mô hình đồng đẳng dùng bộ phân tích C1 nghiêm ngặt. Do đó, cùng một nhãn đặt trong khối mã có thể làm thay đổi độ phủ giữa các sản phẩm.
+
+\begin{table}[htbp]
+\centering
+\caption{Môi trường và giới hạn sinh trong các cấu hình lịch sử}
+\label{tab:runtime}
+\begin{tabular}{lcccc}
+\toprule
+Sản phẩm & Python & PyTorch & Transformers & Token mới tối đa \\
+\midrule
+Qwen3 & 3.12.13 & 2.10.0+cu128 & 4.57.1 & 32 \\
+InternVL & 3.11.9 & 2.6.0+cu124 & 4.55.4 & 64 \\
+MiniCPM & 3.11.9 & 2.6.0+cu124 & 4.51.3 & 64 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cả ba cấu hình dùng giải mã tham lam trên bộ xử lý đồ họa (GPU) T4. Cấu hình tham chiếu của Qwen3 dùng hai T4, trọng số FP16 và attention tích vô hướng có điều chỉnh thang đo (SDPA). Với InternVL, biên bản lượt thứ nhất (ordinal 0) ghi Linux x86-64, hai T4 vật lý và chỉ GPU0 hiện với tiến trình suy luận. Bộ nhớ GPU0 được ghi là 15.636.037.632 byte. Chi phí cấp phát của lượt này tính cả hai thẻ. Bảng~\ref{tab:runtime} mô tả các cấu hình theo hồ sơ nguồn, còn dấu băm phiên bản đầy đủ được lưu trong sổ truy nguồn.
+
+\textbf{Qwen3 Composite V1.} Mô hình trọng tâm là Qwen3-VL-8B-Instruct~\cite{bai2025qwen3vl}, revision \texttt{0c351dd0}. Chuỗi V4 có 3.539 dự đoán thành công, một lỗi kỹ thuật và 223 ca chưa thực hiện. Bản tổng hợp giữ cả 3.539 dự đoán thành công và lấy dự đoán cho đúng 224 mã còn lại từ đợt khôi phục đã định danh. Mỗi dự đoán giữ liên kết tới lần chạy, lần thử và cấu hình đã sinh ra nó. Việc ghép nhãn hợp lệ theo mã mẫu cho phép tính một ma trận nhầm lẫn toàn TRAIN. Riêng điểm HNLO (log-odds của nhãn nguy cơ so với bình thường) còn phụ thuộc vào token, tiền tố và bước giải mã tại đó điểm được ghi. Đối chứng phụ bằng HNLO chỉ sử dụng điểm hợp lệ trong cùng chuỗi nguồn, trên cùng tập đủ điều kiện. Diện tích dưới đường cong đặc tính thu nhận (AUROC) của sản phẩm ghép chưa xác định. Không gộp hoặc lấy trung bình AUROC giữa các chuỗi nguồn. Muốn diễn giải điểm như xác suất cần có đối tượng xác suất rõ ràng, dữ liệu khớp để hiệu chuẩn và đánh giá trên nguồn tách biệt~\cite{guo2017calibration}.
+
+\textbf{InternVL3.5 Grammar V2.} Với InternVL3.5-4B-HF~\cite{wang2025internvl35}, revision \texttt{6bd44874}, bộ giải mã giới hạn token tiếp theo theo cây tiền tố của bốn chuỗi JSON hợp lệ. Mỗi bước chọn token hợp lệ có điểm cao nhất, và chỉ cho phép kết thúc sau một chuỗi hoàn chỉnh. Ràng buộc này tác động ngay khi sinh. Nhãn hợp lệ cho biết đầu ra đáp ứng hợp đồng cú pháp, còn mức độ đúng về an toàn chỉ xác định được qua đối chiếu GT. Hồ sơ ghi 23 lượt có kết quả trong 28 lượt. Trọng số FP16, attention dạng eager và tìm kiếm một nhánh được giữ cố định. Tiền tố do cây ép chọn có thể khác tiền tố sinh tự do, nên giao thức để trống HNLO.
+
+\textbf{MiniCPM Normalization V1.} Với MiniCPM-V-4, revision \texttt{6f69a823}, bộ lấy mẫu lại nối bộ mã hóa ảnh SigLIP2-400M với MiniCPM4-3B~\cite{minicpm4card}. Để tránh tràn số trong attention của bộ lấy mẫu lại, hệ thống tính điểm, softmax và tích với ma trận giá trị ở FP32 rồi ép kết quả về FP16, giữ trọng số ở FP16. Bản dẫn xuất chỉ lưu nhãn để đối chiếu nên HNLO không khả dụng. Sau 13 lượt có kết quả, bản C1 nghiêm ngặt còn 205 đầu ra không hợp lệ. Các đầu ra thuộc phạm vi chuẩn hóa có đúng một trường \texttt{safety\_level}, mang giá trị chữ \emph{no abnormalities observed}. Bản V1 áp dụng ánh xạ đã có trong C1 từ đúng giá trị đó sang Level04. Ánh xạ dùng nội dung đầu ra đã lưu, giữ nguyên GT, trạng thái và nhãn lịch sử. Bản C1 nghiêm ngặt đi kèm như phân tích độ nhạy. So sánh hai cách đọc trên cùng lần sinh giúp nhận diện phần thay đổi do chuẩn hóa.
 
 \subsection{Cấu hình đối chứng khi được duyệt}
-\ownerstub{[OWNER\us CONTENT\us PLACEHOLDER — Trạng thái: BLOCKED\us PENDING\us EXPERIMENT\us OR\us RIGHTS.]}
+
+C1 yêu cầu trả một đối tượng JSON có một trường mức an toàn. Trong lời nhắc này, thiếu trang bị bảo hộ xuất hiện ở ví dụ chung về nguy cơ vừa, trong khi, chẳng hạn, bảng dầu khí xếp thiếu mũ bảo hộ vào mức cao. Đây là xung đột có thể xảy ra trên \emph{cùng một dấu hiệu}. Quy tắc chọn nguy cơ nghiêm trọng nhất trong bài báo dữ liệu giải quyết trường hợp \emph{nhiều nguy cơ} trong một ảnh. Phân biệt hai tình huống giúp xác định đúng điều CT1 cần kiểm tra. Trong baseline hồi cứu trên TRAIN, Qwen3 hạ 303 trong 490 mẫu Level01 xuống Level02. Đây là nhóm lỗi cần truy nguyên. Riêng hai nhãn GT và dự đoán chưa cho biết người xem có nhận ra dấu hiệu hay xác định được ngành của cảnh hay không.
+
+Thiết kế CT1 đặt bước đọc ảnh mù trước thử nghiệm với lời nhắc. Khi có quyền, người điều phối lấy các trường hợp hạ mức, trường hợp Level01 dự đoán đúng ghép theo miền và nguồn khi biết, cảnh bình thường có dấu hiệu dễ nhầm và trường hợp thiếu xung đột. Mỗi nhóm ảnh trùng đóng góp tối đa một đại diện vào mẫu audit. Hai chuyên gia đánh giá độc lập qua mã ẩn danh. Phiếu che GT, dự đoán, nhóm chọn mẫu, giả thuyết của từng nhánh và đánh giá của người còn lại. Người đọc ghi dấu hiệu quan sát được, độ rõ, ngành có thể xác định, điều khoản áp dụng và lý do cho mức đề nghị. Mỗi phiếu được khóa và ghi dấu băm trước khi mở thông tin để phân xử. Trường hợp thiếu căn cứ hoặc bất đồng vẫn được thống kê. Nếu số ca có dấu hiệu rõ và xung đột áp dụng được quá ít, hoặc người đọc chưa thống nhất được cách nhận diện xung đột, thử nghiệm với lời nhắc cần dừng để xem lại căn cứ. Mẫu chọn chủ đích phục vụ truy nguyên. Ước lượng tần suất nguyên nhân trong toàn bộ nhóm lỗi còn cần khung lấy mẫu và xác suất chọn.
+
+Nhánh A dùng nguyên văn C1 đã khóa. Nhánh B thêm câu ưu tiên bảng ngành khi bảng và ví dụ chung gán hai mức cho cùng dấu hiệu. Nhánh C thêm câu trung tính nhắc lại nhiệm vụ, đặt tại cùng vị trí trước bảng ngành. Câu chèn đề nghị cho B là \emph{When a general example and the relevant industry table assign different levels to the same hazard, follow the relevant industry table.} Câu tương ứng của C là \emph{Use the assessment criteria below to assign the requested safety level for the scene and return it in the specified output format.} Các nhánh dùng cùng ảnh, phiên bản Qwen3, xử lý đầu vào, bảng tiêu chí nhiều ngành trong C1, bộ giải mã, cấu hình sinh và bộ phân tích đầu ra. Trước khi chạy, cần khóa câu chữ, số token, môi trường thực thi, bộ phân tích dùng chung và danh sách ảnh, rồi cân bằng thứ tự các nhánh trong từng khối thiết bị. Dự đoán A cũ chỉ có thể tái sử dụng khi các điều kiện tương ứng khớp với cấu hình đã khóa.
+
+Đối chiếu chính duy nhất là chênh lệch recall Level01 giữa B và A trên toàn bộ ảnh có GT Level01 trong tập đã định. Chênh lệch B với C giúp xem nội dung ưu tiên ngành đóng góp gì ngoài tác động của việc thêm một câu. Đối chiếu C với A cho biết mức nhạy với việc nhắc lại nhiệm vụ. Nếu recall Level01 tăng cùng với số trường hợp Level02 bị nâng lên Level01, cần đọc cả precision Level01 trước khi diễn giải lợi ích. Các phép kiểm đi kèm gồm tỷ lệ hạ mức, nhầm Level01 thành Level04, bỏ sót nguy cơ, báo động giả, độ phủ và ma trận bốn lớp. Dữ liệu ghép cặp đòi hỏi xét các ảnh đổi kết quả giữa hai nhánh. Độ chính xác của ước lượng phụ thuộc số cặp đổi chiều và số cụm nguồn có thông tin. Biên lợi ích và mức tổn hại chấp nhận được cần chốt trước trên cơ sở chi phí và bằng chứng. Pilot cần ước lượng độ rộng khoảng tin cậy theo số cặp đổi chiều và số cụm, đồng thời kiểm tra số ảnh Normal và Level02 cho các ràng buộc bảo vệ. Chỉ kết luận có lợi khi cận dưới khoảng tin cậy của B trừ A đạt biên đã đăng ký, các nhóm bảo vệ có đủ mẫu và các cận tổn hại đạt yêu cầu. Ước lượng thiếu chính xác dẫn tới kết luận chưa đủ bằng chứng. Kết quả âm chỉ giới hạn lợi ích của câu chèn đã thử. Chưa có kết quả xác nhận cho phép gán hiệu quả cho câu lời nhắc B.
 
 \section{Ngân sách, đối chứng và chi phí}
-\subsection{Screening M/K và seed}
-\ownerstub{[OWNER\us CONTENT\us PLACEHOLDER — Trạng thái: READY\us RETROSPECTIVE (3 trần M $\times$ 4 trần K $\times$ 20 seed = 240 tổ hợp trên TRAIN).]}
+\subsection{Sàng lọc theo hai ngân sách và hạt giống ngẫu nhiên}
+
+CT2 đặt một câu hỏi sau khi đã có nhãn trọng tâm cho toàn bộ tập. Trong các hồ sơ Qwen3 đánh giá bình thường, những hồ sơ nào nên được chuyển đi rà soát nếu mỗi lượt hỏi thêm mô hình và mỗi lượt người xem đều có chi phí? Tập đủ điều kiện gồm 2.609 mã Qwen3 dự đoán Level04. Phép sàng lọc bằng Python 3.11.9 trên Windows dùng bộ xử lý trung tâm (CPU) để đọc các bảng nhãn đã lưu để mô phỏng việc mua tín hiệu. Tại thời điểm chọn ca mua, thuật toán chỉ được dùng thông tin đã có. Nhãn của mô hình đồng đẳng, dù đã tồn tại trong bản lưu, chỉ trở thành thông tin được sử dụng sau khi lượt hỏi được tính vào ngân sách.
+
+Gọi $N$ là số mã mẫu trong kế hoạch, $P$ là tổng số lượt hỏi thêm, và $Q$ là tập mã được chuyển đi rà soát. Khi đó hai ràng buộc là
+\begin{equation}\label{eq:budgets}
+  M_{\mathrm{used}}=N+P\leq M_{\mathrm{cap}},
+  \qquad K_{\mathrm{used}}=|Q|\leq K_{\mathrm{cap}}.
+\end{equation}
+Hai trần trong~\eqref{eq:budgets} có đơn vị khác nhau. Tăng $M$ cho phép xem ý kiến thứ hai ở nhiều ca hơn. Tăng $K$ cho phép chuyển thêm ca cho người xử lý. Cả hai đều có thể làm thay đổi số ca bỏ sót lọt vào hàng. Do đó báo cáo phải nêu từng trần cùng số lượt thực dùng. Đối chứng ngẫu nhiên dùng đủ lượt trọng tâm nhưng không tốn lượt hỏi thêm.
+
+Gọi $E$ là toàn bộ tập đủ điều kiện. Ở mỗi hạt giống, thứ tự mua và thứ tự phá hòa đều sắp tăng theo cặp (dấu băm SHA-256, mã mẫu). Đầu vào hàm băm là mảng JSON gồm số nguyên hạt giống, chuỗi mục đích và chuỗi mã mẫu, theo đúng thứ tự đó. Bộ tuần tự hóa dùng UTF-8, không chuyển ký tự Unicode thành mã thoát ASCII, sắp khóa đối tượng, dùng dấu phẩy và dấu hai chấm không kèm khoảng trắng, loại giá trị NaN. Hai chuỗi mục đích lần lượt là \texttt{peer-acquisition} và \texttt{review-ties}.
+
+Các nhánh đồng đẳng mua cùng $\min(M-N,|E|)$ mã đầu tiên. Mỗi nhánh khởi tạo ưu tiên bằng 0 cho mọi mã thuộc $E$. Với nhãn đã mua, nhánh nhị phân của InternVL hoặc MiniCPM gán 1 cho ba mức Hazard. Nhánh nghiêm trọng của InternVL gán lần lượt 3, 2, 1 cho Level01, Level02, Level03. Sắp toàn bộ $E$ theo ưu tiên giảm dần rồi theo thứ tự phá hòa để lấy $\min(K,|E|)$ mã đầu. Hàng được lưu riêng theo chính sách, hạt giống, $M$ và $K$. Đối chứng ngẫu nhiên lấy cùng số mã theo thứ tự phá hòa. Cờ nguy cơ nằm ngoài hàng được đếm riêng. Với MiniCPM nghiêm ngặt, lượt đã mua nhưng INVALID vẫn tốn một lượt và có bộ đếm riêng. Ca chưa mua và ca đã mua có nhãn Level04 cũng có ưu tiên 0. Thiếu hẳn bản ghi là lỗi khi đối soát tập đầu vào.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small,align=center},box/.style={draw,rounded corners=1pt,inner sep=5pt}]
+\node[box,text width=8cm] (cohort) at (0,0) {Đối soát mã mẫu, dấu băm và GT của các bảng nguồn};
+\node[box,text width=5.5cm] (buy) at (-2,-1.5) {Tập $E$ gồm các mã Qwen3 gọi bình thường.\\ Mua tín hiệu đồng đẳng trong trần $M$.};
+\node[box,text width=5.5cm] (queue) at (-2,-3.2) {Ưu tiên theo tín hiệu đã mua.\\ Khóa hàng $Q$ trong trần $K$.};
+\node[box,text width=2.6cm] (gt) at (3.4,-2.35) {GT đã đối soát};
+\node[box,text width=8cm] (score) at (0,-4.8) {Bộ chấm xác định số ca bỏ sót trong và ngoài hàng.};
+\draw[->] (cohort.south -| buy.north) -- (buy.north);
+\draw[->] (buy) -- (queue);
+\draw[->] (cohort.south -| gt.north) -- (gt.north);
+\draw[->] (queue.south) -- (queue.south |- score.north);
+\draw[->] (gt.south) -- (gt.south |- score.north);
+\end{tikzpicture}
+\caption{Vai trò của nhãn tham chiếu trong sàng lọc hồi cứu CT2}
+\label{fig:ct2}
+\end{figure}
+
+Hình~\ref{fig:ct2} phân biệt thông tin đã có trong bảng với thông tin được dùng để quyết định. GT có mặt khi kiểm tập mã đầu vào. Cả hàm chọn mua và hàm xếp ưu tiên đều quyết định độc lập với GT.
+
+Trên TRAIN, lưới đã lưu dùng ba trần $M$ là 4.139, 4.891 và 6.372 lượt. So với 3.763 lượt trọng tâm, các trần cho phép lần lượt 376, 1.128 và 2.609 lượt hỏi thêm. Các trần $K$ là 37, 188, 376 và 1.133 hồ sơ. Mốc cuối cho phép đối chiếu với số cờ bất đồng thô đã biết. Mỗi cấu hình dùng cùng dãy 20 hạt giống từ 0 đến 19, tổng cộng 240 tổ hợp ngân sách và hạt giống. Hai lượt CPU đã được hồ sơ nguồn ghi nhận là trùng byte. Biến thiên theo hạt giống đo mức thay đổi do chính sách chọn ca trên cùng TRAIN. Nó không cung cấp các quan sát độc lập về địa điểm hay đợt tuần tra mới.
 
 \subsection{Chi phí, lỗi và điều kiện dừng}
-\ownerstub{[OWNER\us CONTENT\us PLACEHOLDER — Trạng thái: BLOCKED\us PENDING\us EXPERIMENT\us OR\us RIGHTS.]}
+
+Sau khi khóa hàng $Q$, bộ chấm mới sử dụng GT. Gọi $F$ là tập ảnh có nguy cơ nhưng được Qwen3 gọi bình thường và $S$ là tập con có GT Level01. Trong thống kê baseline hồi cứu dùng để xác định mẫu số của Chương~\ref{chap:results}, $|F|=38$ và $|S|=14$. Số ca bỏ sót vào hàng là $|Q\cap F|$, số còn ngoài hàng là $|F|-|Q\cap F|$. Chia tử số thứ nhất cho $|F|$ cho biết tỷ phần ca bỏ sót được chuyển, còn chia cho $|Q|$ cho biết precision của hàng đối với lỗi này. Khi tập biến cố rỗng hoặc số hồ sơ thực rà bằng không, tỷ lệ tương ứng được ghi không xác định. Phép tính tương tự với $S$ biểu thị mức bao phủ các ca nghiêm trọng. Việc một hồ sơ xuất hiện trong hàng chỉ xác lập cơ hội để người đọc nhận diện sai sót. Kết luận đã sửa đúng cần một quyết định rà soát thực tế và căn cứ để chấm quyết định đó.
+
+Tỷ lệ bỏ sót nguy cơ của mô hình lấy số ảnh Hazard bị gọi Normal chia cho toàn bộ số ảnh Hazard. Tỷ lệ báo động giả dùng số ảnh Normal bị gọi Hazard trên toàn bộ số ảnh Normal. Bỏ sót nghiêm trọng dùng số ảnh Level01 bị gọi Level04 trên toàn bộ số ảnh Level01. Cần tách nhãn thành công, đầu ra không hợp lệ, lỗi kỹ thuật và ca chưa thực hiện. Gọi $H$ là số ảnh có GT Hazard, $n$ là số ảnh trong nhóm đó bị gọi Normal và $U$ là số ảnh trong nhóm thiếu nhãn hợp lệ. Báo song song tỷ lệ quan sát $n/H$ và cận $(n+U)/H$ cho kịch bản mọi ca thiếu đều bị bỏ sót. Cả hai tỷ lệ đều không xác định khi $H=0$. Khi thiết kế tình huống thiếu tín hiệu, cần định trước thứ tự chuyển ca bắt buộc, ghi tồn đọng nếu vượt $K$ và bảo toàn mẫu số theo kế hoạch. Việc mất tín hiệu ở một mô hình đồng đẳng không tạo ra bằng chứng rằng ảnh bình thường.
+
+Thời gian thực đo trong 13 lượt MiniCPM có kết quả gồm 43.806,3454 giây chi phí ngoài lượt gọi và 12.841,8392 giây gọi mô hình, tổng cộng 56.648,1846 giây. Hồ sơ được đối soát ngoại tuyến và còn tạm thời. Để dự trù nhân lực audit CT1, 80--120 ảnh với hai người đọc và 3--5 phút mỗi phiếu tương ứng 8--20 người-giờ trước phân xử. Với giả định minh họa một GPU và 10--20 giây mỗi lượt, pilot ba nhánh trên 200--400 ảnh cần 600--1.200 lượt, khoảng 1,7--6,7 GPU-giờ ngoài thời gian chuẩn bị. Nếu sau này được phép đánh giá TEST, hai nhánh A/B cần 2.500 lượt, tương ứng 6,9--13,9 GPU-giờ theo cùng giả định. Thêm C cần thêm 1.250 lượt.
+
+Chi phí sàng lọc CPU biểu thị lượt hỏi mô phỏng. Chẳng hạn, với giả định một người đọc mất 3--5 phút mỗi hồ sơ, hàng đầy ở $K=188$ cần khoảng 9,4--15,7 người-giờ trước phân xử. Thời gian này là dự toán bằng phép nhân số hồ sơ với thời gian giả định. Phép đo chi phí thực tế còn phải ghi thời gian tải mô hình, độ trễ từng lượt, bộ nhớ đỉnh, thời gian xuất kết quả, số GPU và số giờ từng thiết bị. Hết ngân sách, mất liên kết truy nguồn hoặc thiếu quyền cho dữ liệu cần đọc là các điều kiện dừng. Khi một lần chạy gián đoạn, các kết quả dở dang và lỗi phải được lưu cùng mã lần thử trước khi cân nhắc tiếp tục.
 
 \section{Kiểm thử CT3 và hồ sơ tái lập}
-\ownerstub{[OWNER\us CONTENT\us PLACEHOLDER — Trạng thái: DESIGN\us ONLY. Tách biệt fixture tổng hợp với study thật.]}
+
+CT3 phục vụ hai tình huống có yêu cầu hiển thị khác nhau. Trong audit CT1, việc để lộ GT hoặc tên tệp gợi nhãn trước khi khóa phiếu sẽ làm mất tính mù. Trong hàng CT2 đã khóa, người rà soát cần thấy nhãn trọng tâm, nhãn đồng đẳng đã mua, lý do chuyển và nguồn của từng mục. Giao diện cần phân biệt một lượt chưa mua, một lượt đã mua nhưng thất bại và một dự đoán hợp lệ Level04. Cả ba đều có thể vắng cờ nguy cơ nhưng dẫn đến cách đọc bằng chứng khác nhau.
+
+Mỗi mục căn cứ mang một trong bốn trạng thái: đã kiểm chứng (\emph{verified}), do mô hình sinh (\emph{model-generated}), không có để kiểm (\emph{unavailable}) hoặc mâu thuẫn (\emph{conflict}). Một lời giải thích có vẻ hợp lý vẫn cần bằng chứng riêng để xác định nó phản ánh cơ chế sinh nhãn~\cite{jacovi2020faithfulness}. Quyền xem và dấu băm của nguồn chi phối việc hiển thị từng mục.
+
+Có thể kiểm luồng bằng hồ sơ tổng hợp. Với hồ sơ có đủ căn cứ, truy ngược từ quyết định tới mã trường hợp, phiên bản mô hình, lần chạy, lần thử và dấu kiểm toàn vẹn của đầu vào, lời nhắc, cấu hình và đầu ra. Khi dấu kiểm sai, hệ thống phải ngừng hiển thị mục bị ảnh hưởng và ghi lại sự kiện. Với hồ sơ chỉ chứa nhãn, mục giải thích thị giác được ghi là thiếu. Lịch sử bổ sung sự kiện theo thời gian, giữ cả quyết định ban đầu, người ghi, phiên bản tiêu chí và mọi thay đổi sau phân xử. Thử chức năng bằng dữ liệu tổng hợp kiểm được hai đặc tính cụ thể là kiểm soát việc tiết lộ thông tin và truy đúng nguồn. Muốn đo hiệu quả đối với con người cần nghiên cứu riêng, có đồng ý tham gia và quyền đọc dữ liệu. Thiết kế so sánh phiếu tĩnh với giao diện có cùng thông tin, cân bằng thứ tự theo người đọc và tránh cho cùng người xem lặp ca. Các đại lượng cần ghi gồm độ chính xác khi truy nguồn, số quyết định chấp nhận nhầm cảnh nguy hiểm và thời gian ở mức chính xác tương đương.
+
+Trong kế hoạch kiểm chứng, E1 yêu cầu cùng cohort, giao thức và trần ngân sách. E2 cô lập thay đổi bằng câu trung tính của CT1 hoặc bằng cách bỏ từng tín hiệu đã mua của CT2. E3 xét mức ổn định theo miền, lớp hiếm, cụm nguồn, tín hiệu thiếu và tải vượt trần. E4 truy nguyên ít nhất ba nhóm lỗi và ba trường hợp trước--sau có quyền truy cập, giữ cả trường hợp xấu đi hoặc không đổi. E5 nối kết kết quả với mã nguồn, môi trường, lệnh, hạt giống và biên bản kiểm toàn vẹn. Khi có lượt suy luận được phép, đầu ra thô được ghi trước bước phân tích cú pháp. Với phép đối chiếu ghép cặp trên nguồn độc lập sau này, các nhánh phải dùng chung mẫu lấy lại theo cụm đã xác minh. Nếu số sự kiện hay số cụm quá ít, báo số đếm và ghi rõ giới hạn ước lượng.
+
+Hai điểm vào để tái lập phép phân tích trên CPU là các mô-đun Python \texttt{scripts.benchmark\us full\us train} và \texttt{scripts.screen\us full\us train\us triage}. Mô-đun thứ nhất đối soát các bảng với cấu hình Full-TRAIN V1. Với mô-đun thứ hai, cần truyền tường minh cả bốn trần rà soát và 20 hạt giống đã nêu, đồng thời dùng thư mục đích mới. Sổ truy nguồn ghi lệnh và phiên bản cho từng phép phân tích.
+
+Như vậy, Chương~\ref{chap:setup} xác định được cách đọc các phép đo đã có trên TRAIN, từ nhãn dự đoán cho từng mã mẫu đến số hồ sơ được chuyển trong từng ngân sách. Các kết quả hồi cứu ở chương tiếp theo cần được diễn giải theo đúng sản phẩm nhãn, tập đủ điều kiện và mẫu số tương ứng. Lợi ích của lời nhắc mới, hiệu quả của quyết định do con người đưa ra và khả năng chuyển sang nguồn mới vẫn là các câu hỏi chờ kiểm chứng.

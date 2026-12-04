@@ -85,3 +85,21 @@ Các tỷ lệ 61,84% (303/490), 43,46% (1.310/3.014), 85,51% (1.310/1.532), 10,
 | `NUM-CT1-PENDING` | Phiếu audit mù CT1 và đối chứng A/B/C (`B − A` recall `Level01`, `B − C`, `C − A`, guardrail) | `BLOCKED_PENDING_EXPERIMENT_OR_RIGHTS` | Hoàn tất quyền ảnh, khóa phiếu hai reviewer và receipt inference A/B/C cùng Qwen3 revision. |
 | `NUM-CT2-VAL-PENDING` | Đánh giá xác nhận CT2 trên validation độc lập hoặc `TEST 1.250` | `BLOCKED_PENDING_RIGHTS` (`TEST_1250_CLOSED`) | Nguồn validation tách cụm hoặc quyền mở `TEST 1.250` sau đăng ký protocol. |
 | `NUM-CT3-PENDING` | Kiểm thử toàn vẹn/quyền CT3 và study người dùng có điều kiện | `BLOCKED_PENDING_IMPLEMENTATION_AND_RIGHTS` | Implementation CT3 kèm báo cáo test tự động; study người dùng riêng nếu được duyệt. |
+
+## Chương 4 — mẫu số và điều kiện của các con số bổ sung
+
+| Mã | Đại lượng | Chứng cứ và cách đọc |
+|---|---|---|
+| CH4-DOM | Vận chuyển than N/Hazard/Normal 822/172/650, điện 656/81/575, luyện kim 543/9/534, dầu khí 778/287/491, đường hầm 964/200/764 | FULL_TRAIN_BENCHMARK_V1, Theo miền, mẫu số các cột FNR và FPR. Tổng cột 3.763/749/3.014. REPORTED_FROM_TRACKED_DOC. |
+| CH4-L3 | Khi 1 trong 8 dự đoán chuyển sang đúng, recall tăng 1/8 | DERIVED_FROM_SOURCE_COUNTS, NUM-COH-03, giữ nguyên cohort. |
+| CH4-COST | 188 × 3/60 đến 188 × 5/60 giờ = 9,4 đến khoảng 15,7 giờ | THESIS_CT123_PREPARATION, Kết quả screening TRAIN. Kịch bản giả định trước phân xử, NOT_MEASURED. |
+| CH4-PLAN | Hai người chấm mù, mỗi nhóm trùng tối đa một ảnh; E4 ít nhất ba nhóm lỗi và ba ca trước–sau | THESIS_CT123_PREPARATION, Chuẩn bị và khóa phiếu, E1–E5. DESIGN_ONLY. |
+| CH4-SOURCE | 3.539 V4 + 224 Recovery224. Ba trần M, bốn trần K với 20 seed từ 0 đến 19, tổng 240 ô. Hai lượt CPU trùng byte theo hồ sơ | NUM-BASE-SCORE, NUM-CT2-01, THESIS_CT123_PREPARATION, Kết quả screening TRAIN. Hồi cứu, chưa tái chạy. |
+| CH4-SPLIT | N TEST 1.250; năm miền thư mục, 44 cặp exact trong TRAIN, 7 cặp xuyên split | THESIS_DATA_PROTOCOL, source gate, Liu v2, Benchmark Evaluation. TEST đóng. |
+
+### Các số dùng trong bản tích hợp
+
+- Bảng miền lấy N/GT Hazard/GT Normal/GT Level01 ở mục “Theo miền” trong FULL_TRAIN_BENCHMARK_V1. Level02–03 bằng Hazard trừ Level01.
+- Biên bản INTERNVL_V2_VERIFIED_ORDINAL0_20261104 ghi 15.636.037.632 byte trên GPU0. INTERNVL3763_EXECUTION quy định tính cả hai T4 cấp phát. Phạm vi là lượt có receipt.
+- MINICPM_FULLTRAIN_INVALID_REVIEW_20261126, bảng các lượt có kết quả, ghi 13 completion và 43.806,3454 + 12.841,8392 = 56.648,1846 giây, OFFLINE_VERIFIED_PROVISIONAL.
+- Các dải audit/pilot theo THESIS_CT123_PREPARATION. Một GPU × 10–20 giây/lượt, chưa tính overhead: 600–1.200 lượt tương ứng 1,7–6,7 GPU-giờ, 2.500 lượt tương ứng 6,9–13,9. Tất cả là NOT_MEASURED, không cấp quota hoặc quyền thực thi.

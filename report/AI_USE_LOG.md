@@ -46,3 +46,27 @@ Khi bắt đầu hiệu đính bản thảo thật, bổ sung phiên/ngày, mụ
 Không dùng AI để tạo luận điểm, số liệu, kết quả CT1–CT3 hoặc trích dẫn khoa học chưa kiểm. Hai tóm tắt chỉ là placeholder. Task này không xác nhận chính sách AI riêng của trường.
 
 Ngày 04/12/2026, Owner cung cấp metadata bìa cho hai sinh viên, giảng viên hướng dẫn, chương trình và năm bảo vệ. Worker Codex được giao cập nhật bìa, bỏ toàn bộ trang ghi chú bản nháp, sửa font hình mẫu trong bản kiểm kỹ thuật A và kiểm các PDF. Bản ghi công cụ và biên bản ở `thesis-writing-setup/hcmus-finalization/font-metadata/` trên D. Tên đề tài Việt/Anh, chuyên ngành và từ khóa chờ Owner xác nhận.
+
+## Bản thảo độc lập Chương 4 ngày 04/12/2026
+
+Orca/Codex đã hỗ trợ soạn toàn bộ câu chữ của Chương 4 từ hồ sơ phương pháp và kết quả hồi cứu có trước, đối chiếu nguồn, tích hợp BibTeX và kiểm PDF. Dispatch tiếp nối yêu cầu gpt-6.2-astra, effort high. Danh tính mô hình đang phục vụ chưa được xác thực độc lập. Hướng dẫn viết Thesis mục 8.3 (trang PDF 31) yêu cầu sinh viên tự chịu trách nhiệm lập luận, kiểm từng trích dẫn và khai báo công cụ, phiên bản, mục đích, phần áp dụng. Sinh viên cần tự đối chiếu, viết lại các phần lập luận theo hiểu biết của mình, xác nhận quy định áp dụng với khoa và bổ sung tuyên bố trong lời cam đoan hoặc phụ lục khi nộp. Bản ghi này mô tả hỗ trợ thực tế; việc xác nhận của sinh viên và xét duyệt học vụ còn chờ.
+
+## Tích hợp Chương 4 sau phản biện, 04/12/2026
+
+Owner cấp quyền cho Orca/Codex trực tiếp soạn câu chữ Chương 4 trên các dữ kiện, phương pháp và lập luận đã xác lập. Phạm vi gồm chỉnh hai bản phản biện, kiểm nguồn, biên dịch và đọc các trang PDF. Quy định mục 8.3 về trách nhiệm lập luận của sinh viên tiếp tục áp dụng. Sinh viên cần tự kiểm, xác nhận nội dung và đưa tuyên bố về công cụ, phiên bản, mục đích và phần được hỗ trợ vào cam đoan hoặc phụ lục trước khi nộp. Các phần giữ chỗ của khóa luận còn chờ tác giả hoàn thiện.
+
+Hai bản độc lập dùng cấu hình Orca yêu cầu và ghi nhận là Codex
+`gpt-6.2-astra` High và Antigravity `gemini-4-neon` High. Hai bên đọc cùng
+11 skill SafeShift đã ghim, tự nghiên cứu, viết LaTeX, build và xem PDF
+trước khi khóa hash. Sau đó hai bên phản biện chéo. Astra chỉnh bản tích hợp,
+Neon thực hiện audit độc lập. Bản độc lập, phản biện, manifest và receipt
+được giữ riêng trong vùng dẫn xuất `data/processed/thesis-chapter4-dual-draft/`.
+Thông tin cấu hình launch không phải chứng thực độc lập danh tính máy phục vụ.
+
+Coordinator kiểm nguồn và số, chấm rubric đã khóa, quyết định nền và xử lý
+bất đồng, chuyển nguồn, build lại và kiểm PDF trước PR. Phiên điều phối
+được yêu cầu GPT-6.2 Sol High. Trong các lượt phục hồi, chỉ thị runtime
+của phiên gốc báo `gpt-6.1-sol`; effort của lượt hiện hành chưa có phép đo
+độc lập. Sai khác này được khai báo trong báo cáo tổng hợp. Điểm đánh giá
+do AI thực hiện, biết ánh xạ model và chỉ xét một chương nên có giới hạn
+thiên lệch. Sinh viên cần xem cả bản độc lập và bản tích hợp trước khi duyệt.

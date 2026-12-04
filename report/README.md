@@ -1,6 +1,6 @@
 # SafeShift — Khu vực quản trị viết Khóa luận (`report/`)
 
-Bản nháp dùng mẫu công khai HCMUS đã ghim, gồm bìa, phụ bìa, hai tóm tắt, bảy chương placeholder, tài liệu tham khảo và phụ lục. Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Hai bìa dùng tên sinh viên, MSSV, giảng viên hướng dẫn, bậc cử nhân chương trình chuẩn và năm bảo vệ 2027 theo Owner. Tên đề tài Việt/Anh, chuyên ngành và từ khóa còn chờ xác nhận. Quyền phân phối logo, chấp thuận mẫu cho khóa luận cụ thể và chính sách AI của trường đang chờ xác nhận. Xem [hướng dẫn chuẩn bị tài nguyên và build](BUILD.md).
+Bản nháp dùng mẫu công khai HCMUS đã ghim, gồm bìa, phụ bìa, hai tóm tắt, bảy chương, tài liệu tham khảo và phụ lục. Chương 4 đã được soạn từ hai bản độc lập, các chương khác còn placeholder. [Hồ sơ Chương 4](../docs/research/THESIS_CHAPTER4_DRAFT.md) ghi lựa chọn, phản biện và vị trí các sản phẩm cục bộ. Owner xác nhận Khoa Toán - Tin, ngành Khoa học dữ liệu. Hai bìa dùng tên sinh viên, MSSV, giảng viên hướng dẫn, bậc cử nhân chương trình chuẩn và năm bảo vệ 2027 theo Owner. Tên đề tài Việt/Anh, chuyên ngành và từ khóa còn chờ xác nhận. Quyền phân phối logo, chấp thuận mẫu cho khóa luận cụ thể và chính sách AI của trường đang chờ xác nhận. Xem [hướng dẫn chuẩn bị tài nguyên và build](BUILD.md).
 
 ## 1. Cấu trúc tách lớp của `report/`
 
@@ -18,15 +18,15 @@ report/
 ├── AI_USE_LOG.md               # Quy trình làm chủ nội dung Mục 8.3 và mẫu nhật ký sử dụng công cụ AI
 ├── BUILD.md                    # Hướng dẫn biên dịch LaTeX tái lập trên ổ D và QA PDF
 ├── REVIEW_CHECKLIST.md         # Checklist kiểm định hai vòng (Vĩ mô và Vi mô)
-├── main.tex                    # Tệp chủ HCMUS và 7 chương placeholder
-├── references.bib              # Tệp BibTeX trống có hướng dẫn (chỉ nạp mục đã qua CITATION_LEDGER)
+├── main.tex                    # Tệp chủ HCMUS và các chương
+├── references.bib              # Các nguồn khoa học đã qua CITATION_LEDGER
 ├── format/
 │   └── preamble.tex            # Macro cho mã trạng thái và đoạn placeholder
 ├── chapters/
 │   ├── ch01.tex                # Placeholder Chương 1 — Giới thiệu
 │   ├── ch02.tex                # Placeholder Chương 2 — Cơ sở và nghiên cứu liên quan
 │   ├── ch03.tex                # Placeholder Chương 3 — Phương pháp nghiên cứu
-│   ├── ch04.tex                # Placeholder Chương 4 — Thiết lập thực nghiệm
+│   ├── ch04.tex                # Bản thảo Chương 4 — Thiết lập thực nghiệm
 │   ├── ch05.tex                # Placeholder Chương 5 — Kết quả
 │   ├── ch06.tex                # Placeholder Chương 6 — Thảo luận
 │   └── ch07.tex                # Placeholder Chương 7 — Kết luận và hướng tiếp tục
