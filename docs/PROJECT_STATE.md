@@ -1,6 +1,23 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Owner cấp Development80; activation chờ Stop Session Q21, 04/12/2026
+## Hiện hành — Development80 Job2 READY cho Owner upload/run, 04/12/2026
+
+- Owner đã xác nhận Q21 Stop Session và không còn session chạy. Collection/resource
+  thật được append, không sửa hồ sơ UNCONFIRMED cũ. Helper R2 và builder `b46c9b9f`
+  tạo release actual; audit độc lập đủ6 binding checks PASS:
+  **READY_FOR_OWNER_DEVELOPMENT80_JOB2**, không phải GPU/model/scientific PASS.
+- [Bàn giao chính thức](research/CT1_DEVELOPMENT80_OWNER_HANDOFF_20261204.md)
+  có đường dẫn D, SHA notebook/two ZIP,6 Inputs và hướng dẫn tối đa3 bước.
+  Attempt `ct1-dev80-c01e51b461e0`,240 slots pending; không qualification lại.
+  Source/native25/scoring/cohort/prompt/revision/parser/policy19/metric giữ nguyên.
+- Owner trực tiếp upload/run. Chưa có agent upload/Run/GPU/inference/TEST.
+  Same-job VM gates fail-closed; technical uncapped trong quota,5400s/job,
+  scientific MAX4 không đổi và không subset. Chưa đo full80 VRAM/latency/utility.
+- Continuation mechanism đã audit; sau mỗi job cần actual journal/profile/
+  collection để bind/audit notebook tiếp theo, chỉ pending, không retry
+  consumed/uncertain/failure. Không phát hành continuation với parent giả định.
+
+## Hồ sơ trước xác nhận — Owner cấp Development80; activation chờ Stop Session Q21, 04/12/2026
 
 - Owner đã chấp nhận hậu kiểm Q21 và hai CPU PASS, cấp official240 slots A/D/F
   cùng pending-only continuation trên Kaggle; Owner trực tiếp upload/run.
