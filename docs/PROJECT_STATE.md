@@ -1,6 +1,24 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Sửa launcher v6, notebook v7 NO RUN, 05/12/2026
+## Hiện hành — Development80 v8 PARTIAL, OOM F005,235 pending, 05/12/2026
+
+- [Kết quả đã kiểm chứng kép](research/CT1_DEVELOPMENT80_VERSION8_RESULTS_20261205.md):
+  v8Kaggle COMPLETE nhưng worker CUDAOOM ở call005/F4765tokens;4/240RETURNED
+  parserSUCCESS,1consumedTECHNICAL_ERROR,0INVALID/uncertain,235pending(A78/D79/F78).
+  Không retry001..005. Firstpending006/D; chưa build/upload/run continuation.
+- Launcher/custody/closure/export PASS,82outputs943946bytes nguyên SHA; raw/token/
+  intent/failure/Q21prefix đầy đủ. Neon tính độc lập rồi so collector25/25 khớp.
+  Không GT/ảnh/WSL/runtime trial hoặc inference mới khi hậu kiểm/resume.
+- OOM là resource thực tế, không schemaF hay lỗiseal v6; còn23pendingF cùng4765
+  tokens và24D4215tokens chưa đo. **Chưa bàn giao continuation nguyên cấu hình**
+  trước xử lý VRAM; không suy Q21/CPU/load/RAM PASS thành full80GPUfit.
+- Một F returned vẫnunknown/rỗng và trùng ví dụ prompt; utility/copyingcause chưa
+  thiết lập. Costledger2jobs trongMAX4 nhưng panelcostUNVERIFIED vì1OOMcost chưa đo;
+  cancelledv2-v5usage/billingUNKNOWN, không first4subset/refund.
+- Owner xác nhận StopSession riêngv8; collection append đúng actualparentarchive/
+  profile, hồ sơUNCONFIRMED cũ giữ nguyên. Source/native/scoring/method không đổi.
+
+## Hồ sơ trước run v8 — Sửa launcher v6, notebook v7 NO RUN, 05/12/2026
 
 - [Bản sửa và hồ sơ](research/CT1_DEVELOPMENT80_LAUNCHER_FIX_20261205.md): v6ERROR
   do generatedchild dùng undefinedseal trước nativeentry; source `df8e0d9a`
