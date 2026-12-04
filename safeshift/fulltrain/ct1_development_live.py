@@ -156,10 +156,14 @@ def measured_jobs(root, profile):
 
 def reconstruct(root, profile):
     """Public immutable replay sees native records only after measured closure."""
-    from safeshift.fulltrain.ct1_successor_run import _row
+    from safeshift.fulltrain.ct1_successor_run import _row, _plan_contract
     from safeshift.evaluation.ct1_e2 import _jobs
     from safeshift.evaluation.ct1_successor import lock_panel
     root=Path(root);slots=journal_state(root,profile)
+    plan_raw=read_controller_record(root,'plan.json')
+    contract=_plan_contract(plan_raw)
+    if profile.get('successor_contract_version',1)!=contract.version:
+        raise ValueError('DEVELOPMENT_CONTRACT_VERSION_MISMATCH')
     rows=measured_jobs(root,profile);jobs=_jobs(rows)
     claims=root/'claims'
     if claims.exists():
@@ -173,9 +177,9 @@ def reconstruct(root, profile):
                     or value['attempt_id'] not in jobs or jobs[value['attempt_id']].phase=='qualification'
                     or (sample/'intent.json').exists() or not any(PENDING.fullmatch(p.name) for p in sample.iterdir())):
                 raise ValueError('DEVELOPMENT_ORPHAN_CLAIM_BINDING')
-    records=[r for s in slots if (r:=_row(root,s,jobs)) is not None]
+    records=[r for s in slots if (r:=_row(root,s,jobs,contract)) is not None]
     ledger=json_bytes(dict(plan_sha256=profile['plan_sha256'],jobs=rows,records=records))
-    panel=lock_panel(read_controller_record(root,'plan.json'),ledger,
+    panel=lock_panel(plan_raw,ledger,
         plan_sha256=profile['plan_sha256'],ledger_sha256=sha256(ledger),source_commit=profile['source_commit'])
     return panel,ledger
 
@@ -489,8 +493,10 @@ def _discover_config(profile,profile_path,mode,input_root='/kaggle/input',workin
     if scratch_root.is_relative_to(Path(working).absolute()) or Path(working).absolute().is_relative_to(scratch_root):
         raise ValueError('DEVELOPMENT_SCRATCH_OUTPUT_SEPARATION')
     scratch=Path(tempfile.mkdtemp(prefix=attempt+'-',dir=scratch_root));info=scratch.stat()
+    kind=profile.get('qualification_release_kind')
+    envelope_path=repo/'qualification-envelope.v6.json' if kind=='OWNER_UNCAPPED_V6' else repo/'qualification-envelope.v5.json' if kind=='OWNER_UNCAPPED_V5' else data/'offline-envelope.json'
     return dict(repo=str(repo),journal=str(journal),scratch=str(scratch),scratch_identity=[info.st_dev,info.st_ino],images=str(data/'images'),
-        envelope=str(repo/'qualification-envelope.v5.json' if profile.get('qualification_release_kind')=='OWNER_UNCAPPED_V5' else data/'offline-envelope.json'),runtime=str(runtime),software=str(software.parent),
+        envelope=str(envelope_path),runtime=str(runtime),software=str(software.parent),
         software_sha256=software_sha,checkpoint=str(checkpoint),lock=lock,drivers=['580.178.04'],
         mode=mode,attempt_id=attempt,profile=str(profile_path))
 

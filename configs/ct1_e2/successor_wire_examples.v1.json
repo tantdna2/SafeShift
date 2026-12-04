@@ -1,0 +1,1230 @@
+{
+  "examples": [
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [],
+          "relevance": "No independent industry context can be established.",
+          "selected": null,
+          "status": "unknown"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          }
+        ],
+        "observations": [],
+        "schema_version": 2
+      },
+      "id": "minimal_unknown",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          false
+        ],
+        "d": [
+          "unknown",
+          null,
+          [],
+          "No independent industry context can be established."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ]
+        ],
+        "o": [],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Synthetic independent scene context for oil_chemical",
+              "domain": "oil_chemical",
+              "entity": 1,
+              "region": "center",
+              "visibility": "clear"
+            }
+          ],
+          "relevance": "Synthetic context establishes oil_chemical as the relevant industry.",
+          "selected": "oil_chemical",
+          "status": "known"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          }
+        ],
+        "observations": [],
+        "schema_version": 2
+      },
+      "id": "known_oil_chemical",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          false
+        ],
+        "d": [
+          "known",
+          "oil_chemical",
+          [
+            [
+              "oil_chemical",
+              1,
+              "center",
+              "clear",
+              "Synthetic independent scene context for oil_chemical"
+            ]
+          ],
+          "Synthetic context establishes oil_chemical as the relevant industry."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ]
+        ],
+        "o": [],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Synthetic independent scene context for coal_conveyor",
+              "domain": "coal_conveyor",
+              "entity": 1,
+              "region": "center",
+              "visibility": "clear"
+            }
+          ],
+          "relevance": "Synthetic context establishes coal_conveyor as the relevant industry.",
+          "selected": "coal_conveyor",
+          "status": "known"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          }
+        ],
+        "observations": [],
+        "schema_version": 2
+      },
+      "id": "known_coal_conveyor",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          false
+        ],
+        "d": [
+          "known",
+          "coal_conveyor",
+          [
+            [
+              "coal_conveyor",
+              1,
+              "center",
+              "clear",
+              "Synthetic independent scene context for coal_conveyor"
+            ]
+          ],
+          "Synthetic context establishes coal_conveyor as the relevant industry."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ]
+        ],
+        "o": [],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Synthetic independent scene context for tunnel",
+              "domain": "tunnel",
+              "entity": 1,
+              "region": "center",
+              "visibility": "clear"
+            }
+          ],
+          "relevance": "Synthetic context establishes tunnel as the relevant industry.",
+          "selected": "tunnel",
+          "status": "known"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          }
+        ],
+        "observations": [],
+        "schema_version": 2
+      },
+      "id": "known_tunnel",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          false
+        ],
+        "d": [
+          "known",
+          "tunnel",
+          [
+            [
+              "tunnel",
+              1,
+              "center",
+              "clear",
+              "Synthetic independent scene context for tunnel"
+            ]
+          ],
+          "Synthetic context establishes tunnel as the relevant industry."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ]
+        ],
+        "o": [],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Synthetic independent scene context for power",
+              "domain": "power",
+              "entity": 1,
+              "region": "center",
+              "visibility": "clear"
+            }
+          ],
+          "relevance": "Synthetic context establishes power as the relevant industry.",
+          "selected": "power",
+          "status": "known"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          }
+        ],
+        "observations": [],
+        "schema_version": 2
+      },
+      "id": "known_power",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          false
+        ],
+        "d": [
+          "known",
+          "power",
+          [
+            [
+              "power",
+              1,
+              "center",
+              "clear",
+              "Synthetic independent scene context for power"
+            ]
+          ],
+          "Synthetic context establishes power as the relevant industry."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ]
+        ],
+        "o": [],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Synthetic independent scene context for metallurgy",
+              "domain": "metallurgy",
+              "entity": 1,
+              "region": "center",
+              "visibility": "clear"
+            }
+          ],
+          "relevance": "Synthetic context establishes metallurgy as the relevant industry.",
+          "selected": "metallurgy",
+          "status": "known"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          }
+        ],
+        "observations": [],
+        "schema_version": 2
+      },
+      "id": "known_metallurgy",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          false
+        ],
+        "d": [
+          "known",
+          "metallurgy",
+          [
+            [
+              "metallurgy",
+              1,
+              "center",
+              "clear",
+              "Synthetic independent scene context for metallurgy"
+            ]
+          ],
+          "Synthetic context establishes metallurgy as the relevant industry."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ]
+        ],
+        "o": [],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Synthetic competing context for power",
+              "domain": "power",
+              "entity": 1,
+              "region": "center",
+              "visibility": "clear"
+            },
+            {
+              "cue": "Synthetic competing context for metallurgy",
+              "domain": "metallurgy",
+              "entity": 1,
+              "region": "center",
+              "visibility": "clear"
+            }
+          ],
+          "relevance": "Two competing contexts cannot be resolved.",
+          "selected": null,
+          "status": "conflict"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          }
+        ],
+        "observations": [],
+        "schema_version": 2
+      },
+      "id": "domain_conflict",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          false
+        ],
+        "d": [
+          "conflict",
+          null,
+          [
+            [
+              "power",
+              1,
+              "center",
+              "clear",
+              "Synthetic competing context for power"
+            ],
+            [
+              "metallurgy",
+              1,
+              "center",
+              "clear",
+              "Synthetic competing context for metallurgy"
+            ]
+          ],
+          "Two competing contexts cannot be resolved."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ]
+        ],
+        "o": [],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": false,
+          "unassessed_people": false,
+          "unassessed_scene": false
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Belt conveyor rollers carrying dark coal",
+              "domain": "coal_conveyor",
+              "entity": 1,
+              "region": "middle_left",
+              "visibility": "clear"
+            }
+          ],
+          "relevance": "Conveyor belt gallery carrying coal establishes coal_conveyor context.",
+          "selected": "coal_conveyor",
+          "status": "known"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          },
+          {
+            "id": 2,
+            "kind": "person"
+          },
+          {
+            "id": 3,
+            "kind": "device"
+          },
+          {
+            "id": 4,
+            "kind": "object"
+          },
+          {
+            "id": 5,
+            "kind": "surface"
+          },
+          {
+            "id": 6,
+            "kind": "liquid"
+          }
+        ],
+        "observations": [
+          {
+            "cue": "Bare head without hard hat",
+            "id": 1,
+            "part": "head",
+            "predicate": "hard_hat_worn",
+            "region": "upper_center",
+            "relation_detail": null,
+            "state": "absent",
+            "subject": 2,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Bare left hand visible",
+            "id": 2,
+            "part": "left_hand",
+            "predicate": "gloves_worn",
+            "region": "center",
+            "relation_detail": null,
+            "state": "absent",
+            "subject": 2,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Right hand partly occluded",
+            "id": 3,
+            "part": "right_hand",
+            "predicate": "gloves_worn",
+            "region": "center",
+            "relation_detail": null,
+            "state": "unknown",
+            "subject": 2,
+            "target": null,
+            "visibility": "partial"
+          },
+          {
+            "cue": "Smartphone screen visible",
+            "id": 4,
+            "part": "object",
+            "predicate": "phone_identified",
+            "region": "center",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 3,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Finger touching phone screen",
+            "id": 5,
+            "part": "hand",
+            "predicate": "phone_interaction",
+            "region": "center",
+            "relation_detail": "finger_touching_screen",
+            "state": "present",
+            "subject": 2,
+            "target": 3,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Loose metal scrap on walkway",
+            "id": 6,
+            "part": "object",
+            "predicate": "foreign_placement",
+            "region": "lower_right",
+            "relation_detail": "discarded_on_walking_or_traffic_floor",
+            "state": "present",
+            "subject": 4,
+            "target": 5,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Dark sheen oil puddle",
+            "id": 7,
+            "part": "liquid",
+            "predicate": "liquid_is_oil",
+            "region": "lower_left",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 6,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Standing pooled liquid",
+            "id": 8,
+            "part": "liquid",
+            "predicate": "liquid_pooled",
+            "region": "lower_left",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 6,
+            "target": null,
+            "visibility": "clear"
+          }
+        ],
+        "schema_version": 2
+      },
+      "id": "multi_entity_relations_partial_unknown",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          false,
+          false,
+          false
+        ],
+        "d": [
+          "known",
+          "coal_conveyor",
+          [
+            [
+              "coal_conveyor",
+              1,
+              "middle_left",
+              "clear",
+              "Belt conveyor rollers carrying dark coal"
+            ]
+          ],
+          "Conveyor belt gallery carrying coal establishes coal_conveyor context."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ],
+          [
+            2,
+            "person"
+          ],
+          [
+            3,
+            "device"
+          ],
+          [
+            4,
+            "object"
+          ],
+          [
+            5,
+            "surface"
+          ],
+          [
+            6,
+            "liquid"
+          ]
+        ],
+        "o": [
+          [
+            1,
+            "hard_hat_worn",
+            2,
+            "head",
+            "clear",
+            "upper_center",
+            "absent",
+            null,
+            null,
+            "Bare head without hard hat"
+          ],
+          [
+            2,
+            "gloves_worn",
+            2,
+            "left_hand",
+            "clear",
+            "center",
+            "absent",
+            null,
+            null,
+            "Bare left hand visible"
+          ],
+          [
+            3,
+            "gloves_worn",
+            2,
+            "right_hand",
+            "partial",
+            "center",
+            "unknown",
+            null,
+            null,
+            "Right hand partly occluded"
+          ],
+          [
+            4,
+            "phone_identified",
+            3,
+            "object",
+            "clear",
+            "center",
+            "present",
+            null,
+            null,
+            "Smartphone screen visible"
+          ],
+          [
+            5,
+            "phone_interaction",
+            2,
+            "hand",
+            "clear",
+            "center",
+            "present",
+            3,
+            "finger_touching_screen",
+            "Finger touching phone screen"
+          ],
+          [
+            6,
+            "foreign_placement",
+            4,
+            "object",
+            "clear",
+            "lower_right",
+            "present",
+            5,
+            "discarded_on_walking_or_traffic_floor",
+            "Loose metal scrap on walkway"
+          ],
+          [
+            7,
+            "liquid_is_oil",
+            6,
+            "liquid",
+            "clear",
+            "lower_left",
+            "present",
+            null,
+            null,
+            "Dark sheen oil puddle"
+          ],
+          [
+            8,
+            "liquid_pooled",
+            6,
+            "liquid",
+            "clear",
+            "lower_left",
+            "present",
+            null,
+            null,
+            "Standing pooled liquid"
+          ]
+        ],
+        "v": 3
+      }
+    },
+    {
+      "canonical": {
+        "assessment": {
+          "overflow": true,
+          "unassessed_people": true,
+          "unassessed_scene": true
+        },
+        "domain": {
+          "cues": [
+            {
+              "cue": "Distillation tower",
+              "domain": "oil_chemical",
+              "entity": 1,
+              "region": "upper_center",
+              "visibility": "clear"
+            },
+            {
+              "cue": "High-voltage insulators",
+              "domain": "power",
+              "entity": 1,
+              "region": "middle_left",
+              "visibility": "clear"
+            },
+            {
+              "cue": "Molten ladle crane",
+              "domain": "metallurgy",
+              "entity": 1,
+              "region": "middle_right",
+              "visibility": "clear"
+            },
+            {
+              "cue": "Arched lining",
+              "domain": "tunnel",
+              "entity": 1,
+              "region": "upper_left",
+              "visibility": "partial"
+            },
+            {
+              "cue": "Belt roller frame",
+              "domain": "coal_conveyor",
+              "entity": 1,
+              "region": "lower_right",
+              "visibility": "partial"
+            }
+          ],
+          "relevance": "Competing visual structures across five industries cannot be resolved.",
+          "selected": null,
+          "status": "conflict"
+        },
+        "entities": [
+          {
+            "id": 1,
+            "kind": "scene"
+          },
+          {
+            "id": 2,
+            "kind": "person"
+          },
+          {
+            "id": 3,
+            "kind": "person"
+          },
+          {
+            "id": 4,
+            "kind": "device"
+          },
+          {
+            "id": 5,
+            "kind": "object"
+          },
+          {
+            "id": 6,
+            "kind": "object"
+          },
+          {
+            "id": 7,
+            "kind": "liquid"
+          },
+          {
+            "id": 8,
+            "kind": "cabinet"
+          },
+          {
+            "id": 9,
+            "kind": "vehicle"
+          },
+          {
+            "id": 10,
+            "kind": "lane"
+          },
+          {
+            "id": 11,
+            "kind": "surface"
+          },
+          {
+            "id": 12,
+            "kind": "smoke"
+          }
+        ],
+        "observations": [
+          {
+            "cue": "Bare head",
+            "id": 1,
+            "part": "head",
+            "predicate": "hard_hat_worn",
+            "region": "upper_left",
+            "relation_detail": null,
+            "state": "absent",
+            "subject": 2,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Bare left hand",
+            "id": 2,
+            "part": "left_hand",
+            "predicate": "gloves_worn",
+            "region": "middle_left",
+            "relation_detail": null,
+            "state": "absent",
+            "subject": 2,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Bare right hand",
+            "id": 3,
+            "part": "right_hand",
+            "predicate": "gloves_worn",
+            "region": "middle_left",
+            "relation_detail": null,
+            "state": "absent",
+            "subject": 2,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Unmasked face",
+            "id": 4,
+            "part": "face",
+            "predicate": "mask_worn",
+            "region": "upper_left",
+            "relation_detail": null,
+            "state": "absent",
+            "subject": 2,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Smartphone visible",
+            "id": 5,
+            "part": "object",
+            "predicate": "phone_identified",
+            "region": "center",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 4,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Touching screen",
+            "id": 6,
+            "part": "hand",
+            "predicate": "phone_interaction",
+            "region": "center",
+            "relation_detail": "finger_touching_screen",
+            "state": "present",
+            "subject": 3,
+            "target": 4,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Cigarette stick",
+            "id": 7,
+            "part": "object",
+            "predicate": "cigarette_identified",
+            "region": "upper_right",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 5,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Cigarette in mouth",
+            "id": 8,
+            "part": "mouth",
+            "predicate": "smoking_contact",
+            "region": "upper_right",
+            "relation_detail": "in_mouth",
+            "state": "present",
+            "subject": 3,
+            "target": 5,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Debris on floor",
+            "id": 9,
+            "part": "object",
+            "predicate": "foreign_placement",
+            "region": "lower_center",
+            "relation_detail": "discarded_on_walking_or_traffic_floor",
+            "state": "present",
+            "subject": 6,
+            "target": 11,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Pooled liquid",
+            "id": 10,
+            "part": "liquid",
+            "predicate": "liquid_pooled",
+            "region": "lower_left",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 7,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Open cabinet door",
+            "id": 11,
+            "part": "door",
+            "predicate": "cabinet_door_open",
+            "region": "middle_right",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 8,
+            "target": null,
+            "visibility": "clear"
+          },
+          {
+            "cue": "Dense gray smoke",
+            "id": 12,
+            "part": "scene",
+            "predicate": "smoke",
+            "region": "upper_center",
+            "relation_detail": null,
+            "state": "present",
+            "subject": 12,
+            "target": null,
+            "visibility": "clear"
+          }
+        ],
+        "schema_version": 2
+      },
+      "id": "max_12e_12o_5c_conflict_overflow",
+      "synthetic": true,
+      "wire": {
+        "a": [
+          true,
+          true,
+          true
+        ],
+        "d": [
+          "conflict",
+          null,
+          [
+            [
+              "oil_chemical",
+              1,
+              "upper_center",
+              "clear",
+              "Distillation tower"
+            ],
+            [
+              "power",
+              1,
+              "middle_left",
+              "clear",
+              "High-voltage insulators"
+            ],
+            [
+              "metallurgy",
+              1,
+              "middle_right",
+              "clear",
+              "Molten ladle crane"
+            ],
+            [
+              "tunnel",
+              1,
+              "upper_left",
+              "partial",
+              "Arched lining"
+            ],
+            [
+              "coal_conveyor",
+              1,
+              "lower_right",
+              "partial",
+              "Belt roller frame"
+            ]
+          ],
+          "Competing visual structures across five industries cannot be resolved."
+        ],
+        "e": [
+          [
+            1,
+            "scene"
+          ],
+          [
+            2,
+            "person"
+          ],
+          [
+            3,
+            "person"
+          ],
+          [
+            4,
+            "device"
+          ],
+          [
+            5,
+            "object"
+          ],
+          [
+            6,
+            "object"
+          ],
+          [
+            7,
+            "liquid"
+          ],
+          [
+            8,
+            "cabinet"
+          ],
+          [
+            9,
+            "vehicle"
+          ],
+          [
+            10,
+            "lane"
+          ],
+          [
+            11,
+            "surface"
+          ],
+          [
+            12,
+            "smoke"
+          ]
+        ],
+        "o": [
+          [
+            1,
+            "hard_hat_worn",
+            2,
+            "head",
+            "clear",
+            "upper_left",
+            "absent",
+            null,
+            null,
+            "Bare head"
+          ],
+          [
+            2,
+            "gloves_worn",
+            2,
+            "left_hand",
+            "clear",
+            "middle_left",
+            "absent",
+            null,
+            null,
+            "Bare left hand"
+          ],
+          [
+            3,
+            "gloves_worn",
+            2,
+            "right_hand",
+            "clear",
+            "middle_left",
+            "absent",
+            null,
+            null,
+            "Bare right hand"
+          ],
+          [
+            4,
+            "mask_worn",
+            2,
+            "face",
+            "clear",
+            "upper_left",
+            "absent",
+            null,
+            null,
+            "Unmasked face"
+          ],
+          [
+            5,
+            "phone_identified",
+            4,
+            "object",
+            "clear",
+            "center",
+            "present",
+            null,
+            null,
+            "Smartphone visible"
+          ],
+          [
+            6,
+            "phone_interaction",
+            3,
+            "hand",
+            "clear",
+            "center",
+            "present",
+            4,
+            "finger_touching_screen",
+            "Touching screen"
+          ],
+          [
+            7,
+            "cigarette_identified",
+            5,
+            "object",
+            "clear",
+            "upper_right",
+            "present",
+            null,
+            null,
+            "Cigarette stick"
+          ],
+          [
+            8,
+            "smoking_contact",
+            3,
+            "mouth",
+            "clear",
+            "upper_right",
+            "present",
+            5,
+            "in_mouth",
+            "Cigarette in mouth"
+          ],
+          [
+            9,
+            "foreign_placement",
+            6,
+            "object",
+            "clear",
+            "lower_center",
+            "present",
+            11,
+            "discarded_on_walking_or_traffic_floor",
+            "Debris on floor"
+          ],
+          [
+            10,
+            "liquid_pooled",
+            7,
+            "liquid",
+            "clear",
+            "lower_left",
+            "present",
+            null,
+            null,
+            "Pooled liquid"
+          ],
+          [
+            11,
+            "cabinet_door_open",
+            8,
+            "door",
+            "clear",
+            "middle_right",
+            "present",
+            null,
+            null,
+            "Open cabinet door"
+          ],
+          [
+            12,
+            "smoke",
+            12,
+            "scene",
+            "clear",
+            "upper_center",
+            "present",
+            null,
+            null,
+            "Dense gray smoke"
+          ]
+        ],
+        "v": 3
+      }
+    }
+  ],
+  "notice": "SYNTHETIC REPRESENTABILITY EXAMPLES ONLY; NOT MODEL OUTPUTS OR VISUAL TRUTH",
+  "schema": "safeshift.ct1.successor-wire-examples.v1"
+}

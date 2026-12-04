@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "safeshift.ct1.successor-facts-wire.v3",
+  "title": "CT1 Successor Facts Compact Wire Encoding v3",
+  "description": "Versioned compact positional JSON wire encoding with exact deterministic 1-to-1 inverse mapping to canonical successor_facts.schema.v2.json (schema_version=2). No silent defaults, aliases, or missing-field repair.",
+  "type": "object",
+  "properties": {
+    "v": {
+      "const": 3,
+      "description": "Wire encoding version 3; maps bijectively to canonical schema_version=2."
+    },
+    "e": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "Entity tuples [id, kind] mapping 1-to-1 to canonical entities[{id, kind}].",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          {
+            "enum": [
+              "scene",
+              "person",
+              "fire",
+              "smoke",
+              "liquid",
+              "device",
+              "object",
+              "vehicle",
+              "lane",
+              "cabinet",
+              "surface"
+            ]
+          }
+        ],
+        "items": false
+      }
+    },
+    "o": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "Observation tuples [id, predicate, subject, part, visibility, region, state, target, relation_detail, cue] mapping 1-to-1 to canonical observations.",
+      "items": {
+        "type": "array",
+        "minItems": 10,
+        "maxItems": 10,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          {
+            "enum": [
+              "bicycle_identified",
+              "bottle",
+              "bottle_is_plastic",
+              "cabinet_door_open",
+              "cigarette_identified",
+              "fast_lane_signed",
+              "foam",
+              "foreign_placement",
+              "gloves_worn",
+              "hard_hat_worn",
+              "liquid_is_oil",
+              "liquid_is_water",
+              "liquid_leaking",
+              "liquid_pooled",
+              "mask_worn",
+              "metal_present",
+              "object_is_loose",
+              "open_flame",
+              "paper",
+              "person_collapsed",
+              "phone_identified",
+              "phone_interaction",
+              "plastic_bag",
+              "smoke",
+              "smoking_contact",
+              "structure_member",
+              "vehicle_in_lane",
+              "wood_present"
+            ]
+          },
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          {
+            "enum": [
+              "scene",
+              "body",
+              "head",
+              "face",
+              "left_hand",
+              "right_hand",
+              "hand",
+              "mouth",
+              "liquid",
+              "object",
+              "vehicle",
+              "lane",
+              "door"
+            ]
+          },
+          {
+            "enum": [
+              "clear",
+              "partial",
+              "unverifiable"
+            ]
+          },
+          {
+            "enum": [
+              "upper_left",
+              "upper_center",
+              "upper_right",
+              "middle_left",
+              "center",
+              "middle_right",
+              "lower_left",
+              "lower_center",
+              "lower_right",
+              "unknown"
+            ]
+          },
+          {
+            "enum": [
+              "present",
+              "absent",
+              "unknown"
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "enum": [
+              null,
+              "finger_touching_screen",
+              "held_to_ear",
+              "in_mouth",
+              "touching_lips",
+              "discarded_on_walking_or_traffic_floor",
+              "on_conveyor_material_path"
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          }
+        ],
+        "items": false
+      }
+    },
+    "d": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "Domain tuple [status, selected, cues, relevance] mapping 1-to-1 to canonical domain.",
+      "prefixItems": [
+        {
+          "enum": [
+            "known",
+            "unknown",
+            "conflict"
+          ]
+        },
+        {
+          "enum": [
+            "oil_chemical",
+            "coal_conveyor",
+            "tunnel",
+            "power",
+            "metallurgy",
+            null
+          ]
+        },
+        {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "prefixItems": [
+              {
+                "enum": [
+                  "oil_chemical",
+                  "coal_conveyor",
+                  "tunnel",
+                  "power",
+                  "metallurgy"
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              {
+                "enum": [
+                  "upper_left",
+                  "upper_center",
+                  "upper_right",
+                  "middle_left",
+                  "center",
+                  "middle_right",
+                  "lower_left",
+                  "lower_center",
+                  "lower_right"
+                ]
+              },
+              {
+                "enum": [
+                  "clear",
+                  "partial",
+                  "unverifiable"
+                ]
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "\\S"
+              }
+            ],
+            "items": false
+          }
+        },
+        {
+          "type": "string",
+          "maxLength": 320
+        }
+      ],
+      "items": false
+    },
+    "a": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "Assessment tuple [unassessed_people, unassessed_scene, overflow] mapping 1-to-1 to canonical assessment.",
+      "prefixItems": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "boolean"
+        }
+      ],
+      "items": false
+    }
+  },
+  "required": [
+    "v",
+    "e",
+    "o",
+    "d",
+    "a"
+  ],
+  "additionalProperties": false,
+  "$comment": "Strict stdlib decoder enforces exact root keys, exact tuple arity, strict Python types (no bool-as-int or int-as-bool), 8192 UTF-8 byte bound on both raw wire and mapped canonical JSON, and full canonical successor_facts.schema.v2.json + cross-reference/duplicate/kind/part/target/conflict validation."
+}

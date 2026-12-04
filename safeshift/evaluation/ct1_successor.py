@@ -11,7 +11,7 @@ import unicodedata
 from safeshift.data.saved_reports import checked, json_bytes, sha256
 from safeshift.evaluation import ct1_e2 as v1
 from safeshift.evaluation.ct1_successor_contract import (
-    ARMS, DEVELOPMENT_N, FACTS_PARSER, ROOT, checked_contract,
+    ARMS, DEVELOPMENT_N, FACTS_PARSER, ROOT, WIRE_V3_PARSER, checked_contract,
 )
 from safeshift.fulltrain.qwen_semantics import fields, parse_classification, strict_json
 
@@ -114,7 +114,11 @@ def _parse(raw, contract):
     try:
         if type(raw) is not bytes or len(raw) > 8192:
             raise ValueError("FACTS_BYTE_LIMIT")
-        p = strict_json(raw.decode("utf-8"))
+        if contract.facts_parser == WIRE_V3_PARSER:
+            from safeshift.evaluation.ct1_successor_wire import decode_facts_wire_v3
+            p = decode_facts_wire_v3(raw)
+        else:
+            p = strict_json(raw.decode("utf-8"))
         _schema(p, json.loads(contract.schema))
         entities = {e["id"]: e["kind"] for e in p["entities"]}
         if len(entities) != len(p["entities"]):
@@ -145,8 +149,8 @@ def _parse(raw, contract):
         return FactsParse("INVALID", error=str(error))
 
 
-def parse_facts(raw):
-    return _parse(raw, checked_contract())
+def parse_facts(raw, *, version=1):
+    return _parse(raw, checked_contract(version=version))
 
 
 def _normalize(text):
@@ -232,8 +236,8 @@ def _evaluate(raw, contract):
                       trace=tuple(trace), facts=parsed.facts)
 
 
-def evaluate_facts(raw, contract=None):
-    return _evaluate(raw, checked_contract(contract))
+def evaluate_facts(raw, contract=None, *, version=1):
+    return _evaluate(raw, checked_contract(contract, version=version))
 
 
 @dataclass(frozen=True)
@@ -274,7 +278,7 @@ def _plan_slots(plan, plan_sha, contract):
         for arm in row["order"]:
             slots.append(v1.SlotIdentity(row["case_id"], arm, len(slots)+1, row["image_sha256"], plan_sha,
                 plan["source_commit"], plan["runtime_sha256"], plan["series_id"], runtime["model_id"], runtime["revision"],
-                runtime["prompt_sha256"][arm], FACTS_PARSER if arm == "F" else runtime["classification_parser"],
+                runtime["prompt_sha256"][arm], contract.facts_parser if arm == "F" else runtime["classification_parser"],
                 runtime["facts_schema_sha256"], runtime["policy_sha256"]))
     return tuple(slots)
 
@@ -313,7 +317,7 @@ def lock_panel(plan_raw, ledger_raw, *, plan_sha256, ledger_sha256, source_commi
     plan = strict_json(checked(plan_raw, plan_sha256).decode("utf-8"))
     version = plan.pop('successor_contract_version', 1)
     contract = checked_contract(version=version)
-    if version==2 and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
+    if version in (2, 3) and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
         raise ValueError('SUCCESSOR_FORMAT_RUNTIME_HASH')
     slots = _plan_slots(plan, plan_sha256, contract)
     if plan["source_commit"] != source_commit:raise ValueError("SUCCESSOR_SOURCE_LOCK")

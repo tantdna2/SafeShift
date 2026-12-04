@@ -77,7 +77,7 @@ class FormatRepair(unittest.TestCase):
         self.assertEqual(value['records'][-1]['model_calls'],3)
         p={'qualification_release_kind':r['kind'],'qualification_release_sha256':None}
         with self.assertRaisesRegex(PermissionError,'NO_VERIFIED_RELEASE_PIN'):q.authority(p,b'',b'{}',h,b'{}')
-        with self.assertRaises(PermissionError):q.route({'qualification_release_kind':'OWNER_UNCAPPED_V6'})
+        with self.assertRaises(PermissionError):q.route({'qualification_release_kind':'OWNER_UNCAPPED_V7'})
         value['records'].pop()
         with self.assertRaises(PermissionError):q.history(json_bytes(value),version=5)
 

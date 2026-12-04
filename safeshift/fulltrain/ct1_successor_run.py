@@ -66,14 +66,22 @@ def require_native_release():
     raise PermissionError("SUCCESSOR_NOT_GRANTED_NATIVE_NOT_RUN")
 
 
+def _plan_contract(plan_raw):
+    plan = strict_json(plan_raw.decode("utf-8") if type(plan_raw) is bytes else plan_raw)
+    version = plan.get('successor_contract_version', 1)
+    if version not in (1, 2, 3) or type(version) is not int:
+        raise ValueError('SUCCESSOR_CONTRACT_VERSION')
+    return checked_contract(version=version)
+
+
 def admit(plan_raw, *, plan_sha256, source_commit):
     plan = strict_json(checked(plan_raw, plan_sha256).decode("utf-8"))
     if plan["source_commit"] != source_commit:raise ValueError("SUCCESSOR_SOURCE_LOCK")
     version = plan.pop('successor_contract_version', 1)
-    if version != 1 and version != 2 or type(version) is not int:
+    if version not in (1, 2, 3) or type(version) is not int:
         raise ValueError('SUCCESSOR_CONTRACT_VERSION')
     contract=checked_contract(version=version)
-    if version==2 and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
+    if version in (2, 3) and plan['runtime_sha256']!=sha256(json_bytes(contract.runtime())):
         raise ValueError('SUCCESSOR_FORMAT_RUNTIME_HASH')
     return _plan_slots(plan, plan_sha256, contract)
 
@@ -84,10 +92,11 @@ def schedule(plan_raw, *, plan_sha256, source_commit):
 
 def initialize(root, plan_raw, *, plan_sha256, source_commit):
     slots = admit(plan_raw, plan_sha256=plan_sha256, source_commit=source_commit)
+    contract = _plan_contract(plan_raw)
     root = Path(root);safe(root.parent, root.name);root.mkdir(parents=False, exist_ok=False)
     write_bytes(root / "plan.json", plan_raw)
     publish_slot(root / "binding.json", {"schema": "ct1-successor-80-adf-v1", "source_commit": source_commit,
-                 "plan_sha256": plan_sha256, "implementation_sha256": checked_contract().implementation_sha256,
+                 "plan_sha256": plan_sha256, "implementation_sha256": contract.implementation_sha256,
                  "route": "SYNTHETIC_CPU_REHEARSAL", "native": "NOT_GRANTED"})
     for slot in slots:(root / "calls" / f"{slot.ordinal:03}").mkdir(parents=True)
 
@@ -96,12 +105,16 @@ def _binding(root):
     value = strict_json(read_controller_record(root, "binding.json"))
     _validate_binding(value)
     plan = read_sealed(safe(root, "plan.json"), value["plan_sha256"], 65536)
+    contract = _plan_contract(plan)
+    if value["implementation_sha256"] != contract.implementation_sha256:
+        raise ValueError("SUCCESSOR_JOURNAL_BINDING")
     return value, plan, admit(plan, plan_sha256=value["plan_sha256"], source_commit=value["source_commit"])
 
 
 def _validate_binding(value):
     fields(value, {"schema", "source_commit", "plan_sha256", "implementation_sha256", "route", "native"})
-    if (value["schema"] != "ct1-successor-80-adf-v1" or value["implementation_sha256"] != checked_contract().implementation_sha256
+    allowed = {checked_contract(version=v).implementation_sha256 for v in (1, 2, 3)}
+    if (value["schema"] != "ct1-successor-80-adf-v1" or value["implementation_sha256"] not in allowed
             or value["route"] != "SYNTHETIC_CPU_REHEARSAL" or value["native"] != "NOT_GRANTED"):
         raise ValueError("SUCCESSOR_JOURNAL_BINDING")
     if (type(value['plan_sha256']) is not str or not HEX.fullmatch(value['plan_sha256'])
@@ -216,7 +229,8 @@ def _tokens(tokens):
         raise ValueError("SUCCESSOR_TOKEN_CUSTODY")
 
 
-def _row(root, slot, jobs):
+def _row(root, slot, jobs, contract=None):
+    contract = checked_contract() if contract is None else contract
     sample = safe(root, f"calls/{slot.ordinal:03}")
     for member in sample.iterdir():
         read_slot_record(sample,member.name)  # Includes forensic partials; never follow aliases/directories.
@@ -237,7 +251,7 @@ def _row(root, slot, jobs):
             attempt=bound['attempt_id']
         row=dict(identity=asdict(slot),attempt_id=attempt,acquisition='TECHNICAL_ERROR',intent=True,consumed=True,
                  raw_text=None,raw_sha256=None,error='UNCERTAIN_ORPHAN_PENDING_NO_RETRY',cost=None)
-        _replay_slot(slot,row,jobs,checked_contract())
+        _replay_slot(slot,row,jobs,contract)
         return row
     intent = strict_json(read_controller_record(sample, "intent.json"))
     fields(intent, {"identity", "attempt_id", "detail"})
@@ -261,7 +275,7 @@ def _row(root, slot, jobs):
     if "failure.json" in names:
         failure = strict_json(read_controller_record(sample, "failure.json"))
         if failure.get("automatic_retry") is not False:raise ValueError("SUCCESSOR_RETRY_FORBIDDEN")
-    stage, _ = _replay_slot(slot, row, jobs, checked_contract())
+    stage, _ = _replay_slot(slot, row, jobs, contract)
     if "result.json" in names:
         result = strict_json(read_controller_record(sample, "result.json"))
         if result != {"status": stage.status, "raw_sha256": stage.raw_sha256}:
@@ -271,18 +285,20 @@ def _row(root, slot, jobs):
 
 def reconstruct(root):
     root = Path(root);binding, plan, slots = _binding(root)
+    contract = _plan_contract(plan)
     rows = _job_rows(root);jobs = _jobs(rows)
     expected = {f"{s.ordinal:03}" for s in slots}
     if {p.name for p in safe(root, 'calls').iterdir()} != expected:raise ValueError("SUCCESSOR_240_SLOT_DIRECTORIES")
-    records = [r for s in slots if (r := _row(root,s,jobs)) is not None]
+    records = [r for s in slots if (r := _row(root,s,jobs,contract)) is not None]
     ledger = json_bytes({"plan_sha256": binding["plan_sha256"], "jobs": rows, "records": records})
     return lock_panel(plan, ledger, plan_sha256=binding["plan_sha256"], ledger_sha256=sha256(ledger), source_commit=binding["source_commit"])
 
 
 def slot_state(root, ordinal):
     if type(ordinal) is not int or not 1<=ordinal<=240:raise ValueError('SUCCESSOR_SLOT_ORDINAL')
-    root=Path(root);slot=_binding(root)[2][ordinal-1]
-    return _replay_slot(slot,_row(root,slot,_jobs(_job_rows(root))),_jobs(_job_rows(root)),checked_contract())[0]
+    root=Path(root);_, plan, slots = _binding(root);slot=slots[ordinal-1]
+    contract=_plan_contract(plan)
+    return _replay_slot(slot,_row(root,slot,_jobs(_job_rows(root)),contract),_jobs(_job_rows(root)),contract)[0]
 
 
 def rehearse(root, synthetic_call, *, attempt_id, jobs, deadline):
@@ -316,12 +332,12 @@ def _drive(root, call, *, attempt_id, jobs, deadline, after_slot=None):
 
 
 def _drive_slots(root, call, *, attempt_id, jobs, deadline, after_slot=None):
-    root = Path(root);_, _, slots = _binding(root);jobmap=_jobs(jobs)
+    root = Path(root);_, plan, slots = _binding(root);contract=_plan_contract(plan);jobmap=_jobs(jobs)
     if attempt_id not in jobmap or jobmap[attempt_id].phase == "qualification":raise ValueError("SUCCESSOR_ATTEMPT")
     for slot in slots:
         sample=safe(root,f'calls/{slot.ordinal:03}')
         if list(sample.iterdir()):
-            _row(root,slot,jobmap)  # Validate consumed state; never call again.
+            _row(root,slot,jobmap,contract)  # Validate consumed state; never call again.
             continue
         if time.monotonic() >= deadline:break
         def begin(detail):
@@ -337,8 +353,8 @@ def _drive_slots(root, call, *, attempt_id, jobs, deadline, after_slot=None):
             fields(raw,{'raw_text','cost'})
             payload=raw['raw_text'].encode('utf-8')
             publish_slot(sample/'raw.json',dict(raw_text=raw['raw_text'],raw_sha256=sha256(payload),tokens_sha256=sha256(read_slot_record(sample,'tokens.json')),cost=raw['cost']))
-            row=_row(root,slot,jobmap)
-            stage,_=_replay_slot(slot,row,jobmap,checked_contract())
+            row=_row(root,slot,jobmap,contract)
+            stage,_=_replay_slot(slot,row,jobmap,contract)
             publish_slot(sample/'result.json',{'status':stage.status,'raw_sha256':stage.raw_sha256})
         except Exception as error:
             # Before-intent failure is also fenced, not silently reattempted.
