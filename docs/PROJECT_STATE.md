@@ -1,6 +1,30 @@
 # SafeShift — PROJECT STATE
 
-## CT1 successor · SPEC R3 PASS, ứng viên CPU, 02/12/2026
+## Hiện hành — Q21 hậu kiểm và Development80 CPU preparation, 04/12/2026
+
+- [Báo cáo tổng hợp](research/CT1_Q21_POSTCHECK_AND_DEVELOPMENT80_READINESS_20261204.md):
+  Owner chấp nhận Q21 TECHNICAL_QUALIFICATION_PASS; audit ảnh mù đúng một ảnh
+  không xác minh hazard/rule HIT bị F bỏ sót. Unknown/observation rỗng hợp lệ;
+  trùng121 byte ví dụ prompt là quan sát, chưa chứng minh nguyên nhân sao chép.
+  Utility trên80 ảnh chưa đo, không tự đổi phương pháp hay yêu cầu qualification lại.
+- Scoring `01b30e5d` đạt CPU_SCORING_BINDING_PASS sau sửa/audit F1..F5:
+  contract1..5, public scoring/cost/replay80/240 và tamper thật trên đĩa;
+  freeze, metric và công thức cũ giữ nguyên. Không gọi full-suite PASS;
+  lỗi lịch sử DECISIONS freeze_v2 và giới hạn kiểm thử được giữ trong báo cáo.
+- Source chuẩn bị `b46c9b9f`, notebook HEAD `8e2689ef` đạt
+  CPU_DEVELOPMENT_PREPARATION_PASS; PREP-01..05 và bounded export đã audit lại.
+  Ba notebook Q21_v3/capsule341 file là TECHNICAL_PREPARED_NOT_RUN / NOT_GRANTED,
+  bốn authority pin null. Native25 từ `13455744` và Scoring R2 giữ nguyên byte.
+- **Development80 live BLOCKED / NOT_GRANTED**: chờ collection/StopSession Q21,
+  quyền live đúng phạm vi và resource admission, exact-source activation/binding,
+  rồi hai Input nhỏ mới theo quyền upload. Chưa upload, chạy GPU/inference/Kaggle
+  hay mở TEST. Cohort80/240 NOT_ATTEMPTED, policy19, Qempty BLOCKED_SPEC giữ nguyên.
+- Technical job count theo Owner là uncapped; job5400s và scientific MAX_JOBS4
+  giữ nguyên. Chuỗi >4 giữ raw nhưng không admissible với frozen scorer, không subset.
+  N=1 F37 không chứng minh budget/VRAM full80; không suy CPU PASS thành GPU fit.
+- Các mục02/12 và trước bên dưới là hồ sơ lịch sử, không thay trạng thái hiện hành.
+
+## Lịch sử — CT1 successor · SPEC R3 PASS, ứng viên CPU, 02/12/2026
 
 - Owner đã chốt D01 B, cabinet literal, D02–D05 A; Neon audit R3 đúng5 hash
   xác nhận SCIENTIFIC_SPEC_PASS_FOR_CPU_IMPLEMENTATION, thay trạng thái chờ
