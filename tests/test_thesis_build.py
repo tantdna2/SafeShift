@@ -123,6 +123,7 @@ class TestGuardedMiKTeXRunner(unittest.TestCase):
         self.assertEqual(re.findall(r"SYN-CASE-(\d{3})", fixture), [f"{i:03}" for i in range(1, 47)])
         self.assertIn(r"\endhead", fixture)
         self.assertIn(r"\endfoot", fixture)
+        self.assertIn(r"\usepackage[chapter]{algorithm}", fixture)
 
     def test_staging_rejects_tampered_upstream_before_launch(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -10,7 +10,8 @@
 \input{style}
 \ThesisSetup{title={Kiểm thử tổng hợp},author={Fixture},degree={Kiểm thử},keywords={synthetic}}
 \setmonofont{Consolas}
-\usepackage{multicol,pgfplots,algorithm,algpseudocode}
+\usepackage{multicol,pgfplots,algpseudocode}
+\usepackage[chapter]{algorithm}
 \pgfplotsset{compat=1.18}
 \floatname{algorithm}{Thuật toán}
 \renewcommand{\algorithmicrequire}{\textbf{Đầu vào:}}
@@ -31,7 +32,7 @@
     Cảnh báo: Tệp này chỉ dùng để kiểm chứng kỹ thuật biên dịch XeLaTeX, phông chữ tiếng Việt,
     công thức toán, bố cục nhiều cột (\texttt{multicol}), bảng nhiều trang (\texttt{longtable}),
     hình vector có chú thích, mã giả \texttt{algorithmicx}, mục lục, danh mục bảng/hình,
-    tham chiếu chéo và thư mục tham khảo BibTeX bằng các gói có sẵn trong bản MiKTeX cục bộ.
+    tham chiếu chéo và thư mục tham khảo BibTeX bằng MiKTeX cục bộ cùng overlay năm tệp đã ghim trên ổ D.
     Đạt kiểm thử này \textbf{không} đồng nghĩa đạt mẫu định dạng chính thức của nhà trường.
   }}\par
   \vspace{1.8cm}
