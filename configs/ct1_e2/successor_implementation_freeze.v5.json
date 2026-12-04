@@ -12,7 +12,7 @@
     "configs/ct1_e2/successor_facts_prompt.v3.txt": "ef76d3db7298fd511e94a7a9c6fb9fc1b03ecae697fa4af66d574d7ec0a44697",
     "configs/ct1_e2/successor_facts_prompt.v4.txt": "3bfd8a49c35ff099263351aee015286e13f452e0c171e62ca3353dcc2b276b0b",
     "configs/ct1_e2/successor_facts_prompt.v5.txt": "99ef15e3b1881ff984a447f79d648835f309b5271455b7f495ad96553f2e0a0f",
-    "configs/ct1_e2/successor_facts_prompt.v6.txt": "0bf60d05acb0452f4911c206234a751e4e29c0876f664e42f4bf597942790596",
+    "configs/ct1_e2/successor_facts_prompt.v6.txt": "6ef6233b132492cdca5e8c871dca24944d91262afa21e86247fd9ebf0649f60c",
     "configs/ct1_e2/successor_facts_wire.schema.v3.json": "fe21f9d8d7261a1e8d65c2cc25f2a9823443812afb546541561a04b677c9cbed",
     "configs/ct1_e2/successor_facts_wire.schema.v4.json": "ab424d42b3b54a9619b5b6f8d8d1e731a0031885dbb72766e95457359616d067",
     "configs/ct1_e2/successor_facts_wire.schema.v5.json": "eadc1f161b6b6d5ce6f3c5863aa09683b68dd53f15fef23f53ed01fecdcf31ac",
@@ -44,7 +44,7 @@
     },
     "F": {
       "path": "configs/ct1_e2/successor_facts_prompt.v6.txt",
-      "sha256": "0bf60d05acb0452f4911c206234a751e4e29c0876f664e42f4bf597942790596"
+      "sha256": "6ef6233b132492cdca5e8c871dca24944d91262afa21e86247fd9ebf0649f60c"
     }
   },
   "release": "NOT_GRANTED",

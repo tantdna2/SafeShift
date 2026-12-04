@@ -314,6 +314,150 @@ class WireV5ExactLosslessCodecAndSemantics(unittest.TestCase):
                 self.assertNotIn(forbidden, line)
             statuses.append(json.loads(parsed.facts)["domain"]["status"])
         self.assertEqual(statuses, ["unknown", "known", "conflict"])
+        # Prompt guard (B1 regression): excessive four-field coarse dedup restriction must be absent,
+        # while existing canonical full-tuple-excluding-id duplicate semantics remains stated.
+        self.assertNotIn("duplicate (entity,predicate,part,state)", prompt_text)
+        self.assertIn("No duplicate tuples (excl. id).", prompt_text)
+
+    def test_b1_multi_target_and_distinct_detail_region_preservation_witnesses(self):
+        """Regression for B1 audit witness: distinct targets, regions, relation_details, and cues
+        must remain expressible under canonical v2 and public contract5 without coarse four-field pruning.
+        Note: verifies representability and evaluator parity only, not live model compliance.
+        """
+        c1 = checked_contract(version=1)
+        c5 = checked_contract(version=5)
+
+        # 1. Auditor's two-device witness: person 8 interacts with device 1 (unidentified) and device 3 (phone_identified).
+        complete_canonical = {
+            "schema_version": 2,
+            "entities": [
+                {"id": 3, "kind": "device"},
+                {"id": 5, "kind": "liquid"},
+                {"id": 9, "kind": "scene"},
+                {"id": 8, "kind": "person"},
+                {"id": 1, "kind": "device"},
+            ],
+            "observations": [
+                {
+                    "id": 6, "predicate": "phone_interaction", "subject": 8, "part": "hand",
+                    "visibility": "clear", "region": "center", "state": "present",
+                    "target": 1, "relation_detail": "held_to_ear", "cue": "Device at left ear",
+                },
+                {
+                    "id": 7, "predicate": "phone_interaction", "subject": 8, "part": "hand",
+                    "visibility": "clear", "region": "middle_right", "state": "present",
+                    "target": 3, "relation_detail": "finger_touching_screen", "cue": "Finger on other device",
+                },
+                {
+                    "id": 8, "predicate": "phone_identified", "subject": 3, "part": "object",
+                    "visibility": "clear", "region": "middle_right", "state": "present",
+                    "target": None, "relation_detail": None, "cue": "Visible second phone screen",
+                },
+            ],
+            "domain": {
+                "status": "known",
+                "selected": "power",
+                "cues": [
+                    {"domain": "power", "entity": 9, "region": "upper_right", "visibility": "clear", "cue": "Switchgear and busbars"},
+                ],
+                "relevance": "Rows of switchgear cabinets.",
+            },
+            "assessment": {"unassessed_people": False, "unassessed_scene": False, "overflow": False},
+        }
+        w5_complete = encode_facts_wire_v5(complete_canonical)
+        raw_c_complete = wire_bytes(complete_canonical)
+        raw_w5_complete = wire_bytes(w5_complete)
+        self.assertEqual(decode_facts_wire_v5(raw_w5_complete), complete_canonical)
+
+        p1_full = successor.parse_facts(raw_c_complete, version=1)
+        p5_full = successor.parse_facts(raw_w5_complete, version=5)
+        self.assertEqual(p1_full.status, "SUCCESS", p1_full.error)
+        self.assertEqual(p5_full.status, "SUCCESS", p5_full.error)
+        self.assertEqual(p5_full.facts, p1_full.facts)
+
+        e1_full = successor.evaluate_facts(raw_c_complete, c1, version=1)
+        e5_full = successor.evaluate_facts(raw_w5_complete, c5, version=5)
+        self.assertEqual(e5_full.hits, ("Level02",))
+        self.assertEqual([t.rule_id for t in e5_full.trace if t.status == "HIT"], ["MOBILE_PHONE_USE"])
+        self.assertEqual((e5_full.status, e5_full.hits, e5_full.trace), (e1_full.status, e1_full.hits, e1_full.trace))
+
+        # Documented effect if second interaction were dropped under coarse dedup (kept strictly as witness, not desired policy).
+        reduced_canonical = deepcopy(complete_canonical)
+        reduced_canonical["observations"].pop(1)
+        raw_c_reduced = wire_bytes(reduced_canonical)
+        raw_w5_reduced = wire_bytes(encode_facts_wire_v5(reduced_canonical))
+        self.assertEqual(successor.parse_facts(raw_c_reduced, version=1).status, "SUCCESS")
+        self.assertEqual(successor.parse_facts(raw_w5_reduced, version=5).status, "SUCCESS")
+        e1_red = successor.evaluate_facts(raw_c_reduced, c1, version=1)
+        e5_red = successor.evaluate_facts(raw_w5_reduced, c5, version=5)
+        self.assertEqual(e5_red.hits, ())
+        self.assertEqual([t.rule_id for t in e5_red.trace if t.status == "HIT"], [])
+        self.assertEqual((e5_red.status, e5_red.hits, e5_red.trace), (e1_red.status, e1_red.hits, e1_red.trace))
+
+        # 2. Distinct relation_detail + cue on same (subject, predicate, part, state, target, region)
+        # AND distinct targets/regions/relation_details for same subject/predicate/part/state both remain valid.
+        detail_and_region_canonical = {
+            "schema_version": 2,
+            "entities": [
+                {"id": 1, "kind": "scene"},
+                {"id": 2, "kind": "person"},
+                {"id": 3, "kind": "device"},
+                {"id": 4, "kind": "object"},
+                {"id": 5, "kind": "surface"},
+                {"id": 6, "kind": "surface"},
+            ],
+            "observations": [
+                {
+                    "id": 1, "predicate": "phone_identified", "subject": 3, "part": "object",
+                    "visibility": "clear", "region": "center", "state": "present",
+                    "target": None, "relation_detail": None, "cue": "Lit smartphone screen",
+                },
+                {
+                    "id": 2, "predicate": "phone_interaction", "subject": 2, "part": "hand",
+                    "visibility": "clear", "region": "center", "state": "present",
+                    "target": 3, "relation_detail": "held_to_ear", "cue": "Phone held against ear",
+                },
+                {
+                    "id": 3, "predicate": "phone_interaction", "subject": 2, "part": "hand",
+                    "visibility": "clear", "region": "center", "state": "present",
+                    "target": 3, "relation_detail": "finger_touching_screen", "cue": "Thumb touching screen",
+                },
+                {
+                    "id": 4, "predicate": "foreign_placement", "subject": 4, "part": "object",
+                    "visibility": "clear", "region": "lower_left", "state": "present",
+                    "target": 5, "relation_detail": "discarded_on_walking_or_traffic_floor", "cue": "Debris edge on floor",
+                },
+                {
+                    "id": 5, "predicate": "foreign_placement", "subject": 4, "part": "object",
+                    "visibility": "clear", "region": "lower_right", "state": "present",
+                    "target": 6, "relation_detail": "on_conveyor_material_path", "cue": "Debris overhanging belt",
+                },
+            ],
+            "domain": {
+                "status": "known",
+                "selected": "coal_conveyor",
+                "cues": [
+                    {"domain": "coal_conveyor", "entity": 1, "region": "upper_left", "visibility": "clear", "cue": "Coal conveyor roller gallery"},
+                ],
+                "relevance": "Conveyor gallery carrying coal establishes coal_conveyor context.",
+            },
+            "assessment": {"unassessed_people": False, "unassessed_scene": False, "overflow": False},
+        }
+        raw_dr_c = wire_bytes(detail_and_region_canonical)
+        raw_dr_w5 = wire_bytes(encode_facts_wire_v5(detail_and_region_canonical))
+        self.assertEqual(decode_facts_wire_v5(raw_dr_w5), detail_and_region_canonical)
+        self.assertEqual(successor.parse_facts(raw_dr_w5, version=5).facts, successor.parse_facts(raw_dr_c, version=1).facts)
+        e1_dr = successor.evaluate_facts(raw_dr_c, c1, version=1)
+        e5_dr = successor.evaluate_facts(raw_dr_w5, c5, version=5)
+        self.assertEqual(e5_dr.status, "SUCCESS")
+        self.assertEqual((e5_dr.hits, e5_dr.trace), (e1_dr.hits, e1_dr.trace))
+        self.assertIn("MOBILE_PHONE_USE", [t.rule_id for t in e5_dr.trace if t.status == "HIT"])
+
+        # 3. Exact full-tuple duplicate (identical except id) remains strictly INVALID under canonical admission!
+        dup_exact = deepcopy(detail_and_region_canonical)
+        dup_exact["observations"].append({**detail_and_region_canonical["observations"][1], "id": 6})
+        self.assertEqual(successor.parse_facts(wire_bytes(dup_exact), version=1).status, "INVALID")
+        self.assertEqual(successor.parse_facts(wire_bytes(encode_facts_wire_v5(dup_exact)), version=5).status, "INVALID")
 
     def test_wire_v5_strict_negative_rejections_d1_to_d4_and_all_invariants(self):
         base_min = {
