@@ -1985,6 +1985,173 @@ class TestDevelopmentV3Preparation(unittest.TestCase):
                 expected_archive_sha256="f" * 64,
             )
 
+    def test_rendered_third_cell_closed_entry_subprocess_live_pinned_sentinel_and_v6_seal_witness(self):
+        """Execute EXACT rendered third cell + isolated -I -B subprocess for dev/cont (live sentinel + v6 seal NameError witness + null-pin + preflight)."""
+        import ast
+        import subprocess
+        import time as _time
+        import types
+
+        fx = make_synthetic_contract5_plan_and_envelope()
+        q21 = build_synthetic_q21_archive(self.root, fx)
+        base = q21["v3_profile"]
+        b_live = make_four_receipt_bundle(
+            base,
+            mode="development",
+            attempt_id="ct1-dev80-919191919191",
+            parent_archive_sha=q21["archive_sha"],
+            parent_profile_sha=q21["q21_profile_sha"],
+        )
+
+        # Build disposable synthetic capsule with a TEST-HARNESS-ONLY sentinel appended to the disposable copy of
+        # ct1_development_v3.py (never touches real repo source, keeps all 25 native files byte-identical, keeps real
+        # preflight & real require_authority_pins active, stops inside native_entrypoint BEFORE any model/image work!).
+        sentinel_code = (
+            "\n\ndef native_entrypoint(mode, profile, **future_inputs):\n"
+            "    require_authority_pins(profile)\n"
+            "    import json as _sjson\n"
+            "    print(_sjson.dumps({\n"
+            "        'sentinel': 'CPU_ENTRY_BODY_REACHED',\n"
+            "        'mode': mode,\n"
+            "        'profile_sha256': future_inputs.get('profile_sha256'),\n"
+            "        'canonical_profile_sha256': sha256(json_bytes(profile)),\n"
+            "        'cell_started': future_inputs.get('cell_started'),\n"
+            "        'profile_release': profile.get('release'),\n"
+            "        'preparation_source_commit': profile.get('preparation_source_commit'),\n"
+            "    }, sort_keys=True))\n"
+            "    return 'CPU_ENTRY_SENTINEL_OK'\n"
+        )
+        live_cap = self.root / "live_sentinel_capsule"
+        live_prof = make_mini_capsule(
+            live_cap,
+            {
+                **base,
+                "release": "OWNER_LIVE_PINNED",
+                "development_release_sha256": sha256(b_live["release_raw"]),
+                "collection_receipt_sha256": sha256(b_live["collection_raw"]),
+                "resource_admission_sha256": sha256(b_live["resource_raw"]),
+                "audit_receipt_sha256": sha256(b_live["audit_raw"]),
+            },
+            fx,
+        )
+        v3_copy = live_cap / "safeshift/fulltrain/ct1_development_v3.py"
+        patched_v3_bytes = v3_copy.read_bytes() + sentinel_code.encode("utf-8")
+        v3_copy.write_bytes(patched_v3_bytes)
+        live_prof["source_sha256"]["safeshift/fulltrain/ct1_development_v3.py"] = sha256(patched_v3_bytes)
+        (live_cap / v3.SOURCE_MARKER).write_bytes(json_bytes(live_prof))
+        live_seal = sha256(json_bytes(live_prof))
+
+        def run_rendered_third_cell(raw_nb_bytes, capsule_dir):
+            doc = json.loads(raw_nb_bytes.decode("utf-8"))
+            code_cells = [
+                "".join(c["source"]) if isinstance(c["source"], list) else c["source"]
+                for c in doc["cells"]
+                if c.get("cell_type") == "code"
+            ]
+            self.assertEqual(len(code_cells), 3)
+            bind_tree = ast.parse(code_cells[0])
+            env = {}
+            exec(compile(bind_tree, "<rendered-binding-cell>", "exec"), env)
+            captured = {}
+
+            def _wrapped_run(args, **kw):
+                self.assertEqual(args[:4], [sys.executable, "-I", "-B", "-c"])
+                captured["args"] = args
+                captured["timeout"] = kw.get("timeout")
+                child_env = {
+                    **os.environ,
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "CUDA_VISIBLE_DEVICES": "",
+                    "HF_HUB_OFFLINE": "1",
+                }
+                proc = subprocess.run(
+                    args,
+                    input=kw["input"],
+                    text=True,
+                    capture_output=True,
+                    cwd=str(self.root),
+                    timeout=60,
+                    env=child_env,
+                )
+                captured["proc"] = proc
+                if kw.get("check") and proc.returncode != 0:
+                    raise subprocess.CalledProcessError(proc.returncode, args, output=proc.stdout, stderr=proc.stderr)
+                return proc
+
+            env.update(
+                {
+                    "repo": capsule_dir,
+                    "json": json,
+                    "subprocess": types.SimpleNamespace(run=_wrapped_run),
+                    "sys": sys,
+                    "time": _time,
+                }
+            )
+            raised = None
+            try:
+                exec(compile(code_cells[2], "<rendered-closed-entry-cell>", "exec"), env)
+            except subprocess.CalledProcessError as exc:
+                raised = exc
+            return env, captured, raised
+
+        # 1. Fixed rendered third cell MUST reach entry-body CPU sentinel for BOTH development and continuation!
+        for mode in ("development", "continuation"):
+            raw_nb = builder.render_notebook(live_prof, mode)
+            builder.verify_notebook_bytes(raw_nb)
+            env, captured, raised = run_rendered_third_cell(raw_nb, live_cap)
+            self.assertIsNone(raised, f"Mode {mode} failed: {captured['proc'].stderr}")
+            self.assertEqual(captured["proc"].returncode, 0)
+            self.assertGreater(captured["timeout"], 0.0)
+            self.assertLessEqual(captured["timeout"], 5400.0)
+            lines = [ln for ln in captured["proc"].stdout.strip().splitlines() if ln.strip()]
+            self.assertGreaterEqual(len(lines), 2)
+            pf_rec = json.loads(lines[0])
+            sent_rec = json.loads(lines[-1])
+            self.assertEqual(pf_rec["release"], "OWNER_LIVE_PINNED")
+            self.assertEqual(pf_rec["native_parity"], "VERIFIED_25_FILES_13455744")
+            self.assertFalse(pf_rec["weights_loaded"])
+            self.assertFalse(pf_rec["real_images_opened"])
+            self.assertEqual(sent_rec["sentinel"], "CPU_ENTRY_BODY_REACHED")
+            self.assertEqual(sent_rec["mode"], mode)
+            self.assertEqual(sent_rec["profile_sha256"], live_seal)
+            self.assertEqual(sent_rec["canonical_profile_sha256"], live_seal)
+            self.assertEqual(sent_rec["cell_started"], env["cell_started"])
+            self.assertEqual(sent_rec["profile_release"], "OWNER_LIVE_PINNED")
+            self.assertEqual(sent_rec["preparation_source_commit"], live_prof["preparation_source_commit"])
+
+            # 2. Old baseline witness (`profile_sha256=seal`) MUST fail both builder static guard AND subprocess with NameError at line 91!
+            broken_nb = raw_nb.replace(b"profile_sha256=profile_sha256", b"profile_sha256=seal")
+            self.assertNotEqual(broken_nb, raw_nb)
+            with self.assertRaisesRegex(ValueError, "NOTEBOOK_CHILD_UNBOUND_NAMES.*seal"):
+                builder.verify_notebook_bytes(broken_nb)
+            _, bad_cap, bad_raised = run_rendered_third_cell(broken_nb, live_cap)
+            self.assertIsNotNone(bad_raised)
+            self.assertNotEqual(bad_cap["proc"].returncode, 0)
+            self.assertIn("NameError: name 'seal' is not defined", bad_cap["proc"].stderr)
+            self.assertIn("line 91", bad_cap["proc"].stderr)
+            self.assertNotIn("CPU_ENTRY_BODY_REACHED", bad_cap["proc"].stdout)
+
+        # 3. Null-pin NOT_GRANTED rendered third cell MUST still fail closed before entry body!
+        null_cap = self.root / "null_pin_capsule"
+        null_prof = make_mini_capsule(null_cap, dict(base), fx)
+        for mode in ("development", "continuation"):
+            null_nb = builder.render_notebook(null_prof, mode)
+            builder.verify_notebook_bytes(null_nb)
+            _, null_cap_res, null_raised = run_rendered_third_cell(null_nb, null_cap)
+            self.assertIsNotNone(null_raised)
+            self.assertIn("DEVELOPMENT_V3_BLOCKED_NOT_GRANTED", null_cap_res["proc"].stderr)
+            self.assertNotIn("CPU_ENTRY_BODY_REACHED", null_cap_res["proc"].stdout)
+
+        # 4. Preflight rendered third cell MUST succeed and print budget sensitivity JSON!
+        pf_nb = builder.render_notebook(null_prof, "preflight")
+        builder.verify_notebook_bytes(pf_nb)
+        _, pf_cap_res, pf_raised = run_rendered_third_cell(pf_nb, null_cap)
+        self.assertIsNone(pf_raised, pf_cap_res["proc"].stderr)
+        self.assertEqual(pf_cap_res["proc"].returncode, 0)
+        self.assertEqual(pf_cap_res["timeout"], 60)
+        pf_lines = [ln for ln in pf_cap_res["proc"].stdout.strip().splitlines() if ln.strip()]
+        self.assertIn("scenarios", json.loads(pf_lines[-1]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,11 +7,13 @@ Never embeds images, GT, or real live grants.
 
 from argparse import ArgumentParser
 import ast
+import builtins
 import json
 from pathlib import Path
 from pprint import pformat
 import re
 import subprocess
+import symtable
 import sys
 
 from safeshift.data.saved_reports import checked, git, json_bytes, sha256
@@ -274,7 +276,7 @@ subprocess.run(
         entry = (
             "\nfrom safeshift.fulltrain.ct1_development_v3 import require_authority_pins, native_entrypoint\n"
             "require_authority_pins(profile)\n"
-            f"native_entrypoint({mode!r}, profile, cell_started=cell_started, profile_sha256=seal)\n"
+            f"native_entrypoint({mode!r}, profile, cell_started=cell_started, profile_sha256=profile_sha256)\n"
         )
         timeout_expr = "max(.001, cell_started + 5400 - time.monotonic())"
 
@@ -326,15 +328,88 @@ subprocess.run(
     )
 
 
+def _check_child_program_bound_names(child_program):
+    """Verify assembled isolated -I -B child script has ZERO unbound free names outside builtins."""
+    ast.parse(child_program, filename="<closed-entry-child>")
+    root_tbl = symtable.symtable(child_program, "<closed-entry-child>", "exec")
+    builtin_names = set(dir(builtins))
+    module_defined = {
+        sym.get_name()
+        for sym in root_tbl.get_symbols()
+        if sym.is_assigned() or sym.is_imported() or sym.is_namespace()
+    }
+    unbound = set()
+
+    def walk_table(tbl, enclosing_defined):
+        local_defined = {
+            sym.get_name()
+            for sym in tbl.get_symbols()
+            if sym.is_assigned() or sym.is_imported() or sym.is_parameter() or sym.is_namespace()
+        }
+        visible = enclosing_defined | local_defined | builtin_names
+        for sym in tbl.get_symbols():
+            name = sym.get_name()
+            if sym.is_referenced() and name not in visible:
+                unbound.add(name)
+        child_enclosing = visible if tbl.get_type() != "class" else enclosing_defined
+        for sub in tbl.get_children():
+            walk_table(sub, child_enclosing)
+
+    walk_table(root_tbl, module_defined)
+    if unbound:
+        raise ValueError("NOTEBOOK_CHILD_UNBOUND_NAMES:" + repr(sorted(unbound)))
+
+
+def _verify_closed_entry_child_bindings(code_cells):
+    """Extract rendered child + closed-entry suffix from notebook cells and verify zero unbound names."""
+    if len(code_cells) != 3:
+        raise ValueError(f"NOTEBOOK_EXPECTED_3_CODE_CELLS:{len(code_cells)}")
+    binding_tree = ast.parse(code_cells[0], filename="cell_binding.py")
+    child_src = None
+    for stmt in binding_tree.body:
+        if (
+            isinstance(stmt, ast.Assign)
+            and len(stmt.targets) == 1
+            and isinstance(stmt.targets[0], ast.Name)
+            and stmt.targets[0].id == "child"
+            and isinstance(stmt.value, ast.Constant)
+            and isinstance(stmt.value.value, str)
+        ):
+            child_src = stmt.value.value
+            break
+    if child_src is None:
+        raise ValueError("NOTEBOOK_MISSING_CHILD_LITERAL")
+
+    entry_tree = ast.parse(code_cells[2], filename="cell_closed_entry.py")
+    entry_src = None
+    for node in ast.walk(entry_tree):
+        if (
+            isinstance(node, ast.BinOp)
+            and isinstance(node.op, ast.Add)
+            and isinstance(node.right, ast.Constant)
+            and isinstance(node.right.value, str)
+        ):
+            entry_src = node.right.value
+            break
+    if entry_src is None:
+        raise ValueError("NOTEBOOK_MISSING_CLOSED_ENTRY_SUFFIX")
+
+    assembled = child_src + "\ncell_started=0.0\n" + entry_src
+    _check_child_program_bound_names(assembled)
+
+
 def verify_notebook_bytes(raw_bytes):
-    """Verify empty outputs and AST compilation for every code cell."""
+    """Verify empty outputs, AST compilation for every code cell, and zero unbound names in rendered child."""
     doc = json.loads(raw_bytes.decode("utf-8"))
+    code_cells = []
     for idx, cell in enumerate(doc["cells"]):
         if cell.get("cell_type") == "code":
             if cell.get("outputs") != [] or cell.get("execution_count") is not None:
                 raise ValueError(f"NOTEBOOK_NONEMPTY_OUTPUTS_CELL_{idx}")
             src = "".join(cell["source"])
             ast.parse(src, filename=f"cell_{idx}.py")
+            code_cells.append(src)
+    _verify_closed_entry_child_bindings(code_cells)
     return True
 
 
