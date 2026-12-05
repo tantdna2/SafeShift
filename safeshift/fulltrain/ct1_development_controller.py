@@ -179,7 +179,8 @@ def supervised_phase(command,*,repo,env,cutoff,output,phase,readiness=None,pass_
     return report
 
 
-def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input,request_root,contract_version=1):
+def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expected_input,request_root,contract_version=1,
+                  failure_memory=False):
     """Durable raw before parse, per-call watchdog, unchanged native Backend.
 
     This is an internal future-adapter hook. Callers must already be in the
@@ -210,6 +211,7 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
     backend.call_deadline=min(worker_deadline,time.monotonic()+CALL_SECONDS)
     timer=Timer(max(.001,backend.call_deadline-time.monotonic()),lambda:os._exit(124))
     timer.daemon=True;timer.start()
+    generating = False
     try:
         from safeshift.fulltrain.ct1_run import read_sealed,IMAGE_BYTES
         payload=read_sealed(safe(image_dir,slot.case_id+'.png'),slot.image_sha256,IMAGE_BYTES)
@@ -217,6 +219,9 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
             publish_slot(operational/'native-request.json',detail)
         def record_tokens(detail):
             _tokens(detail);publish_slot(sample/'tokens.json',detail)
+        if failure_memory:
+            backend.call_vram = None
+        generating = True
         raw=backend.generate(payload,slot.arm,begin,record_tokens)
         tokens=strict_json(read_slot_record(sample,'tokens.json'))
         if raw['new_tokens']!=len(tokens['returned_ids'][0])-len(tokens['input_ids']):
@@ -246,6 +251,20 @@ def _capture_slot(backend,calls,slot,attempt_id,*,image_dir,worker_deadline,expe
     except Exception as error:
         if not (sample/'raw.json').exists():
             publish_slot(sample/'failure.json',dict(type=type(error).__name__,message=str(error)[:1000],automatic_retry=False))
+            if failure_memory:
+                try:
+                    from safeshift.fulltrain.supervision import parent_deadline
+                    now = time.monotonic()
+                    cutoff = min(backend.call_deadline, worker_deadline, now + 1.0)
+                    if cutoff > now:
+                        with parent_deadline(cutoff, "development_failure_memory"):
+                            snapshot = getattr(backend, "call_vram", None) if generating else None
+                            value = {"status": "AVAILABLE" if snapshot is not None else "UNAVAILABLE",
+                                     "vram_telemetry": snapshot}
+                            if len(json_bytes(value)) <= 65536:
+                                publish_slot(operational / "memory-failure.json", value)
+                except Exception:
+                    pass  # The durable failure and original exception take precedence.
         raise
     finally:
         timer.cancel();backend.processor=original

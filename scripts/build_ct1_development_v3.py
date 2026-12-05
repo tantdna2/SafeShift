@@ -171,7 +171,7 @@ def verify_static_and_lazy_import_closure(repo, commit, inventory):
     return True
 
 
-def profile_v3(repo, commit):
+def profile_v3(repo, commit, **transition):
     """Build conditional NOT_GRANTED profile binding exact Q21 anchor and 25-file native parity."""
     inventory = _source_inventory(repo, commit)
     verify_static_and_lazy_import_closure(repo, commit, inventory)
@@ -182,7 +182,9 @@ def profile_v3(repo, commit):
     contract = checked_contract(version=v3.CONTRACT_VERSION)
     if contract.implementation_sha256 != v3.Q21_ANCHOR["implementation_sha256"]:
         raise ValueError("DEVELOPMENT_V3_CONTRACT5_MISMATCH")
-    return {
+    if set(transition) - set(v3.RUNTIME_TRANSITION_FIELDS):
+        raise ValueError("DEVELOPMENT_V3_PROFILE_TRANSITION_FIELDS")
+    profile = {
         "schema": v3.SCHEMA,
         "release": "NOT_GRANTED",
         "preparation_source_commit": commit,
@@ -218,13 +220,18 @@ def profile_v3(repo, commit):
         "unchanged_heavy_inputs": list(v3.HEAVY_INPUT_DATASETS_UNCHANGED),
         "native_parity_sha256": dict(v3.NATIVE_CLOSURE_25),
         "source_sha256": source_sha,
+        **transition,
     }
+    if v3.validate_runtime_transition_profile(profile) and "safeshift/fulltrain/ct1_sdpa_sm75.py" not in source_sha:
+        raise ValueError("DEVELOPMENT_V3_RUNTIME_SOURCE_INVENTORY")
+    return profile
 
 
 def render_notebook(profile, mode):
     """Render deterministic output-free closed notebook for preflight/development/continuation."""
     if mode not in MODES:
         raise ValueError("DEVELOPMENT_V3_NOTEBOOK_MODE:" + str(mode))
+    transition = v3.validate_runtime_transition_profile(profile, mode=None if mode == "preflight" else mode)
     seal = sha256(json_bytes(profile))
     inventory = tuple(profile["source_sha256"])
     executable = tuple(p for p in inventory if p.endswith(".py"))
@@ -296,13 +303,20 @@ subprocess.run(
             "entry denies BEFORE input discovery, image reads, heavy imports, or scratch.\n"
         )
 
+    runtime_lines = ""
+    if transition:
+        runtime_lines = (
+            f"- Campaign handover source: `{transition['campaign_handover_source_commit']}`\n"
+            f"- Runtime mitigation: `{transition['runtime_vram_mitigation']}` (text decoder prefill only)\n"
+            "- Native byte parity is checked. Bit-exact generation parity with the v8 prefix is unverified.\n"
+        )
     intro = (
         f"# CT1 Development80 Q21-Compatible v3 · {mode}\n\n"
         f"{status_banner}\n\n"
         f"- Preparation source commit: `{profile['preparation_source_commit']}`\n"
         f"- Unchanged Q21 native closure commit: `{profile['native_source_commit']}` (25 files byte-identical, contract5 / wire-v5 / prompt v6)\n"
         f"- Q21 accepted parent: `{profile['qualification_parent']['attempt_id']}` (no qualification rerun)\n"
-        f"{pin_lines}"
+        f"{runtime_lines}{pin_lines}"
         "- Do NOT manually edit notebook cells to bypass guards. GT remains strictly local on D:.\n"
     )
     return notebook(
@@ -430,9 +444,9 @@ def run_isolated_preflight(capsule_source, profile):
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def build_capsule(commit, output, *, plan_path=None, envelope_path=None, history_path=None):
+def build_capsule(commit, output, *, plan_path=None, envelope_path=None, history_path=None, **transition):
     """Build deterministic code-only capsule and closed notebooks into output directory."""
-    profile = profile_v3(ROOT, commit)
+    profile = profile_v3(ROOT, commit, **transition)
     out = Path(output)
     out.mkdir(parents=True, exist_ok=False)
     source = out / "source"
@@ -460,7 +474,7 @@ def build_capsule(commit, output, *, plan_path=None, envelope_path=None, history
     (out / "profile.json").write_bytes(json_bytes(profile))
 
     nb_info = []
-    for mode in MODES:
+    for mode in (("preflight", "continuation") if transition else MODES):
         raw_nb = render_notebook(profile, mode)
         raw_nb_2 = render_notebook(profile, mode)
         if raw_nb != raw_nb_2:
@@ -477,15 +491,24 @@ def build_capsule(commit, output, *, plan_path=None, envelope_path=None, history
 def write_tracked_notebooks_and_binding(commit, *, capsule_output=None, plan_path=None, envelope_path=None, history_path=None):
     """Write tracked conditional v3 notebooks + binding JSON without creating self-hash cycles."""
     profile = profile_v3(ROOT, commit)
+    continuation_profile = profile
+    if "safeshift/fulltrain/ct1_sdpa_sm75.py" in profile["source_sha256"]:
+        continuation_profile = profile_v3(
+            ROOT, commit, campaign_handover_source_commit=v3.V8_TRANSITION_ANCHOR["source_commit"],
+            runtime_vram_mitigation=v3.MITIGATION_ID,
+        )
     notebooks_meta = []
     for mode in MODES:
-        raw_nb = render_notebook(profile, mode)
-        if raw_nb != render_notebook(profile, mode):
+        selected = continuation_profile if mode == "continuation" else profile
+        raw_nb = render_notebook(selected, mode)
+        if raw_nb != render_notebook(selected, mode):
             raise ValueError("NOTEBOOK_NON_DETERMINISTIC:" + mode)
         verify_notebook_bytes(raw_nb)
         rel = f"notebooks/{NOTEBOOK_PREFIX}{mode}.ipynb"
         (ROOT / rel).write_bytes(raw_nb)
-        notebooks_meta.append({"mode": mode, "path": rel, "bytes": len(raw_nb), "sha256": sha256(raw_nb)})
+        notebooks_meta.append({"mode": mode, "path": rel, "bytes": len(raw_nb), "sha256": sha256(raw_nb),
+                               "profile_sha256": sha256(json_bytes(selected)),
+                               **v3.validate_runtime_transition_profile(selected)})
 
     preflight_receipt = None
     if capsule_output is not None:
@@ -536,11 +559,14 @@ def activate_profile_v3(
     parent_archive_sha256,
     parent_profile_sha256,
     base_profile=None,
+    **transition,
 ):
     """Deterministically pin 4 verified receipts onto a v3 profile; rejects unapproved/mismatched receipts."""
     if mode not in ("development", "continuation"):
         raise ValueError("DEVELOPMENT_V3_ACTIVATION_MODE:" + str(mode))
-    base = profile_v3(repo, commit) if base_profile is None else dict(base_profile)
+    if base_profile is not None and transition:
+        raise ValueError("DEVELOPMENT_V3_AMBIGUOUS_BASE_PROFILE_TRANSITION")
+    base = profile_v3(repo, commit, **transition) if base_profile is None else dict(base_profile)
     pinned = {
         **base,
         "release": "OWNER_LIVE_PINNED",
@@ -577,6 +603,7 @@ def build_activated_capsule(
     audit_path,
     parent_archive_sha256,
     parent_profile_sha256,
+    **transition,
 ):
     """Build deterministic live-pinned capsule + notebooks into a non-tracked output dir after validating all 4 receipts."""
     plan_raw = Path(plan_path).read_bytes()
@@ -598,6 +625,7 @@ def build_activated_capsule(
         audit_raw=audit_raw,
         parent_archive_sha256=parent_archive_sha256,
         parent_profile_sha256=parent_profile_sha256,
+        **transition,
     )
     out = Path(output)
     out.mkdir(parents=True, exist_ok=False)
@@ -665,7 +693,10 @@ def main(argv=None):
     p.add_argument("--audit-receipt", type=Path)
     p.add_argument("--parent-archive-sha256")
     p.add_argument("--parent-profile-sha256")
+    p.add_argument("--campaign-handover-source-commit")
+    p.add_argument("--runtime-vram-mitigation")
     a = p.parse_args(argv)
+    transition = {key: getattr(a, key) for key in v3.RUNTIME_TRANSITION_FIELDS if getattr(a, key) is not None}
     if a.activate_mode is not None:
         if a.write_tracked:
             raise ValueError("ACTIVATED_LIVE_BUILD_FORBIDDEN_IN_TRACKED_PATHS")
@@ -700,10 +731,13 @@ def main(argv=None):
             audit_path=a.audit_receipt,
             parent_archive_sha256=a.parent_archive_sha256,
             parent_profile_sha256=a.parent_profile_sha256,
+            **transition,
         )
         print(json.dumps({"activation": receipt_meta, "notebooks": nb_info, "preflight": pf}, indent=2, sort_keys=True))
         return
     if a.write_tracked:
+        if transition:
+            raise ValueError("DEVELOPMENT_V3_TRACKED_TRANSITION_IS_FIXED")
         binding = write_tracked_notebooks_and_binding(
             a.commit,
             capsule_output=a.output,
@@ -716,7 +750,7 @@ def main(argv=None):
         if a.output is None:
             raise ValueError("--output required when not using --write-tracked")
         profile, nb_info, pf = build_capsule(
-            a.commit, a.output, plan_path=a.plan, envelope_path=a.envelope, history_path=a.history
+            a.commit, a.output, plan_path=a.plan, envelope_path=a.envelope, history_path=a.history, **transition
         )
         print(
             json.dumps(

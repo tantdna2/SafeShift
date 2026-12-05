@@ -12,7 +12,7 @@ private Inputs, image reads, heavy imports, scratch, or GPU access.
 from argparse import ArgumentParser
 import base64
 import binascii
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass
 from io import BytesIO
 import math
@@ -41,6 +41,7 @@ from safeshift.evaluation.ct1_successor_contract import checked_contract
 from safeshift.fulltrain import ct1_development_controller as control
 from safeshift.fulltrain import ct1_development_custody as custody_v2
 from safeshift.fulltrain import ct1_development_live as live
+from safeshift.fulltrain import ct1_sdpa_sm75
 from safeshift.fulltrain.ct1_run import publish_slot, read_controller_record
 from safeshift.fulltrain.ct1_successor_run import PENDING, _row, _tokens, admit, read_slot_record
 from safeshift.fulltrain.qwen_semantics import fields, strict_json
@@ -76,6 +77,21 @@ AUDIT_MARKER = "ct1-development-audit.v3.json"
 JOURNAL_SCHEMA_V3 = "ct1-development-journal-v3"
 CONTRACT_VERSION = 5
 NATIVE_SOURCE_COMMIT = "13455744fd36d5ed9c7620e8762118b9733d1b46"
+MITIGATION_ID = ct1_sdpa_sm75.MITIGATION_ID
+V8_TRANSITION_ANCHOR = {
+    "source_commit": "df8e0d9a14392d56e24b5d31a55b86496684acbf",
+    "attempt_id": "ct1-dev80-f029a94b1262",
+    "archive_sha256": "8815539103ea21867824384a745b99ee94356b167121c61c45e8cee849ef923b",
+    "profile_sha256": "993afc0f6c5cc061d47ff73d87144225a6bbf88ae0380115cf3f0752d48388f2",
+    "campaign_binding_sha256": "667ccc5817e836462eec47f6a7787168ec79f55b2eaf62fed541c712f0ee6865",
+    "collection_sha256": "768aa5a4b986458686d3042959852d59a0fd775aa965f421dfd241512c3d4816",
+    "handover_sha256": "5722597720cce6fa6a6c546fe3ba8b898746ca7a0407759bb8833e3728720c0e",
+    "custody_sha256": "18ab66ae015a77787555a6099abc03ec35c2d4217d110e5b9644691099e8d7ab",
+    "consumed_ordinals": (1, 2, 3, 4, 5),
+    "first_pending": (6, "p-d5a5f5678b93", "D"),
+    "pending_count": 235,
+}
+RUNTIME_TRANSITION_FIELDS = ("campaign_handover_source_commit", "runtime_vram_mitigation")
 MAX_TECHNICAL_JOBS = 999
 ARCHIVE_LIMIT = custody_v2.LIMIT
 HEX64 = re.compile(r"[a-f0-9]{64}")
@@ -209,11 +225,45 @@ def verify_native_parity(repo):
     return verified
 
 
+def validate_runtime_transition_profile(profile, *, mode=None):
+    """Return the exact optional continuation descriptor or deny half-pins."""
+    fields = {key: profile[key] for key in RUNTIME_TRANSITION_FIELDS if key in profile}
+    if fields and (
+        fields != dict(zip(RUNTIME_TRANSITION_FIELDS, (V8_TRANSITION_ANCHOR["source_commit"], MITIGATION_ID)))
+        or mode not in (None, "continuation")
+        or not _is_hex40(profile.get("preparation_source_commit"))
+        or profile["preparation_source_commit"] == V8_TRANSITION_ANCHOR["source_commit"]
+    ):
+        raise ValueError("DEVELOPMENT_V3_RUNTIME_TRANSITION_PROFILE")
+    return fields
+
+
+def runtime_transition_binding(profile):
+    descriptor = validate_runtime_transition_profile(profile)
+    return {**descriptor, "preparation_source_commit": profile["preparation_source_commit"]} if descriptor else {}
+
+
+def _runtime_custody_fields(profile, index):
+    binding = runtime_transition_binding(profile)
+    if not binding or index < 2:
+        return {}
+    if index == 2:
+        return {"source_transition": {
+            "schema": "ct1-development-runtime-source-transition-v1",
+            "from_source_commit": binding["campaign_handover_source_commit"],
+            "to_source_commit": binding["preparation_source_commit"],
+            "runtime_vram_mitigation": binding["runtime_vram_mitigation"],
+        }}
+    return {"runtime_binding": {key: binding[key] for key in ("preparation_source_commit", "runtime_vram_mitigation")}}
+
+
 def campaign_identity_v3(profile):
     """Campaign-immutable identity shared across Job 2..N; excludes rotating per-job authority pins."""
     return {
         "schema": ROUTE,
-        "preparation_source_commit": profile["preparation_source_commit"],
+        "preparation_source_commit": validate_runtime_transition_profile(profile).get(
+            "campaign_handover_source_commit", profile["preparation_source_commit"]
+        ),
         "native_source_commit": profile["native_source_commit"],
         "plan_sha256": profile["plan_sha256"],
         "envelope_sha256": profile["envelope_sha256"],
@@ -260,6 +310,9 @@ def require_authority_pins(profile):
 def preflight(repo, profile, profile_sha256):
     """Standalone CPU/metadata preflight without .git, network, real images, or heavy imports."""
     checked(json_bytes(profile), profile_sha256)
+    transition = validate_runtime_transition_profile(profile)
+    if transition and campaign_binding_sha256(profile) != V8_TRANSITION_ANCHOR["campaign_binding_sha256"]:
+        raise ValueError("DEVELOPMENT_V3_RUNTIME_CAMPAIGN_ANCHOR")
     if (
         profile.get("schema") != SCHEMA
         or profile.get("release") not in ("NOT_GRANTED", "OWNER_LIVE_PINNED")
@@ -446,6 +499,20 @@ def validate_future_authority(
     """Strictly validate exact audited future receipts; never accepts UNAPPROVED templates."""
     require_authority_pins(profile)
     _deny(mode in ("development", "continuation"), "MODE")
+    transition = validate_runtime_transition_profile(profile, mode=mode)
+    extra = {}
+    if transition:
+        extra = {
+            **transition, "campaign_binding_sha256": campaign_binding_sha256(profile),
+            "parent_archive_sha256": parent_archive_sha256, "parent_profile_sha256": parent_profile_sha256,
+            "collection_sha256": profile["collection_receipt_sha256"],
+        }
+        anchor = V8_TRANSITION_ANCHOR
+        _deny(extra["campaign_binding_sha256"] == anchor["campaign_binding_sha256"], "RUNTIME_CAMPAIGN_ANCHOR")
+        if parent_archive_sha256 == anchor["archive_sha256"] or parent_profile_sha256 == anchor["profile_sha256"]:
+            _deny((parent_archive_sha256, parent_profile_sha256, extra["collection_sha256"]) ==
+                  (anchor["archive_sha256"], anchor["profile_sha256"], anchor["collection_sha256"]),
+                  "RUNTIME_V8_PARENT_PINS")
     if mode == "development":
         _deny(
             parent_archive_sha256 == profile["qualification_parent"]["archive_sha256"],
@@ -490,6 +557,7 @@ def validate_future_authority(
         "scientific_cost_max_jobs": SCIENTIFIC_MAX_JOBS,
         "no_retry": True,
         "platform": "PRIVATE_KAGGLE_OWNER_UI",
+        **extra,
     }
     _deny(
         set(release) == {"schema", "status", "attempt_id", "scope", "owner_authority_reference"}
@@ -539,8 +607,9 @@ def validate_future_authority(
             "per_job_seconds",
             "scientific_cost_max_jobs",
             "fit_guarantee_claimed",
-        }
+        } | set(extra)
         and resource["schema"] == "ct1-development-resource-admission-v3"
+        and all(resource[key] == value for key, value in extra.items())
         and resource["status"] == "OWNER_ADMITTED_UNCAPPED_TECHNICAL_POLICY"
         and resource["preparation_source_commit"] == profile["preparation_source_commit"]
         and resource["native_source_commit"] == profile["native_source_commit"]
@@ -562,8 +631,9 @@ def validate_future_authority(
             "native_source_commit",
             "auditor_session",
             "blocking_findings",
-        }
+        } | set(extra)
         and audit["schema"] == "ct1-development-audit-v3"
+        and all(audit[key] == value for key, value in extra.items())
         and audit["status"] == "PASS"
         and audit["preparation_source_commit"] == profile["preparation_source_commit"]
         and audit["native_source_commit"] == profile["native_source_commit"]
@@ -627,9 +697,26 @@ def measured_jobs_v3(root, profile):
     prior_custody = None
     prior_child_profile = None
     transported_closures = {}
+    runtime_binding = runtime_transition_binding(profile)
+    runtime_children = {}
+    if runtime_binding and len(custody_files) not in (len(names) - 1, len(names)):
+        raise ValueError("DEVELOPMENT_V3_RUNTIME_CUSTODY_LENGTH")
     for cidx, cfile in enumerate(custody_files, 1):
         raw = read_controller_record(custody, cfile.name)
         rec = strict_json(raw)
+        expected_runtime = _runtime_custody_fields(profile, cidx)
+        if ({key: rec[key] for key in ("source_transition", "runtime_binding") if key in rec} != expected_runtime):
+            raise ValueError("DEVELOPMENT_V3_RUNTIME_CUSTODY_BINDING")
+        if runtime_binding and cidx == 1 and sha256(raw) != V8_TRANSITION_ANCHOR["custody_sha256"]:
+            raise ValueError("DEVELOPMENT_V3_RUNTIME_V8_CUSTODY_PREFIX")
+        if runtime_binding and cidx == 2:
+            anchor = V8_TRANSITION_ANCHOR
+            if (rec.get("parent_archive_sha256"), rec.get("parent_profile_sha256"), rec.get("collection_sha256")) != (
+                anchor["archive_sha256"], anchor["profile_sha256"], anchor["collection_sha256"]
+            ):
+                raise ValueError("DEVELOPMENT_V3_RUNTIME_V8_CUSTODY_EDGE")
+        if expected_runtime:
+            runtime_children[cidx + 1] = rec.get("child_profile_sha256")
         if rec.get("previous_custody_sha256") != prior_custody:
             raise ValueError("DEVELOPMENT_V3_CUSTODY_CHAIN")
         if not (
@@ -661,6 +748,15 @@ def measured_jobs_v3(root, profile):
         end = read_controller_record(directory, "closure.json")
         row = strict_json(start)
         closed = strict_json(end)
+        fields = (*RUNTIME_TRANSITION_FIELDS, "preparation_source_commit")
+        if ({key: row[key] for key in fields if key in row} != (runtime_binding if idx >= 3 else {})
+                or (runtime_binding and idx >= 3 and row.get("job_profile_sha256") != runtime_children.get(idx))):
+            raise ValueError("DEVELOPMENT_V3_RUNTIME_RESERVATION_BINDING")
+        if runtime_binding and idx == 2 and (
+            row.get("attempt_id") != V8_TRANSITION_ANCHOR["attempt_id"]
+            or row.get("job_profile_sha256") != V8_TRANSITION_ANCHOR["profile_sha256"]
+        ):
+            raise ValueError("DEVELOPMENT_V3_RUNTIME_V8_RESERVATION_PREFIX")
         expected_bind = q_bind_sha if idx == 1 else dev_bind_sha
         expected_modes = ("qualification",) if idx == 1 else (("development",) if idx == 2 else ("continuation",))
         if (
@@ -745,6 +841,7 @@ def reserve_job_v3(root, profile, *, attempt_id, mode, cell_started, now):
     """Append unbounded (job 2..999) local serial reservation after immutable Q21 job 1."""
     if mode not in ("development", "continuation"):
         raise ValueError("DEVELOPMENT_V3_JOB_MODE")
+    transition = validate_runtime_transition_profile(profile, mode=mode)
     if type(attempt_id) is not str or not ATTEMPT_RE.fullmatch(attempt_id):
         raise ValueError("DEVELOPMENT_V3_ATTEMPT_ID")
     root = Path(root)
@@ -760,6 +857,11 @@ def reserve_job_v3(root, profile, *, attempt_id, mode, cell_started, now):
     if len(prior_jobs) >= MAX_TECHNICAL_JOBS:
         raise ValueError("DEVELOPMENT_V3_TECHNICAL_JOB_FORMAT_BOUND")
     last_closure = read_controller_record(safe(admissions, f"{len(prior_jobs):03}"), "closure.json")
+    profile_sha = sha256(json_bytes(profile))
+    if transition:
+        custody = strict_json(read_controller_record(safe(root, "custody"), f"{len(prior_jobs):03}.json"))
+        if custody.get("child_profile_sha256") != profile_sha:
+            raise ValueError("DEVELOPMENT_V3_RUNTIME_ACTIVE_CUSTODY")
     cutoffs = control.deadlines(cell_started, now)
     directory = safe(admissions, f"{len(prior_jobs) + 1:03}")
     directory.mkdir(exist_ok=False)
@@ -769,11 +871,12 @@ def reserve_job_v3(root, profile, *, attempt_id, mode, cell_started, now):
             "attempt_id": attempt_id,
             "mode": mode,
             "binding_sha256": campaign_binding_sha256(profile),
-            "job_profile_sha256": sha256(json_bytes(profile)),
+            "job_profile_sha256": profile_sha,
             "previous_sha256": sha256(last_closure),
             "cell_started": cell_started,
             "job_deadline": cutoffs["job"],
             "reserved_wall_ms": control.JOB_SECONDS * 1000,
+            **runtime_transition_binding(profile),
         },
     )
     return directory, cutoffs
@@ -1246,6 +1349,8 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
     """Atomically restore Q21 parent (mode=development) or v3 parent (mode=continuation) with no overwrite."""
     if mode not in ("development", "continuation"):
         raise ValueError("DEVELOPMENT_V3_RESTORE_MODE")
+    transition = validate_runtime_transition_profile(profile, mode=mode)
+    first_transition = False
     if mode == "development":
         if archive_sha256 != profile["qualification_parent"]["archive_sha256"]:
             raise ValueError("DEVELOPMENT_V3_Q21_ARCHIVE_ANCHOR_MISMATCH")
@@ -1320,6 +1425,24 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
         last_custody = strict_json(payload[custody_names[-1]])
         if last_custody.get("child_profile_sha256") != expected_parent_profile:
             raise ValueError("DEVELOPMENT_V3_CONTINUATION_CUSTODY_LINK_MISMATCH")
+        if transition and len(adm_res_names) == 2:
+            anchor = V8_TRANSITION_ANCHOR
+            if (
+                (archive_sha256, expected_parent_profile, collection_sha256, last_res.get("attempt_id"))
+                != (anchor["archive_sha256"], anchor["profile_sha256"], anchor["collection_sha256"], anchor["attempt_id"])
+                or marker.get("campaign_binding_sha256") != anchor["campaign_binding_sha256"]
+                or sha256(payload[HANDOVER_RECORD]) != anchor["handover_sha256"]
+                or custody_names != ["custody/001.json"]
+                or sha256(payload[custody_names[0]]) != anchor["custody_sha256"]
+            ):
+                raise ValueError("DEVELOPMENT_V3_RUNTIME_FIRST_PARENT_ANCHOR")
+            first_transition = True
+        elif transition and (
+            len(custody_names) != len(adm_res_names) - 1 or any(
+                last_res.get(key) != value for key, value in runtime_transition_binding(profile).items()
+            )
+        ):
+            raise ValueError("DEVELOPMENT_V3_RUNTIME_SUCCESSOR_PARENT")
 
     destination = Path(destination)
     if destination.exists():
@@ -1356,6 +1479,7 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
                 "mode": mode,
                 "closures": closures,
                 "previous_custody_sha256": sha256(prior[-1].read_bytes()) if prior else None,
+                **_runtime_custody_fields(profile, len(prior) + 1),
             },
         )
         slots = admit(
@@ -1368,6 +1492,18 @@ def restore_journal_v3(archive, archive_sha256, destination, profile, collection
         projection, ledger = reconstruct_v3(stage, profile)
         if sha256(ledger) != marker["ledger_sha256"]:
             raise ValueError("DEVELOPMENT_V3_REPLAY_MISMATCH")
+        if first_transition:
+            pending = control.pending_slots(slots, stage / "calls")
+            first = pending[0] if pending else None
+            anchor = V8_TRANSITION_ANCHOR
+            if (
+                len(pending) != anchor["pending_count"] or first is None
+                or (first.ordinal, first.case_id, first.arm) != anchor["first_pending"]
+                or tuple(s.ordinal for s in slots if s not in pending) != anchor["consumed_ordinals"]
+                or any(not (stage / f"calls/{i:03}/raw.json").is_file() for i in range(1, 5))
+                or not (stage / "calls/005/failure.json").is_file()
+            ):
+                raise ValueError("DEVELOPMENT_V3_RUNTIME_V8_PENDING_PREFIX")
         if mode == "development":
             if projection.job_count != 1 or projection.records_count != 0:
                 raise ValueError("DEVELOPMENT_V3_Q21_PARENT_STATE")
@@ -1543,6 +1679,13 @@ def _phase_v3(phase, cfg, profile, deadline, loaded_fd=None, loaded_by=None):
     slots = journal_state_v3(root, profile)
     lookup = live.envelope(profile, Path(cfg["envelope"]).read_bytes(), slots)
     limits = ct1_native.release_budgets(cfg["drivers"])
+    transition = validate_runtime_transition_profile(profile, mode=cfg.get("mode"))
+    probe_identity = {
+        "profile_sha256": sha256(json_bytes(profile)),
+        "attempt_id": cfg["attempt_id"],
+        "runtime_vram_mitigation": MITIGATION_ID,
+        "source_sha256": ct1_sdpa_sm75.SOURCE_HASHES,
+    }
     if phase == "setup":
         environment.resources("qwen3", limits, scratch, op, memory_receipt=op / "setup-ram.json", include_ancestors=True)
         driver, _ = gpu_driver.locate()
@@ -1560,10 +1703,30 @@ def _phase_v3(phase, cfg, profile, deadline, loaded_fd=None, loaded_by=None):
             op / "wheel-cache-advice.json",
             deadline,
         )
-        return live._probe(cfg, profile, slots, lookup, deadline)
+        live._probe(cfg, profile, slots, lookup, deadline)
+        if transition:
+            from safeshift.fulltrain.supervision import parent_deadline
+            with parent_deadline(deadline, "ct1_sm75_probe"):
+                receipt = ct1_sdpa_sm75.probe_sm75_sdpa_envelope()
+                publish_slot(op / "sdpa-sm75-probe.json", {**receipt, **probe_identity})
+        return
     if phase != "worker":
         raise ValueError("DEVELOPMENT_V3_PHASE")
     common.require_closed_phase(op, "probe")
+    if transition:
+        receipt = strict_json(read_controller_record(op, "sdpa-sm75-probe.json"))
+        devices = receipt.get("devices", ())
+        if (
+            receipt.get("status") != "PASS" or receipt.get("weights_loaded") is not False
+            or type(receipt.get("slot_intents")) is not int or receipt["slot_intents"] != 0
+            or any(receipt.get(key) != value for key, value in probe_identity.items())
+            or [row.get("device") for row in devices] != [0, 1]
+            or any(row.get("capability") != [7, 5] or row.get("causal_oracle") != "PASS"
+                   or [c.get("case") for c in row.get("cases", ())] != list(ct1_sdpa_sm75.PROBE_CASES)
+                   or any(c.get("finite") is not True for c in row["cases"]) for row in devices)
+        ):
+            raise ValueError("DEVELOPMENT_V3_SM75_PROBE_BINDING")
+        ct1_sdpa_sm75.verify_sdpa_source()
     if type(loaded_fd) is not int or loaded_fd < 3 or loaded_by is None or not time.monotonic() < loaded_by <= deadline:
         raise ValueError("DEVELOPMENT_V3_READY_PIPE")
     checkpoint = Path(cfg["checkpoint"])
@@ -1593,6 +1756,8 @@ def _phase_v3(phase, cfg, profile, deadline, loaded_fd=None, loaded_by=None):
             "monotonic": time.monotonic(),
         },
     )
+    if transition:
+        publish_slot(op / "runtime-sdpa-mitigation.json", probe_identity)
     try:
         memory.check_deadline(loaded_by)
         if os.write(loaded_fd, b"1") != 1:
@@ -1601,19 +1766,24 @@ def _phase_v3(phase, cfg, profile, deadline, loaded_fd=None, loaded_by=None):
     finally:
         os.close(loaded_fd)
     calls = root / "calls"
-    for slot in control.pending_slots(slots, calls):
-        if not control._capture_slot(
-            backend,
-            calls,
-            slot,
-            cfg["attempt_id"],
-            image_dir=cfg["images"],
-            worker_deadline=deadline,
-            expected_input=lookup[slot.case_id, slot.arm],
-            request_root=op / "requests",
-            contract_version=version,
-        ):
-            break
+    guard = ct1_sdpa_sm75.sm75_decoder_prefill_guard(backend.model) if transition else nullcontext()
+    with guard as stats:
+        try:
+            for slot in control.pending_slots(slots, calls):
+                if not control._capture_slot(
+                    backend, calls, slot, cfg["attempt_id"], image_dir=cfg["images"], worker_deadline=deadline,
+                    expected_input=lookup[slot.case_id, slot.arm], request_root=op / "requests",
+                    contract_version=version, **({"failure_memory": True} if transition else {}),
+                ):
+                    break
+        finally:
+            if transition and time.monotonic() < deadline:
+                try:
+                    from safeshift.fulltrain.supervision import parent_deadline
+                    with parent_deadline(min(deadline, time.monotonic() + 1), "ct1_sm75_stats"):
+                        publish_slot(op / "sdpa-guard-stats.json", {**probe_identity, **stats})
+                except Exception:
+                    pass  # Operational counters cannot replace a model failure or raw result.
 
 
 def _bounded_export(deadline, stage, fn):
@@ -1922,8 +2092,30 @@ def main(argv=None):
             "PHASE_CONFIG_IDENTITY",
         )
         journal_state_v3(journal, profile)
-        if args.mode == "finalize":
+        runtime_binding = runtime_transition_binding(profile)
+        if args.mode == "finalize" and not runtime_binding:
             return reconstruct_v3(journal, profile)
+
+        if runtime_binding:
+            directories = sorted(safe(journal, "admissions").iterdir())
+            _deny(len(directories) >= 3, "RUNTIME_RESERVATION_REQUIRED")
+            current = strict_json(read_controller_record(directories[-1], "reservation.json"))
+            edge = strict_json(read_controller_record(safe(journal, "custody"), f"{len(directories)-1:03}.json"))
+            expected_edge = _runtime_custody_fields(profile, len(directories)-1)
+            _deny(
+                current.get("attempt_id") == release["attempt_id"]
+                and current.get("mode") == top_mode
+                and current.get("binding_sha256") == campaign_binding_sha256(profile)
+                and current.get("job_profile_sha256") == edge.get("child_profile_sha256") == canonical_profile_sha
+                and all(current.get(key) == value for key, value in runtime_binding.items())
+                and {key: edge[key] for key in ("source_transition", "runtime_binding") if key in edge} == expected_edge
+                and edge.get("collection_sha256") == profile["collection_receipt_sha256"]
+                and edge.get("parent_archive_sha256") == parent_val["archive_sha256"]
+                and edge.get("parent_profile_sha256") == parent_val["profile_sha256"],
+                "RUNTIME_PHASE_RESERVATION_BINDING",
+            )
+            if args.mode == "finalize":
+                return reconstruct_v3(journal, profile)
 
         operation = journal.parent / "operations" / release["attempt_id"]
         image_marker = unique_marker(input_root, IMAGE_MARKER)
@@ -1962,6 +2154,7 @@ def main(argv=None):
         parent_val,
         expected_archive_sha256=parent_val["archive_sha256"],
         expected_profile_sha256=parent_val["profile_sha256"],
+        allow_raw_zip=not bool(validate_runtime_transition_profile(profile, mode=top_mode)),
     )
 
     input_preflight(input_root, profile, repo)

@@ -477,6 +477,106 @@ def make_mini_capsule(dst_dir, base_profile, fx):
 
 
 class TestDevelopmentV3Preparation(unittest.TestCase):
+    def test_exact_v8_runtime_transition_preserves_prefix_and_rotates_same_source(self):
+        artifact = ROOT / "data/processed/ct1-development80-run-after-v7-20261205"
+        staged = (ROOT / "data/processed/ct1-development80-owner-error-20261205/cpu-launcher-repair"
+                  / "actual-activated-job2/input1-source-v3")
+        anchor = v3.V8_TRANSITION_ANCHOR
+        root = artifact / "outputs" / anchor["attempt_id"]
+        archive = root / f"{anchor['attempt_id']}-journal.zip"
+        if not archive.is_file() or not (staged / v3.SOURCE_MARKER).is_file():
+            self.skipTest("local sealed v8 inputs absent")
+        collection = (artifact / v3.COLLECTION_MARKER).read_bytes()
+        self.assertEqual(sha256(collection), anchor["collection_sha256"])
+        old = json.loads((staged / v3.SOURCE_MARKER).read_bytes())
+        profile = {**old, "preparation_source_commit": SYNTH_PREP_COMMIT,
+                   "campaign_handover_source_commit": anchor["source_commit"],
+                   "runtime_vram_mitigation": v3.MITIGATION_ID}
+        plan = (staged / "qualification-plan.json").read_bytes()
+        slots = admit(plan, plan_sha256=profile["plan_sha256"], source_commit=v3.NATIVE_SOURCE_COMMIT)
+        self.assertEqual(v3.campaign_binding_sha256(profile), anchor["campaign_binding_sha256"])
+        bundle = make_four_receipt_bundle(
+            profile, mode="continuation", attempt_id="ct1-dev80-000000000003",
+            parent_archive_sha=anchor["archive_sha256"], parent_profile_sha=anchor["profile_sha256"],
+        )
+        scope = {key: profile[key] for key in v3.RUNTIME_TRANSITION_FIELDS}
+        scope.update(campaign_binding_sha256=anchor["campaign_binding_sha256"],
+                     parent_archive_sha256=anchor["archive_sha256"], parent_profile_sha256=anchor["profile_sha256"],
+                     collection_sha256=anchor["collection_sha256"])
+        release = json.loads(bundle["release_raw"])
+        release["scope"].update(scope)
+        bundle.update(release_raw=json_bytes(release), collection_raw=collection,
+                      resource_raw=json_bytes({**json.loads(bundle["resource_raw"]), **scope}),
+                      audit_raw=json_bytes({**json.loads(bundle["audit_raw"]), **scope}))
+
+        def activate(receipts):
+            return builder.activate_profile_v3(
+                ROOT, SYNTH_PREP_COMMIT, mode="continuation", plan_raw=plan,
+                parent_archive_sha256=anchor["archive_sha256"], parent_profile_sha256=anchor["profile_sha256"],
+                base_profile=profile, **receipts,
+            )
+
+        self.assertEqual(activate(bundle)[0]["runtime_vram_mitigation"], v3.MITIGATION_ID)
+        for key in ("release_raw", "resource_raw", "audit_raw"):
+            tampered_receipt = json.loads(bundle[key])
+            fields = tampered_receipt["scope"] if key == "release_raw" else tampered_receipt
+            fields.pop("runtime_vram_mitigation")
+            with self.subTest(receipt=key), self.assertRaises(PermissionError):
+                activate({**bundle, key: json_bytes(tampered_receipt)})
+        for updated, mode in (({**profile, "campaign_handover_source_commit": "f"*40}, "continuation"),
+                              ({**old, "runtime_vram_mitigation": v3.MITIGATION_ID}, "continuation"),
+                              (profile, "development")):
+            with self.assertRaisesRegex(ValueError, "RUNTIME_TRANSITION_PROFILE"):
+                v3.validate_runtime_transition_profile(updated, mode=mode)
+        with self.assertRaisesRegex(ValueError, "RUNTIME_FIRST_PARENT_ANCHOR"):
+            tampered = json_bytes({**json.loads(collection), "operator_reference": "altered"})
+            v3.restore_journal_v3(archive, anchor["archive_sha256"], self.root / "tampered",
+                                  profile, tampered, sha256(tampered), mode="continuation")
+
+        parent_dir = self.root / "raw_parent"
+        parent_dir.mkdir()
+        shutil.copy2(archive, parent_dir / archive.name)
+        with self.assertRaisesRegex(ValueError, "RAW_ZIP"):
+            v3.resolve_parent_archive_bytes(parent_dir, json.loads((root / v3.PARENT_MARKER).read_bytes()),
+                                            expected_archive_sha256=anchor["archive_sha256"],
+                                            expected_profile_sha256=anchor["profile_sha256"], allow_raw_zip=False)
+
+        archive_sha = anchor["archive_sha256"]
+        for i in (3, 4, 5):
+            j = self.root / f"transition_job_{i}/journal"
+            v3.restore_journal_v3(archive, archive_sha, j, profile, collection, sha256(collection), mode="continuation")
+            pending = control.pending_slots(slots, j / "calls")
+            self.assertEqual([(s.ordinal, s.case_id, s.arm) for s in pending],
+                             [(s.ordinal, s.case_id, s.arm) for s in slots[5:]])
+            if i == 3:
+                with ZipFile(archive) as sealed:
+                    for member in sealed.namelist():
+                        if member != "transport.json":
+                            self.assertEqual((j / member).read_bytes(), sealed.read(member))
+                self.assertEqual(json.loads((j / "custody/002.json").read_bytes())["source_transition"]["to_source_commit"],
+                                 SYNTH_PREP_COMMIT)
+            else:
+                edge = json.loads((j / f"custody/{i-1:03}.json").read_bytes())
+                self.assertEqual(edge["runtime_binding"]["runtime_vram_mitigation"], v3.MITIGATION_ID)
+
+            def launch(phase, cutoff, readiness, op):
+                receipt = closed_receipt(0)
+                publish_slot(op / f"{phase}-supervisor.json", receipt)
+                return receipt
+
+            attempt = f"ct1-dev80-{i:012x}"
+            proj, _ = v3._orchestrate_v3(j, profile, attempt_id=attempt, mode="continuation",
+                                          cell_started=1000.0, launch=launch, clock=lambda: 1001.0)
+            reserve = json.loads((j / f"admissions/{i:03}/reservation.json").read_bytes())
+            self.assertEqual(reserve["runtime_vram_mitigation"], v3.MITIGATION_ID)
+            archive = j.parent / f"{attempt}-journal.zip"
+            archive_sha = v3.export_journal_v3(j, profile, archive)
+            collection = make_collection_raw(archive_sha, sha256(json_bytes(profile)))
+            profile = {**profile, "collection_receipt_sha256": sha256(collection)}
+        self.assertEqual(proj.job_count, 5)
+        self.assertEqual(proj.scientific_cost_cap_status, "SCIENTIFIC_COST_CAP_EXCEEDED")
+        self.assertTrue(proj.all_raw_retained)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -2130,6 +2230,24 @@ class TestDevelopmentV3Preparation(unittest.TestCase):
             self.assertIn("NameError: name 'seal' is not defined", bad_cap["proc"].stderr)
             self.assertIn("line 91", bad_cap["proc"].stderr)
             self.assertNotIn("CPU_ENTRY_BODY_REACHED", bad_cap["proc"].stdout)
+
+        sealed = (ROOT / "data/processed/ct1-development80-owner-error-20261205/cpu-launcher-repair"
+                  / "actual-activated-job2/input1-source-v3")
+        if (sealed / v3.SOURCE_MARKER).is_file():
+            transition = {**json.loads((sealed / v3.SOURCE_MARKER).read_bytes()),
+                          "preparation_source_commit": SYNTH_PREP_COMMIT,
+                          "campaign_handover_source_commit": v3.V8_TRANSITION_ANCHOR["source_commit"],
+                          "runtime_vram_mitigation": v3.MITIGATION_ID, "source_sha256": live_prof["source_sha256"]}
+            for name in ("qualification-plan.json", "qualification-envelope.v8.json", "qualification-history.v8.json"):
+                shutil.copyfile(sealed / name, live_cap / name)
+            (live_cap / v3.SOURCE_MARKER).write_bytes(json_bytes(transition))
+            extended = builder.render_notebook(transition, "continuation")
+            builder.verify_notebook_bytes(extended)
+            _, result, raised = run_rendered_third_cell(extended, live_cap)
+            self.assertIsNone(raised, result["proc"].stderr)
+            sentinel = json.loads(result["proc"].stdout.strip().splitlines()[-1])
+            self.assertEqual(sentinel["profile_sha256"], sha256(json_bytes(transition)))
+            self.assertEqual(sentinel["mode"], "continuation")
 
         # 3. Null-pin NOT_GRANTED rendered third cell MUST still fail closed before entry body!
         null_cap = self.root / "null_pin_capsule"
