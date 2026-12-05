@@ -1,22 +1,25 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Development80 OOM recovery, gói continuation Job 3, 05/12/2026
+## Hiện hành — Development80 OOM recovery, Job 3 v9 Quick Save NO RUN, 05/12/2026
 
-- [Bản sửa và bàn giao Job 3](research/CT1_DEVELOPMENT80_OOM_RECOVERY_20261205.md).
+- [Bản sửa, gói phát hành và hướng dẫn Job 3](research/CT1_DEVELOPMENT80_OOM_RECOVERY_20261205.md).
   Efficient SDPA chỉ áp dụng prefill text decoder từ `006/D`. Giữ
   `DEVICE_MAP`, 25/25 file native, prefix Q21 và 001–005. Còn **235 slot**
   A78/D79/F78. F005 giữ TECHNICAL_ERROR, không retry.
 - Source `0fde6ac32fdaa87094ff02cb32acbc4d9e890426`, notebook conditional
   `beec5a5b45aa015503ddb881b50fdeafd23ce4be`. CPU smoke và kiểm thử mục
-  tiêu PASS trong phạm vi Windows. Neon audit exact source **PASS, 0 BLOCKER,
-  0 MAJOR, 3 MINOR**. Chưa chứng minh VRAM fit trên 2×T4 hoặc bit-exact
-  parity với token của v8. Probe sống chạy trước model load và intent slot.
-- Attempt `ct1-dev80-eb27a7d83a4e` đã đóng gói local từ journal/profile/collection
-  đúng v8. Notebook actual đã qua CPU sentinel với hai Input nhẹ, gồm parent
-  Base64 7 file và 0 nested ZIP. Sau final-byte và final-HEAD check, Owner
-  upload hai ZIP và notebook, gắn bốn heavy Inputs `/1` cùng hai version
-  mới, rồi Run All Private trên 2×T4, Internet OFF. Chưa upload, Run hoặc
-  push. Giữ 5400 s/job, scientific MAX4 và full ledger.
+  tiêu PASS trong phạm vi Windows. Neon audit exact source và final-byte
+  **PASS, 0 BLOCKER, 0 MAJOR**. Chưa chứng minh VRAM fit trên 2×T4 hoặc
+  bit-exact parity với token của v8. Probe sống chạy trước model load và intent slot.
+- Theo chỉ thị mới của Owner, đã phát hành tuần tự không-chạy (`no_run=True` /
+  `QUICK_SAVE` enum `3`, `0` Run): `ct1-development80-source-20261205/4` (346 file),
+  `ct1-development80-q21-parent-20261205/4` (7 file Base64, 0 nested ZIP, decode
+  đúng v8 `88155391…`) và notebook `nguynanhtn/safeshift-ct1-development80-20261205`
+  **version 9** (`kernelId: 149631541`, attempt `ct1-dev80-eb27a7d83a4e`, gắn
+  `source/4`, `parent/4` và bốn heavy `/1`, Private/T4×2/Internet OFF, giữ `v1–v8`).
+  Neon tải mới và đối soát chỉ-đọc độc lập **PASS, 0 BLOCKER, 0 MAJOR, 0 MINOR**.
+  Chưa Run/session/GPU; Owner trực tiếp bấm **Run All** trên v9. Giữ 5400 s/job,
+  scientific MAX4 và full ledger.
 
 ## Hiện hành — Development80 v8 PARTIAL, OOM F005,235 pending, 05/12/2026
 

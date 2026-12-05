@@ -1,7 +1,9 @@
 # Development80 — khắc phục OOM và chuẩn bị Job 3, 05/12/2026
 
-**Gói continuation đã tạo và kiểm chứng local.** Còn vòng kiểm tra final-byte và
-final-HEAD trước bàn giao Owner. Chưa upload, Run, chạy GPU hoặc push. Job 3 chỉ
+**Đã phát hành không-chạy (`no_run=True` / `QUICK_SAVE`) lên Kaggle và đối soát readback kép PASS.**
+Notebook `nguynanhtn/safeshift-ct1-development80-20261205` (`kernelId: 149631541`, **version 9**),
+gắn `source/4`, `parent/4` và bốn heavy Inputs `/1`, Private, GPU T4×2, Internet OFF.
+Chưa Run/session/GPU; Owner trực tiếp bấm **Run All**. Job 3 chỉ
 tiếp tục **235 slot** (A78/D79/F78) theo lịch, từ **ordinal006/D**. Q21 và năm
 slot 001–005 vẫn nguyên byte, gồm bốn RETURNED và lỗi đã tiêu thụ F005.
 
@@ -54,7 +56,8 @@ chiếm hai job, cost F005 vẫn chưa đo. Không cắt ledger khi vượt cap.
   3 MINOR**. Core 29 PASS/2 SKIP và related 91 PASS/11 SKIP. Giữ helper
   R5 đúng SHA đã audit. Hai giới hạn runtime còn lại là probe có số đo
   nhưng chưa áp hard peak ceiling cho từng ca và mask additive FP32 chưa
-  có ca probe riêng. Effective SDPA không fallback âm thầm khi không hỗ trợ.
+  có ca probe riêng. Efficient SDPA không fallback âm thầm khi không hỗ trợ.
+- Neon hậu kiểm final-byte gói Job 3 và exact HEAD **PASS, 0 BLOCKER, 0 MAJOR**.
 - R5 kiểm gói được kích hoạt trên mount mô phỏng, so 235 identity và giữ
   byte toàn prefix. Notebook actual compile, symtable và kiểm outputs rỗng,
   chạy ba code cell trên Windows CPU đến sentinel sau authority gate và
@@ -76,19 +79,24 @@ Attempt **`ct1-dev80-eb27a7d83a4e`**. Gốc gói trên D:
 Input #2 có đúng 7 file, gồm marker, journal `.zip.b64`, manifest transport
 và bốn receipt. Số nested binary `.zip` là 0. Giữ đúng sáu Kaggle Inputs:
 
-| Input | Version cần gắn |
+| Input | Version đã gắn trên Notebook v9 |
 | --- | --- |
-| `nguynanhtn/ct1-development80-source-20261205` | Version mới của source ZIP ở trên |
-| `nguynanhtn/ct1-development80-q21-parent-20261205` | Version mới của parent ZIP ở trên chứa parent v8 |
+| `nguynanhtn/ct1-development80-source-20261205` | `/4` (`346/346` file readback khớp, giữ `v1–v3`) |
+| `nguynanhtn/ct1-development80-q21-parent-20261205` | `/4` (`7/7` file Base64 readback khớp, decode đúng v8 `88155391…`, giữ `v1–v3`) |
 | `nguynanhtn/ct1-development80-assets-20261203` | `/1` |
 | `nguynanhtn/ct1-qwen-checkpoint` | `/1` |
 | `nguynanhtn/ct1-qwen-software` | `/1` |
 | `nguynanhtn/ct1-qwen-cpu-runtime` | `/1` |
 
-1. Sau final-byte và final-HEAD PASS, upload hai ZIP thành version mới của
-   hai Private Datasets source và parent.
-2. Upload notebook continuation đã kích hoạt, gắn đúng sáu version, đặt
-   Private, GPU **T4×2**, Internet OFF và TPU OFF.
-3. Chọn **Run All**. Khi terminal, giữ toàn bộ Output, chọn Stop Session và
-   báo version cùng xác nhận Stop Session để thu thập. Nếu probe hoặc worker
-   lỗi, giữ log và ledger của attempt đó trước khi xét continuation tiếp.
+### Hồ sơ phát hành không-chạy (`publication-r5-no-run`)
+
+- Notebook Private: https://www.kaggle.com/code/nguynanhtn/safeshift-ct1-development80-20261205 (`kernelId: 149631541`, **version 9**, `QUICK_SAVE` enum `3`, `no_run=True`, `0` Run/session, giữ nguyên `v1–v8`).
+- Dataset source `/4`: https://www.kaggle.com/datasets/nguynanhtn/ct1-development80-source-20261205/versions/4 (remote ZIP SHA-256 `5022deab3d843990aa6aff223e8184abf9ff7d90478eec1cbb94fed6d3eb64cc`).
+- Dataset parent `/4`: https://www.kaggle.com/datasets/nguynanhtn/ct1-development80-q21-parent-20261205/versions/4 (remote ZIP SHA-256 `f040cd83e2348114411d19c2e2690681cc1f9bab31059fdb0dba8611077b27e8`).
+- Sol phát hành tuần tự đúng 3 mutations (`0` retry tự động, receipt SHA-256 `064502d534cc150a0245ece762492c06609c372b1f1d14a7d4e258cb3d6796fc`); Neon tải mới và đối soát chỉ-đọc độc lập **PASS, 0 BLOCKER, 0 MAJOR, 0 MINOR** (receipt SHA-256 `63606bfa4966cc52d42cbd06a89c472546a90bad1a425abe4513bb605fcc2caa`). `GetKernel` không trả version pin hậu tố hoặc `sessionTimeoutSeconds`; pin `/4`, `/4`, `/1` và `5400s` đã được chứng minh bằng outgoing/wire proof.
+
+### Thao tác còn lại của Owner (≤ 3 bước)
+
+1. Mở notebook **version 9** tại link trên, kiểm nhanh Private, GPU **T4×2**, Internet OFF và đủ 6 Inputs (`source/4`, `parent/4`, bốn `/1`).
+2. Bấm **Run All** một lần (không dùng các version cũ `v1–v8`).
+3. Khi kết thúc, giữ toàn bộ Output, bấm **Stop Session** và báo lại version kèm xác nhận Stop Session để thu thập (không tự chạy lại nếu lỗi để bảo toàn ledger).
