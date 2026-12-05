@@ -10,42 +10,33 @@
   "envelope_sha256": "afe4b59d4c00709940a299857a154ba69f072dc45f988d28f675958a23cc08cb",
   "implementation_sha256": "633ff271603f7e786c9bcb1f860a32b8323e2e5d5f354b94f668e885e376b532",
   "import_closure_verified": true,
-  "isolated_child_preflight": {
-    "capsule_envelope_verified": true,
-    "capsule_history_verified": true,
-    "capsule_plan_verified": true,
-    "model_calls": 0,
-    "native_parity": "VERIFIED_25_FILES_13455744",
-    "native_source_commit": "13455744fd36d5ed9c7620e8762118b9733d1b46",
-    "planned_slots": 240,
-    "preparation_source_commit": "df8e0d9a14392d56e24b5d31a55b86496684acbf",
-    "real_images_opened": false,
-    "release": "NOT_GRANTED",
-    "source_files": 341,
-    "status": "TECHNICAL_PREPARED_NOT_RUN",
-    "weights_loaded": false
-  },
+  "isolated_child_preflight": null,
   "native_parity_file_count": 25,
   "native_parity_verified": true,
   "native_source_commit": "13455744fd36d5ed9c7620e8762118b9733d1b46",
   "notebooks": [
     {
-      "bytes": 86131,
+      "bytes": 86351,
       "mode": "preflight",
       "path": "notebooks/SafeShift_CT1_Development80_Q21_v3_preflight.ipynb",
-      "sha256": "7886492cbadf0f4116e6ed6ae5287b56b79504c118ca00f0eea047f12172d833"
+      "profile_sha256": "f00623aa292d1713775d5881a4e5916801667f6de6cadcdd31b65541eb87aa23",
+      "sha256": "ed2cf7d5e7ef7f6a9c6f0b3e0fec49534c8c6b7e8b5dd40acbad694023370496"
     },
     {
-      "bytes": 86277,
+      "bytes": 86497,
       "mode": "development",
       "path": "notebooks/SafeShift_CT1_Development80_Q21_v3_development.ipynb",
-      "sha256": "271bd32304bccba1669059f02a2eaaf856744248562832899b59af97d24b3fa1"
+      "profile_sha256": "f00623aa292d1713775d5881a4e5916801667f6de6cadcdd31b65541eb87aa23",
+      "sha256": "ce950c783eee31b358acbc24b46b4ca670eab5f8d025e7b23864ff12e1e6bf22"
     },
     {
-      "bytes": 86279,
+      "bytes": 86965,
+      "campaign_handover_source_commit": "df8e0d9a14392d56e24b5d31a55b86496684acbf",
       "mode": "continuation",
       "path": "notebooks/SafeShift_CT1_Development80_Q21_v3_continuation.ipynb",
-      "sha256": "6b0ac6f9fac121797ef02602695ce069865b1e8efe95c5235a96ea3c3702594a"
+      "profile_sha256": "3738387cd0fa2a7e0ab9ab309c1f0b2950a5a19816ef8fc0fa627759ad406366",
+      "runtime_vram_mitigation": "sdpa_efficient_text_prefill_sm75_v1",
+      "sha256": "78294225738aff705f56b4f80a0cc2d81837f0af47dc2f6d112992f512b1606b"
     }
   ],
   "null_authority_pins": {
@@ -56,8 +47,8 @@
   },
   "outputs_empty": true,
   "plan_sha256": "bf8da3d5e98d391c44e8c89e2e3dae311117e2eb86859d71c3fedc58637757e2",
-  "preparation_source_commit": "df8e0d9a14392d56e24b5d31a55b86496684acbf",
-  "profile_sha256": "eb8559a0208dc2f264a18e4ae2a8875948b2f403b103643ab161b969675a036a",
+  "preparation_source_commit": "0fde6ac32fdaa87094ff02cb32acbc4d9e890426",
+  "profile_sha256": "f00623aa292d1713775d5881a4e5916801667f6de6cadcdd31b65541eb87aa23",
   "qualification_mode_absent": true,
   "qualification_parent": {
     "archive_sha256": "dc19753b1c504bbb37e3d791ce7e589de424646c559a03cedfe02933f0d001b9",
@@ -69,7 +60,7 @@
   },
   "release": "NOT_GRANTED",
   "schema": "ct1-development-q21-v3-notebook-binding-v1",
-  "source_file_count": 341,
+  "source_file_count": 342,
   "status": "TECHNICAL_PREPARED_NOT_RUN",
   "successor_contract_version": 5,
   "unchanged_heavy_inputs": [
