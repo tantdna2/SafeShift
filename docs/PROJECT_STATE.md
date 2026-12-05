@@ -1,5 +1,23 @@
 # SafeShift — PROJECT STATE
 
+## Hiện hành — Development80 OOM recovery, gói continuation Job 3, 05/12/2026
+
+- [Bản sửa và bàn giao Job 3](research/CT1_DEVELOPMENT80_OOM_RECOVERY_20261205.md).
+  Efficient SDPA chỉ áp dụng prefill text decoder từ `006/D`. Giữ
+  `DEVICE_MAP`, 25/25 file native, prefix Q21 và 001–005. Còn **235 slot**
+  A78/D79/F78. F005 giữ TECHNICAL_ERROR, không retry.
+- Source `0fde6ac32fdaa87094ff02cb32acbc4d9e890426`, notebook conditional
+  `beec5a5b45aa015503ddb881b50fdeafd23ce4be`. CPU smoke và kiểm thử mục
+  tiêu PASS trong phạm vi Windows. Neon audit exact source **PASS, 0 BLOCKER,
+  0 MAJOR, 3 MINOR**. Chưa chứng minh VRAM fit trên 2×T4 hoặc bit-exact
+  parity với token của v8. Probe sống chạy trước model load và intent slot.
+- Attempt `ct1-dev80-eb27a7d83a4e` đã đóng gói local từ journal/profile/collection
+  đúng v8. Notebook actual đã qua CPU sentinel với hai Input nhẹ, gồm parent
+  Base64 7 file và 0 nested ZIP. Sau final-byte và final-HEAD check, Owner
+  upload hai ZIP và notebook, gắn bốn heavy Inputs `/1` cùng hai version
+  mới, rồi Run All Private trên 2×T4, Internet OFF. Chưa upload, Run hoặc
+  push. Giữ 5400 s/job, scientific MAX4 và full ledger.
+
 ## Hiện hành — Development80 v8 PARTIAL, OOM F005,235 pending, 05/12/2026
 
 - [Kết quả đã kiểm chứng kép](research/CT1_DEVELOPMENT80_VERSION8_RESULTS_20261205.md):
