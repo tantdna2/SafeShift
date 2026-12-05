@@ -1,6 +1,26 @@
 # SafeShift — PROJECT STATE
 
-## Hiện hành — Development80 OOM recovery, Job 3 v9 Quick Save NO RUN, 05/12/2026
+## Hiện hành — Development80 v10 (Job 3) COMPLETE: 0 OOM mới, 75 RETURNED, 164 pending, 05/12/2026
+
+- [Kết quả Job 3 v10 đã kiểm chứng kép 36/36 điểm](research/CT1_DEVELOPMENT80_VERSION10_RESULTS_20261205.md):
+  Kaggle `v10` (`attempt = ct1-dev80-eb27a7d83a4e`, source `0fde6ac3`) chạy liên tiếp
+  **71 slots mới (`006/D..076/A`)** với cổng `sdpa-sm75-probe` PASS trên cả hai T4 SM75
+  và **`0` lỗi CUDA OOM mới**, kể cả 6 slot F `4.765` input tokens và **`F013` chạm trọn
+  envelope `4.765 + 768 = 5.533` tokens** (peak allocated/reserved GPU0 `8,375/8,461 GiB`,
+  GPU1 `9,191/9,361 GiB`; giảm `~5,3 GiB` trên GPU0 so với mức nổ OOM của v8).
+- Cộng dồn 240 slots: **75 `RETURNED`** (**58 `SUCCESS`**, **17 `INVALID`**), **1**
+  `TECHNICAL_ERROR` lịch sử (`005/F` v8 giữ nguyên, không retry), **0** uncertain/orphan,
+  còn **164 `NOT_ATTEMPTED`** (`A54/D55/F55`), `first_pending` tại **`077/F` (`p-6405f9556251`)**.
+  Worker đóng sạch tại `4.686,5s / 5.400s` đúng cổng `600s` watchdog + `125s` export.
+- Trong 23 F mới ở Job 3: `17` `INVALID` (`7` chạm cap `768` đứt JSON + `10` lỗi wire/enum)
+  và `6` valid đều `unknown`/rỗng (cộng dồn `7/7` valid F rỗng; `P/R01/AF` chưa nâng mức ca
+  nào so với `A` trên 26 ca đủ dữ liệu; chưa mở GT/ảnh/TEST). Đã dùng `3/4` jobs trong
+  `MAX_JOBS = 4` (`panel_cost_status = UNVERIFIED`); 164 pending còn lại dự kiến cần 2–3 jobs
+  nữa (`OWNER_UNCAPPED`, vượt 4 sẽ báo `SCIENTIFIC_COST_CAP_EXCEEDED` và giữ trọn raw).
+- Stop Session của `v10` đang `UNCONFIRMED_NOT_INFERRED_FROM_STATUS`; chờ Owner xác nhận
+  Stop Session và chỉ đạo đóng gói tiếp Job 4 hay đánh giá trước.
+
+## Hồ sơ trước run v10 — Development80 OOM recovery, Job 3 v9 Quick Save NO RUN, 05/12/2026
 
 - [Bản sửa, gói phát hành và hướng dẫn Job 3](research/CT1_DEVELOPMENT80_OOM_RECOVERY_20261205.md).
   Efficient SDPA chỉ áp dụng prefill text decoder từ `006/D`. Giữ
